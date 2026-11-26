@@ -1,0 +1,21 @@
+# nf-core/funcscan 4.0.0 parameters for bacterial ISOLATE genomes.
+# `input` and `outdir` are appended by the pipeline - do not set them here.
+run_arg_screening: true
+run_amp_screening: false          # enable for AMPs (keep amp_skip_amplify: true - AMPlify is slow)
+run_bgc_screening: false          # antiSMASH ~minutes/genome => ~10^3 CPU-h for 10^4 genomes
+amp_skip_amplify: true
+bgc_skip_deepbgc: true
+
+annotation_tool: pyrodigal
+annotation_pyrodigal_singlemode: true   # isolates: per-genome training (meta mode is for metagenomes)
+
+arg_skip_deeparg: true            # slow + large DB; enable for novel-ARG discovery
+arg_amrfinderplus_plus: true
+arg_amrfinderplus_name: true
+arg_rgi_lowquality: true          # draft assemblies (as in the standalone RGI runs)
+arg_abricate_db_id: ncbi
+
+save_db: true                     # downloaded DBs saved under <outdir>/funcscan/databases -> reuse via arg_*_db
+# Pin databases for reproducibility once downloaded (recommended for 10^4 genomes):
+# arg_amrfinderplus_db: /path/to/amrfinderdb/latest
+# arg_rgi_db: /path/to/card_dir      # untarred CARD data dir (contains card.json)

@@ -1,0 +1,33 @@
+# Example HPC parameters (edit paths). Launch: sbatch run_pipeline.sbatch params.hpc.yaml
+accessions: /home/lsh2503120/streptococcus/bv_brc/NCBI-data-analysis/bv-brc/custom_fetcher/accession_genomes.acc
+outdir: /home/lsh2503120/amr_run/results
+genome_store: /home/lsh2503120/amr_run/genome_store
+# reuse genomes already downloaded by the earlier (pre-fix) run - only exact-accession matches are reused
+seed_genome_dirs: /home/lsh2503120/streptococcus/bv_brc/NCBI-data-analysis/bv-brc/custom_fetcher/res/genomes
+
+# NCBI rate budget (total over all concurrent clients): <=5 req/s, <=10 with NCBI_API_KEY
+ncbi_rps: 4
+download_parallel: 3
+download_shards: 20
+internet_executor: local          # 'slurm' if compute nodes have internet access
+
+# QC
+min_completeness: 90
+max_contamination: 5
+max_contigs: 500
+# include_species: '^(Streptococcus pneumoniae|Escherichia coli|Klebsiella pneumoniae|Staphylococcus aureus)$'
+# checkm2_db: /home/lsh2503120/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd   # after first run
+
+# PopPUNK: reference databases per species (see assets/poppunk_db_sheet.example.csv)
+poppunk_db_sheet: /home/lsh2503120/db/poppunk_db_sheet.csv
+poppunk_denovo: true              # fit new models for other species with >= poppunk_denovo_min genomes
+poppunk_denovo_min: 50
+
+# Gubbins per lineage
+gubbins_min_size: 10
+gubbins_max_size: 500
+
+# funcscan
+funcscan_profile: conda           # singularity if available
+# slurm_queue: your_partition
+# slurm_options: '--account=xyz'
