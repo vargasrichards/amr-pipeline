@@ -1,0 +1,13 @@
+requested	status	resolved	resolution	note	paired_accession	assembly_name	organism	assembly_level	release_date	revision_identical_flag
+GCA_032170535.1	ok	GCA_032170535.1	exact			ASM3217053v1	Streptococcus pneumoniae	Contig	2023-09-28	
+GCA_035851855.1	ok	GCA_035851855.1	exact			PDT001726967.1	Streptococcus pneumoniae	Contig	2024-01-18	
+GCA_035853815.1	ok	GCA_035853815.1	exact			PDT001726883.1	Streptococcus pneumoniae	Contig	2024-01-18	
+GCA_036068255.1	ok	GCA_036068255.1	exact			PDT001401568.1	Streptococcus pneumoniae	Contig	2024-01-25	
+GCA_036158425.1	ok	GCA_036158425.1	exact			PDT001031023.1	Streptococcus pneumoniae	Contig	2024-01-25	
+GCA_045695155.1	ok	GCA_045695155.1	exact			PDT002509011.1	Streptococcus pneumoniae	Contig	2024-12-04	
+GCA_047485755.1	ok	GCA_047485755.1	exact			ASM4748575v1	Streptococcus pneumoniae	Contig	2025-02-06	
+GCA_053031505.1	ok	GCA_053031505.1	exact			ASM5303150v1	Streptococcus pneumoniae	Scaffold	2025-10-07	
+GCA_054787635.1	ok	GCA_054787635.1	exact			ASM5478763v1	Streptococcus pneumoniae	Contig	2026-01-26	
+GCA_901315325.1	ok	GCA_901315325.1	exact			22114_6#44	Streptococcus pneumoniae	Scaffold	2019-05-28	
+GCF_001167125.1	ok	GCF_001167125.1	exact		GCA_001167125.1	6938_7#10	Streptococcus pneumoniae	Contig	2015-07-13	
+GCF_001348495.1	ok	GCF_001348495.1	exact		GCA_001348495.1	9803_8#51	Streptococcus pneumoniae	Contig	2015-04-22	

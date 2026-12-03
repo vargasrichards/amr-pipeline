@@ -1,0 +1,16 @@
+N E X T F L O W  ~  version 26.10.7
+Launching `/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/retrieval/main.nf` [naughty_gauss] - revision: b72a7b5125
+WARN: There's no process matching config selector: AMRFINDER_.*
+WARN: There's no process matching config selector: POPPUNK_.*
+WARN: There's no process matching config selector: SKA_ALIGN
+WARN: There's no process matching config selector: GUBBINS
+[24/0749c9] Submitted process > DISCOVER (Streptococcus pneumoniae)
+[07/4c69a2] Submitted process > FETCH_RESOLVE (selected_accessions.txt)
+[c6/f15306] Submitted process > FETCH_PREPARE (seed + work list)
+[42/ddd98b] Submitted process > FETCH_METADATA (NCBI + BV-BRC + BV-BRC AMR)
+[59/23a81a] Submitted process > FETCH_DOWNLOAD (shard 0/2)
+[be/1ec852] Submitted process > FETCH_DOWNLOAD (shard 1/2)
+[b5/707c4a] Submitted process > FETCH_MERGE (manifest)
+[eb/a3aa0f] Submitted process > GENOME_QC:QC_CHECKM2_TODO (checkm2_mode=missing)
+[52/962574] Submitted process > GENOME_QC:SEQKIT_STATS (5 genomes)
+[ec/26f108] Submitted process > GENOME_QC:QC_SUMMARY (QC calls)

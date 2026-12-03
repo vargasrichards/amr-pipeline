@@ -1,0 +1,2 @@
+sample	n_hits	n_genes	n_classes	classes	genes	multidrug_3plus
+GCF_009025895.1	18	17	9	aminoglycoside;beta-lactam;cephalosporin;fosfomycin;nitrofuran;phenicol;quinolone;sulfonamide;tetracycline;trimethoprim	aac(6')-Ib';aadA1;aph(3'')-Ib;aph(6)-Id;blaKPC-14;blaOXA-9;blaSHV-1;blaTEM-1;dfrA;fosA;gyrA_D87N;gyrA_S83F;nfsB_K9Ter;oqxA;oqxB32;parC_E84K;sul2	true

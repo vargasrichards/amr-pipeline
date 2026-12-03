@@ -1,0 +1,21 @@
+sample	tool	gene	gene_key	drug_class	tool_class	mechanism	scope	contig	start	end	strand	identity	coverage	evidence	passes_filter	filter_reason
+GCF_009025895.1	AMRFinderPlus	emrD	emrd	efflux-multidrug	EFFLUX	gene	plus	NZ_CP045015.1	29524	30705	-	99.49	100.00	BLASTX	false	plus_scope
+GCF_009025895.1	AMRFinderPlus	parC_E84K	parc	quinolone	QUINOLONE	point	core	NZ_CP045015.1	692623	694665	+	99.27	98.84	POINTX	true	
+GCF_009025895.1	AMRFinderPlus	oqxB32	oqxb32	phenicol;quinolone	PHENICOL/QUINOLONE	gene	core	NZ_CP045015.1	1136954	1140103	-	100.00	100.00	ALLELEX	true	
+GCF_009025895.1	AMRFinderPlus	oqxA	oqxa	nitrofuran;phenicol;quinolone;tetracycline	NITROFURAN/PHENICOL/QUINOLONE/TETRACYCLINE	gene	core	NZ_CP045015.1	1140130	1141302	-	100.00	100.00	EXACTX	true	
+GCF_009025895.1	AMRFinderPlus	gyrA_D87N	gyra	quinolone	QUINOLONE	point	core	NZ_CP045015.1	1477192	1479822	+	99.66	100.00	POINTX	true	
+GCF_009025895.1	AMRFinderPlus	gyrA_S83F	gyra	quinolone	QUINOLONE	point	core	NZ_CP045015.1	1477192	1479822	+	99.66	100.00	POINTX	true	
+GCF_009025895.1	AMRFinderPlus	blaSHV-1	blashv1	beta-lactam	BETA-LACTAM	gene	core	NZ_CP045015.1	2621502	2622359	+	100.00	100.00	ALLELEX	true	
+GCF_009025895.1	AMRFinderPlus	nfsB_K9Ter	nfsb	nitrofuran	NITROFURAN	point	core	NZ_CP045015.1	3774332	3774982	+	99.08	100.00	POINTX	true	
+GCF_009025895.1	AMRFinderPlus	fosA	fosa	fosfomycin	FOSFOMYCIN	gene	core	NZ_CP045015.1	4550032	4550445	-	97.10	99.28	BLASTX	true	
+GCF_009025895.1	AMRFinderPlus	fieF	fief	other		gene	plus	NZ_CP045015.1	5103216	5104115	-	100.00	100.00	EXACTX	false	not_amr_type
+GCF_009025895.1	AMRFinderPlus	sul2	sul2	sulfonamide	SULFONAMIDE	gene	core	NZ_CP045016.1	35213	36025	-	99.63	100.00	BLASTX	true	
+GCF_009025895.1	AMRFinderPlus	aac(6')-Ib'	aac6ib	aminoglycoside	AMINOGLYCOSIDE	gene	core	NZ_CP045016.1	41646	42197	+	100.00	100.00	EXACTX	true	
+GCF_009025895.1	AMRFinderPlus	aadA1	aada1	aminoglycoside	AMINOGLYCOSIDE	gene	core	NZ_CP045016.1	42270	43055	+	100.00	100.00	EXACTX	true	
+GCF_009025895.1	AMRFinderPlus	blaOXA-9	blaoxa9	beta-lactam	BETA-LACTAM	gene	core	NZ_CP045016.1	43118	43939	+	100.00	100.00	ALLELEX	true	
+GCF_009025895.1	AMRFinderPlus	blaTEM-1	blatem1	beta-lactam	BETA-LACTAM	gene	core	NZ_CP045016.1	44642	45499	+	100.00	100.00	ALLELEX	true	
+GCF_009025895.1	AMRFinderPlus	aph(6)-Id	aph6id	aminoglycoside	AMINOGLYCOSIDE	gene	core	NZ_CP045016.1	46226	47059	-	100.00	100.00	EXACTX	true	
+GCF_009025895.1	AMRFinderPlus	aph(3'')-Ib	aph3ib	aminoglycoside	AMINOGLYCOSIDE	gene	core	NZ_CP045016.1	47062	47862	-	100.00	100.00	EXACTX	true	
+GCF_009025895.1	AMRFinderPlus	sul2	sul2	sulfonamide	SULFONAMIDE	gene	core	NZ_CP045016.1	47926	48738	-	99.63	100.00	BLASTX	true	
+GCF_009025895.1	AMRFinderPlus	dfrA	dfra	trimethoprim	TRIMETHOPRIM	gene	core	NZ_CP045022.1	3842	4306	+	97.42	98.73	BLASTX	true	
+GCF_009025895.1	AMRFinderPlus	blaKPC-14	blakpc14	beta-lactam;cephalosporin	BETA-LACTAM	gene	core	NZ_CP045022.1	27229	28101	-	100.00	100.00	ALLELEX	true	

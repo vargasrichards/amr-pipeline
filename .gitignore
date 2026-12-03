@@ -1,0 +1,25 @@
+# Nextflow runtime and run outputs
+work/
+.nextflow/
+.nextflow.log*
+results/
+genome_store/
+timeline*.html
+report*.html
+trace*.txt
+
+# Python / OS
+__pycache__/
+*.pyc
+.DS_Store
+
+# Test-run outputs (regenerable; see docs/tracks/*.md for the commands)
+tests/annotation/work/
+tests/annotation/nf_work_*/
+tests/annotation/results_*/
+tests/integration/run_*/
+tests/plotting/out/
+# 30 MB, rebuilt by tests/plotting/make_fixtures.R from the CARD analysis
+tests/plotting/fixtures/spn/
+# 12 test genomes (7 MB), re-downloadable with fetch_genomes.py
+tests/data/genomes/

@@ -1,0 +1,21 @@
+drug	tool	state	gene_regex	priority	colour	marker
+penicillin	AMRFinderPlus	pbp1a + pbp2b + pbp2x	^pbp1a & ^pbp2b & ^pbp2x	1	#08306b	true
+penicillin	AMRFinderPlus	Two altered PBPs	2/3: ^pbp1a & ^pbp2b & ^pbp2x	2	#2171b5	true
+penicillin	AMRFinderPlus	One altered PBP	1/3: ^pbp1a & ^pbp2b & ^pbp2x	3	#9ecae1	true
+penicillin	AMRFinderPlus	Beta-lactamase	^bla(TEM|Z|SHV|OXA)	4	#c6dbef	false
+penicillin	RGI	Beta-lactamase	^(TEM|PC1|SHV|OXA)	4	#c6dbef	false
+erythromycin	AMRFinderPlus	erm + mef	^erm & ^(mef|msr\(D\)|mel)	1	#e6550d	true
+erythromycin	RGI	erm + mef	^Erm & ^(mef|mel)	1	#e6550d	true
+erythromycin	AMRFinderPlus	erm	^erm	2	#a63603	true
+erythromycin	RGI	erm	^Erm	2	#a63603	true
+erythromycin	AMRFinderPlus	mef/msr(D)/mel	^(mef|msr\(D\)|mel)	3	#fdae6b	true
+erythromycin	RGI	mef/msr(D)/mel	^(mef|mel)	3	#fdae6b	true
+clindamycin	AMRFinderPlus	erm	^erm	1	#a63603	true
+clindamycin	RGI	erm	^Erm	1	#a63603	true
+clindamycin	any	lnu	^lnu	2	#fdd0a2	true
+tetracycline	any	tet(M) + other tet	^tet\(M\)$ & ^tet\((O|S|32|K|L|C)\)$	1	#807dba	true
+tetracycline	any	tet(M)	^tet\(M\)$	2	#54278f	true
+tetracycline	any	Other tet	^tet\((O|S|32|K|L|C)\)$	3	#bcbddc	true
+chloramphenicol	AMRFinderPlus	cat	^cat	1	#238b45	true
+chloramphenicol	RGI	cat	(^cat|chloramphenicol acetyltransferase)	1	#238b45	true
+trimethoprim/sulfamethoxazole	any	dfr/sul	^(dfr|sul|fol)	1	#41ab5d	true

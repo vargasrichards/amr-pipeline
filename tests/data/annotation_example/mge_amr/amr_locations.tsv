@@ -1,0 +1,37 @@
+sample	tool	gene	gene_key	drug_class	contig	start	end	location	element_id
+GCA_001122245.1	AMRFinderPlus	pbp2b	pbp2b	beta-lactam	CMMX01000003.1	57905	59944	chromosome	
+GCA_001122245.1	AMRFinderPlus	pbp2b_E476G	pbp2b	beta-lactam	CMMX01000003.1	57905	59944	chromosome	
+GCA_001122245.1	AMRFinderPlus	pbp2b_T446A	pbp2b	beta-lactam	CMMX01000003.1	57905	59944	chromosome	
+GCA_001122245.1	AMRFinderPlus	tet(M)	tetm	tetracycline	CMMX01000010.1	56890	58806	plasmid	CMMX01000010.1
+GCA_001122245.1	AMRFinderPlus	msr(D)	msrd	macrolide;streptogramin	CMMX01000010.1	60538	61998	plasmid	CMMX01000010.1
+GCA_001122245.1	AMRFinderPlus	mef(A)	mefa	macrolide	CMMX01000010.1	62121	63335	plasmid	CMMX01000010.1
+GCA_001122245.1	AMRFinderPlus	pbp2x	pbp2x	beta-lactam	CMMX01000012.1	56215	58464	chromosome	
+GCA_001122245.1	AMRFinderPlus	pbp2x_I371T	pbp2x	beta-lactam	CMMX01000012.1	56215	58464	chromosome	
+GCA_001122245.1	AMRFinderPlus	pbp2x_L546V	pbp2x	beta-lactam	CMMX01000012.1	56215	58464	chromosome	
+GCA_001122245.1	AMRFinderPlus	pbp2x_N514H	pbp2x	beta-lactam	CMMX01000012.1	56215	58464	chromosome	
+GCA_001122245.1	AMRFinderPlus	pbp2x_N605T	pbp2x	beta-lactam	CMMX01000012.1	56215	58464	chromosome	
+GCF_009025895.1	AMRFinderPlus	parC_E84K	parc	quinolone	NZ_CP045015.1	692623	694665	chromosome	
+GCF_009025895.1	AMRFinderPlus	gyrA_D87N	gyra	quinolone	NZ_CP045015.1	1477192	1479822	chromosome	
+GCF_009025895.1	AMRFinderPlus	gyrA_S83F	gyra	quinolone	NZ_CP045015.1	1477192	1479822	chromosome	
+GCF_009025895.1	AMRFinderPlus	nfsB_K9Ter	nfsb	nitrofuran	NZ_CP045015.1	3774332	3774982	chromosome	
+GCF_009025895.1	AMRFinderPlus	sul2	sul2	sulfonamide	NZ_CP045016.1	35213	36025	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	aac(6')-Ib'	aac6ib	aminoglycoside	NZ_CP045016.1	41646	42197	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	aadA1	aada	aminoglycoside	NZ_CP045016.1	42270	43055	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	blaOXA-9	blaoxa9	beta-lactam	NZ_CP045016.1	43118	43939	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	blaTEM-1	blatem1	beta-lactam	NZ_CP045016.1	44642	45499	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	aph(6)-Id	aph6id	aminoglycoside	NZ_CP045016.1	46226	47059	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	aph(3'')-Ib	aph3ib	aminoglycoside	NZ_CP045016.1	47062	47862	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	sul2	sul2	sulfonamide	NZ_CP045016.1	47926	48738	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	dfrA	dfra	trimethoprim	NZ_CP045022.1	3842	4306	plasmid	NZ_CP045022.1
+GCF_009025895.1	AMRFinderPlus	blaKPC-14	blakpc14	beta-lactam;cephalosporin	NZ_CP045022.1	27229	28101	plasmid	NZ_CP045022.1
+GCA_001122245.1	RGI	tet(M)	tetm	tetracycline	CMMX01000010.1	56890	58809	plasmid	CMMX01000010.1
+GCF_009025895.1	RGI	sul2	sul2	sulfonamide	NZ_CP045016.1	35210	36025	plasmid	NZ_CP045016.1
+GCF_009025895.1	RGI	AAC(6')-Ib9	aac6ib	aminoglycoside	NZ_CP045016.1	41595	42200	plasmid	NZ_CP045016.1
+GCF_009025895.1	RGI	aadA	aada	aminoglycoside	NZ_CP045016.1	42282	43058	plasmid	NZ_CP045016.1
+GCF_009025895.1	RGI	OXA-9	blaoxa9	beta-lactam	NZ_CP045016.1	43118	43942	plasmid	NZ_CP045016.1
+GCF_009025895.1	RGI	TEM-1	blatem1	beta-lactam;cephalosporin	NZ_CP045016.1	44642	45502	plasmid	NZ_CP045016.1
+GCF_009025895.1	RGI	APH(6)-Id	aph6id	aminoglycoside	NZ_CP045016.1	46223	47059	plasmid	NZ_CP045016.1
+GCF_009025895.1	RGI	APH(3'')-Ib	aph3ib	aminoglycoside	NZ_CP045016.1	47059	47862	plasmid	NZ_CP045016.1
+GCF_009025895.1	RGI	sul2	sul2	sulfonamide	NZ_CP045016.1	47923	48738	plasmid	NZ_CP045016.1
+GCF_009025895.1	RGI	dfrA14	dfra	trimethoprim	NZ_CP045022.1	3842	4387	plasmid	NZ_CP045022.1
+GCF_009025895.1	RGI	KPC-14	blakpc14	beta-lactam;carbapenem;cephalosporin	NZ_CP045022.1	27226	28101	plasmid	NZ_CP045022.1

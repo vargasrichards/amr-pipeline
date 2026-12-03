@@ -1,0 +1,19 @@
+sample	tool	gene	gene_key	drug_class	contig	start	end	location	element_id
+GCF_009025895.1	AMRFinderPlus	aac(6')-Ib'	aac6ib	aminoglycoside	NZ_CP045016.1	41646	42197	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	aadA1	aada1	aminoglycoside	NZ_CP045016.1	42270	43055	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	aph(3'')-Ib	aph3ib	aminoglycoside	NZ_CP045016.1	47062	47862	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	aph(6)-Id	aph6id	aminoglycoside	NZ_CP045016.1	46226	47059	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	blaKPC-14	blakpc14	beta-lactam;cephalosporin	NZ_CP045022.1	27229	28101	plasmid	NZ_CP045022.1
+GCF_009025895.1	AMRFinderPlus	blaOXA-9	blaoxa9	beta-lactam	NZ_CP045016.1	43118	43939	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	blaSHV-1	blashv1	beta-lactam	NZ_CP045015.1	2621502	2622359	chromosome	
+GCF_009025895.1	AMRFinderPlus	blaTEM-1	blatem1	beta-lactam	NZ_CP045016.1	44642	45499	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	dfrA	dfra	trimethoprim	NZ_CP045022.1	3842	4306	plasmid	NZ_CP045022.1
+GCF_009025895.1	AMRFinderPlus	fosA	fosa	fosfomycin	NZ_CP045015.1	4550032	4550445	chromosome	
+GCF_009025895.1	AMRFinderPlus	gyrA_D87N	gyra	quinolone	NZ_CP045015.1	1477192	1479822	chromosome	
+GCF_009025895.1	AMRFinderPlus	gyrA_S83F	gyra	quinolone	NZ_CP045015.1	1477192	1479822	chromosome	
+GCF_009025895.1	AMRFinderPlus	nfsB_K9Ter	nfsb	nitrofuran	NZ_CP045015.1	3774332	3774982	chromosome	
+GCF_009025895.1	AMRFinderPlus	oqxA	oqxa	nitrofuran;phenicol;quinolone;tetracycline	NZ_CP045015.1	1140130	1141302	chromosome	
+GCF_009025895.1	AMRFinderPlus	oqxB32	oqxb32	phenicol;quinolone	NZ_CP045015.1	1136954	1140103	chromosome	
+GCF_009025895.1	AMRFinderPlus	parC_E84K	parc	quinolone	NZ_CP045015.1	692623	694665	chromosome	
+GCF_009025895.1	AMRFinderPlus	sul2	sul2	sulfonamide	NZ_CP045016.1	35213	36025	plasmid	NZ_CP045016.1
+GCF_009025895.1	AMRFinderPlus	sul2	sul2	sulfonamide	NZ_CP045016.1	47926	48738	plasmid	NZ_CP045016.1

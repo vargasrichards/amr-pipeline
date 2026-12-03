@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=amr-nf-head
-#SBATCH --cpus-per-task=4            # head job also runs the (rate-limited) NCBI downloads and the nested funcscan driver
+#SBATCH --cpus-per-task=4            # head job runs discovery and the rate-limited NCBI/BV-BRC downloads
 #SBATCH --mem=16G
 #SBATCH --time=7-00:00:00
 #SBATCH --output=logs/head_%j.out
@@ -18,7 +18,7 @@ PROFILE=${PROFILE:-slurm,conda}      # slurm,singularity if Singularity/Apptaine
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate nextflow              # conda create -n nextflow -c conda-forge -c bioconda 'nextflow>=25.10.4' openjdk=17
 
-export NXF_OPTS='-Xms1g -Xmx6g'      # nested funcscan driver also needs heap
+export NXF_OPTS='-Xms1g -Xmx6g'
 export NXF_CONDA_CACHEDIR=${NXF_CONDA_CACHEDIR:-$HOME/.nextflow/conda}
 export NXF_SINGULARITY_CACHEDIR=${NXF_SINGULARITY_CACHEDIR:-$HOME/.nextflow/singularity}
 export NXF_ANSI_LOG=false

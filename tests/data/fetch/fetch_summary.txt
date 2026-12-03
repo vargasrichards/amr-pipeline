@@ -1,0 +1,2 @@
+downloaded	12
+genomes_entering_qc	12

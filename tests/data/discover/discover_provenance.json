@@ -1,0 +1,29 @@
+{
+  "target": "Streptococcus pneumoniae",
+  "taxid": "1313",
+  "rank": "SPECIES",
+  "species_rule": "Streptococcus pneumoniae",
+  "mode": "live",
+  "sources": "bvbrc,ncbi",
+  "min_tier": "medium_high",
+  "include_unassessed": "true",
+  "include_suppressed": "false",
+  "allow_atypical": "false",
+  "max_genomes": 12,
+  "seed": 42,
+  "runtime_s": "250.9",
+  "date_utc": "2026-12-03T16:47:06.412510+00:00",
+  "ncbi_api": "https://api.ncbi.nlm.nih.gov/datasets/v2",
+  "bvbrc_api": "https://www.bv-brc.org/api",
+  "thresholds": {
+    "high_min_completeness": 95.0,
+    "high_max_contamination": 2.0,
+    "high_max_contigs": 200,
+    "min_completeness": 90.0,
+    "max_contamination": 5.0,
+    "max_contigs": 500,
+    "min_n50": 20000,
+    "allow_atypical": false
+  },
+  "script_sha256": "2a8d12a5b6cb14aed96e0d590d100d43c1941694da6c7a141326157cd317d2da"
+}

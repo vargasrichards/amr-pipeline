@@ -1,0 +1,55 @@
+RGI filter report
+CARD version (card.json): 4.0.2
+parameters: min_identity=90.0 min_coverage=80.0 variant_genus=auto keep_loose=False
+genomes: 3; with RGI result file: 3; missing result file: 0
+raw hits: 53; passing: 11 in 2 genomes
+
+raw hits by Cut_Off: Perfect=8, Strict=45
+raw hits by Model_type: protein homolog model=43, protein overexpression model=2, protein variant model=8
+
+hits by filter outcome (first failing rule):
+  pass                 11
+            2  sul2
+            1  tet(M)
+            1  AAC(6')-Ib9
+            1  aadA
+            1  OXA-9
+            1  TEM-1
+            1  APH(6)-Id
+            1  APH(3'')-Ib
+            1  dfrA14
+            1  KPC-14
+  loose                0
+  variant_other_genus  10
+            2  Mycobacterium tuberculosis rpoC mutations confer resistance to rifampicin
+            2  Escherichia coli EF-Tu mutants conferring resistance to Pulvomycin
+            1  Escherichia coli UhpT with mutation conferring resistance to fosfomycin
+            1  Neisseria gonorrhoeae folP with mutation conferring resistance to sulfonamides
+            1  Salmonella enterica gyrA conferring resistance to fluoroquinolones
+            1  Haemophilus influenzae PBP3 conferring resistance to beta-lactam antibiotics
+            1  baeR
+            1  Escherichia coli MarR with mutation associated with multidrug resistance
+  identity             7
+            2  vanY gene in vanB cluster
+            1  rsmA
+            1  adeF
+            1  Shigella flexneri acrA
+            1  vanG
+            1  leuO
+  coverage             0
+  intrinsic            25
+            2  RlmA(II)
+            2  patA
+            2  patB
+            2  pmrA
+            1  eptB
+            1  ArnT
+            1  CRP
+            1  Klebsiella pneumoniae KpnH
+            1  Klebsiella pneumoniae KpnG
+            1  emrR
+            1  oqxA
+            1  MdtQ
+            1  marA
+            1  SHV-1
+            1  Klebsiella pneumoniae KpnF

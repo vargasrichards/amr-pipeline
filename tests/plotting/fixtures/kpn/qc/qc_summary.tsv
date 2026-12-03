@@ -1,0 +1,2 @@
+sample	species	species_key	tier	checkm_source	completeness	contamination	n_contigs	n50	length	gc	n_fraction	length_ratio	gc_delta	skani_ani	skani_af	skani_ref	ani_status	qc_status	fail_reasons
+GCF_009025895.1	Klebsiella pneumoniae	Klebsiella_pneumoniae	high	reported	98.74	0.88	8	5213293	5538216	57.5		1	0				OK	pass	

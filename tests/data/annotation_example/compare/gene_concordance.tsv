@@ -1,0 +1,18 @@
+gene_key	rgi_names	amrfinder_names	n_both	n_rgi_only	n_amrfinder_only	n_neither	kappa
+aac6ib	AAC(6')-Ib9	aac(6')-Ib'	1	0	0	2	1
+aada	aadA	aadA1	1	0	0	2	1
+aph3ib	APH(3'')-Ib	aph(3'')-Ib	1	0	0	2	1
+aph6id	APH(6)-Id	aph(6)-Id	1	0	0	2	1
+blakpc14	KPC-14	blaKPC-14	1	0	0	2	1
+blaoxa9	OXA-9	blaOXA-9	1	0	0	2	1
+blatem1	TEM-1	blaTEM-1	1	0	0	2	1
+dfra	dfrA14	dfrA	1	0	0	2	1
+gyra		gyrA_D87N;gyrA_S83F	0	0	1	2	0
+mefa		mef(A)	0	0	1	2	0
+msrd		msr(D)	0	0	1	2	0
+nfsb		nfsB_K9Ter	0	0	1	2	0
+parc		parC_E84K	0	0	1	2	0
+pbp2b		pbp2b;pbp2b_E476G;pbp2b_T446A	0	0	1	2	0
+pbp2x		pbp2x;pbp2x_I371T;pbp2x_L546V;pbp2x_N514H;pbp2x_N605T	0	0	1	2	0
+sul2	sul2	sul2	1	0	0	2	1
+tetm	tet(M)	tet(M)	1	0	0	2	1

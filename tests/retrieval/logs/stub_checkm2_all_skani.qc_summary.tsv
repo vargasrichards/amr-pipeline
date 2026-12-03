@@ -1,0 +1,6 @@
+sample	species	species_key	tier	checkm_source	completeness	contamination	n_contigs	n50	length	gc	n_fraction	length_ratio	gc_delta	skani_ani	skani_af	skani_ref	ani_status	qc_status	fail_reasons
+GCA_900000003.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	medium_high	checkm2	99.5	0.8	42	95000	2100000	39.7	0			98.9	91.2	ref	OK	pass	
+GCA_900000006.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	unassessed	checkm2	99.5	0.8	42	95000	2100000	39.7	0			98.9	91.2	ref	OK	pass	
+GCA_900000007.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	high	checkm2	99.5	0.8	42	95000	2100000	39.7	0			98.9	91.2	ref	OK	pass	
+GCF_900000001.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	high	checkm2	99.5	0.8	42	95000	2100000	39.7	0			98.9	91.2	ref	OK	pass	
+GCF_900000002.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	high	checkm2	99.5	0.8	42	95000	2100000	39.7	0			98.9	91.2	ref	OK	pass	

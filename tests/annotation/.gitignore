@@ -1,0 +1,6 @@
+# scratch from local test runs (inputs/DBs in work/, Nextflow work dirs, published results)
+work/
+nf_work*/
+results_*/
+.nextflow/
+.nextflow.log*

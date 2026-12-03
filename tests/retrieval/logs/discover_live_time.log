@@ -1,0 +1,23 @@
+[discover] target: Streptococcus pseudopneumoniae (taxid 257758, rank SPECIES)
+[discover] BV-BRC offset 0: +128 records
+[discover] looking up 7 BV-BRC-only accessions at NCBI
+real 3.58
+user 0.07
+sys 0.02
+[discover] target: Streptococcus pneumoniae (taxid 1313, rank SPECIES)
+[discover] NCBI page 10: 10000/99062 reports
+[discover] NCBI page 20: 20000/99062 reports
+[discover] NCBI page 30: 30000/99062 reports
+[discover] NCBI page 40: 40000/99062 reports
+[discover] NCBI page 50: 50000/99062 reports
+[discover] NCBI page 60: 60000/99062 reports
+[discover] NCBI page 70: 70000/99062 reports
+[discover] NCBI page 80: 80000/99062 reports
+[discover] NCBI page 90: 90000/99062 reports
+[discover] NCBI page 100: 99062/99062 reports
+[discover] BV-BRC offset 0: +25000 records
+[discover] BV-BRC offset 25000: +7459 records
+[discover] looking up 26 BV-BRC-only accessions at NCBI
+real 251.26
+user 11.75
+sys 1.11

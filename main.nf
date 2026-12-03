@@ -1,26 +1,30 @@
 #!/usr/bin/env nextflow
 /*
  * bacterial-amr-genomes
- * NCBI assemblies (any species) -> resolve/download (corrected fetch_genomes.py) -> QC (CheckM2 + seqkit,
- * species-aware) -> in parallel:
- *     (a) nf-core/funcscan (ARG/AMP/BGC screening)
- *     (b) AMRFinderPlus --organism per species (point mutations funcscan does not call)
- *     (c) PopPUNK per species (reference DB or de novo) -> SKA2 alignment -> Gubbins per lineage
+ *
+ *   --species 'Genus species' (or --taxon <taxid>)    --accessions <list>   (either)
+ *        |                                                  |
+ *   DISCOVER (NCBI Datasets + BV-BRC, quality tiers)        |
+ *        +----------------------> selected accessions <-----+
+ *   FETCH_RESOLVE -> FETCH_PREPARE -> FETCH_DOWNLOAD x shards -> FETCH_MERGE        FETCH_METADATA (+ lab AST)
+ *   GENOME_QC    : seqkit stats, species-relative length/GC, optional skani species check,
+ *                  CheckM2 only where no CheckM is reported (checkm2_mode)
+ *   ANNOTATION   : AMRFinderPlus (--organism auto) | RGI (CARD, adapted filters) | geNomad (MGEs)
+ *                  -> collated CONTRACT tables, AMR-on-MGE locations, RGI vs AMRFinderPlus concordance
+ *   REPORT       : figures + tables from the CONTRACT tables (assets/amrplots, R)
+ *   optional     : nf-core/funcscan, PopPUNK -> SKA2 -> Gubbins
+ *
+ * Every table this workflow publishes is defined in docs/CONTRACT.md.
  */
 
+include { DISCOVER }                                                                   from './modules/discover'
 include { FETCH_RESOLVE; FETCH_PREPARE; FETCH_DOWNLOAD; FETCH_MERGE; FETCH_METADATA } from './modules/fetch'
-include { CHECKM2_DATABASE; CHECKM2_PREDICT; SEQKIT_STATS; QC_SUMMARY }               from './modules/qc'
-include { AMRFINDER_UPDATE; AMRFINDER_ORGANISM }                                       from './modules/amrfinder'
+include { GENOME_QC }                                                                  from './modules/qc'
+include { ANNOTATION }                                                                 from './modules/collate'
+include { REPORT }                                                                     from './modules/report'
 include { FUNCSCAN }                                                                   from './modules/funcscan'
 include { POPPUNK_ASSIGN; POPPUNK_DENOVO; MAKE_CLUSTERS }                              from './modules/poppunk'
 include { SKA_ALIGN; GUBBINS }                                                         from './modules/gubbins'
-
-// split a list into consecutive batches of size n (strict syntax has no List.collate)
-def batches(lst, n) {
-    def k = n as Integer
-    def nb = (lst.size() + k - 1).intdiv(k)
-    return (0..<nb).collect { i -> lst.subList(i * k, Math.min((i + 1) * k, lst.size())) }
-}
 
 // must match species_key() in bin/qc_summary.py
 def speciesKey(s) {
@@ -31,20 +35,33 @@ def speciesKey(s) {
 workflow {
 
     main:
-    if (!params.accessions && !params.resolution) {
-        error "Provide --accessions <list of GCA_/GCF_ accessions> or --resolution <existing resolution.tsv>"
+    if (!params.species && !params.taxon && !params.accessions && !params.resolution) {
+        error "Provide --species 'Genus species' (or --taxon <taxid>), or --accessions <file>, or --resolution <resolution.tsv>"
+    }
+    if (!(params.checkm2_mode in ['missing', 'all', 'none'])) {
+        error "--checkm2_mode must be missing, all or none (got '${params.checkm2_mode}')"
     }
     def store     = file(params.genome_store ?: "${params.outdir}/genome_store").toAbsolutePath().toString()
     def seed_dirs = (params.seed_genome_dirs ?: '').toString().tokenize(',').collect { d -> file(d.trim()).toAbsolutePath().toString() }.join(',')
 
-    // ---------------------------------------------------------------- 1. retrieval
+    // ---------------------------------------------------------------- 1. discovery (species mode) or accession list
     if (params.resolution) {
-        ch_res = channel.value(file(params.resolution, checkIfExists: true))
+        ch_res  = channel.value(file(params.resolution, checkIfExists: true))
+        ch_cand = channel.value([])
     } else {
-        FETCH_RESOLVE(file(params.accessions, checkIfExists: true))
+        if (params.species || params.taxon) {
+            DISCOVER(params.species ?: params.taxon.toString())
+            ch_acc  = DISCOVER.out.accessions
+            ch_cand = DISCOVER.out.candidates
+        } else {
+            ch_acc  = channel.value(file(params.accessions, checkIfExists: true))
+            ch_cand = channel.value([])
+        }
+        FETCH_RESOLVE(ch_acc)
         ch_res = FETCH_RESOLVE.out.resolution
     }
 
+    // ---------------------------------------------------------------- 2. download (sharded, resumable store) + metadata
     FETCH_PREPARE(ch_res, store, seed_dirs)
     ch_shards = FETCH_PREPARE.out.summary
         .combine(channel.of(0..<(params.download_shards as Integer)))
@@ -53,10 +70,12 @@ workflow {
     FETCH_MERGE(ch_res, FETCH_PREPARE.out.seeded, store, FETCH_DOWNLOAD.out.log.collect())
 
     if (params.run_metadata) {
-        FETCH_METADATA(ch_res)                            // runs alongside the downloads
-        ch_meta = params.qc_use_metadata ? FETCH_METADATA.out.metadata : channel.value([])
+        FETCH_METADATA(ch_res)                                   // runs alongside the downloads
+        ch_meta  = FETCH_METADATA.out.metadata
+        ch_pheno = FETCH_METADATA.out.phenotypes_collapsed
     } else {
-        ch_meta = channel.value([])
+        ch_meta  = channel.value([])
+        ch_pheno = channel.empty()
     }
 
     ch_genomes = FETCH_MERGE.out.manifest
@@ -64,71 +83,51 @@ workflow {
         .filter { r -> r.fna_path }
         .map { r -> tuple(r.requested, file(r.fna_path, checkIfExists: true)) }
 
-    // ---------------------------------------------------------------- 2. QC (batched, deterministic batches => -resume hits)
-    if (params.checkm2_db) {
-        ch_ck_db = channel.value(file(params.checkm2_db, checkIfExists: true))
-    } else {
-        CHECKM2_DATABASE()
-        ch_ck_db = CHECKM2_DATABASE.out.db
-    }
-    ch_batches = ch_genomes
-        .toSortedList { a, b -> a[0] <=> b[0] }
-        .flatMap { lst -> batches(lst.collect { x -> x[1] }, params.qc_batch_size) }
+    // ---------------------------------------------------------------- 3. fast QC
+    GENOME_QC(ch_genomes, FETCH_MERGE.out.manifest, ch_cand, ch_meta)
 
-    CHECKM2_PREDICT(ch_batches, ch_ck_db)
-    SEQKIT_STATS(ch_batches)
-    QC_SUMMARY(
-        CHECKM2_PREDICT.out.report.collect(sort: true),
-        SEQKIT_STATS.out.stats.collect(sort: true),
-        FETCH_MERGE.out.manifest,
-        ch_meta
-    )
-
-    ch_pass = QC_SUMMARY.out.pass
+    ch_pass = GENOME_QC.out.pass
         .splitCsv(header: true, sep: '\t')
         .map { r -> tuple(r.sample, r.species, r.species_key) }
         .join(ch_genomes)
         .map { id, sp, sk, f -> tuple([id: id, species: sp, skey: sk], f) }
 
-    // deterministic per-species ordering, reused by (b) and (c)
-    ch_by_species = ch_pass
-        .map { m, f -> tuple(m.skey, m.species, m.id, f) }
-        .toSortedList { a, b -> a[2] <=> b[2] }
-        .flatMap()
-        .map { sk, sp, _id, f -> tuple(sk, sp, f) }
-        .groupTuple(by: [0, 1])
+    // ---------------------------------------------------------------- 4. AMRFinderPlus + RGI + geNomad + collation
+    ANNOTATION(ch_pass, GENOME_QC.out.pass)
 
-    // ---------------------------------------------------------------- 3a. nf-core/funcscan
-    ch_sheet = ch_pass
-        .map { m, f -> "${m.id},${f.toAbsolutePath()}" }
-        .collectFile(name: 'funcscan_samplesheet.csv', seed: 'sample,fasta', newLine: true, sort: true,
-                     storeDir: "${params.outdir}/funcscan_run")
+    // ---------------------------------------------------------------- 5. report
+    if (params.run_report) {
+        ch_tables = channel.empty()
+            .mix(ch_cand.filter { f -> f }, GENOME_QC.out.summary, ch_meta.filter { f -> f }, ch_pheno,
+                 ANNOTATION.out.amrfinder_hits, ANNOTATION.out.amrfinder_presence,
+                 ANNOTATION.out.amrfinder_class_presence, ANNOTATION.out.amrfinder_summary,
+                 ANNOTATION.out.rgi_hits, ANNOTATION.out.rgi_presence,
+                 ANNOTATION.out.rgi_class_presence, ANNOTATION.out.rgi_summary,
+                 ANNOTATION.out.genomad_elements, ANNOTATION.out.genomad_summary,
+                 ANNOTATION.out.amr_locations,
+                 ANNOTATION.out.gene_concordance, ANNOTATION.out.class_concordance, ANNOTATION.out.discordant_calls)
+            .collect()
+        REPORT(ch_tables, file("${projectDir}/assets/amrplots", checkIfExists: true),
+               file("${projectDir}/assets/marker_sets", checkIfExists: true))
+    }
+
+    // ---------------------------------------------------------------- optional: nf-core/funcscan
     if (params.run_funcscan) {
+        ch_sheet = ch_pass
+            .map { m, f -> "${m.id},${f.toAbsolutePath()}" }
+            .collectFile(name: 'funcscan_samplesheet.csv', seed: 'sample,fasta', newLine: true, sort: true,
+                         storeDir: "${params.outdir}/funcscan_run")
         FUNCSCAN(ch_sheet, file(params.funcscan_params, checkIfExists: true), file(params.funcscan_config, checkIfExists: true))
     }
 
-    // ---------------------------------------------------------------- 3b. AMRFinderPlus --organism (per species batches)
-    if (params.run_amrfinder_organism) {
-        if (params.amrfinder_db) {
-            ch_amr_db = channel.value(file(params.amrfinder_db, checkIfExists: true))
-        } else {
-            AMRFINDER_UPDATE()
-            ch_amr_db = AMRFINDER_UPDATE.out.db
-        }
-        ch_amr_in = ch_by_species.flatMap { sk, sp, fs ->
-            def bl = batches(fs, params.amrfinder_batch_size)
-            (0..<bl.size()).collect { i -> tuple([skey: sk, species: sp, batch: i], bl[i]) }
-        }
-        AMRFINDER_ORGANISM(ch_amr_in, ch_amr_db)
-        AMRFINDER_ORGANISM.out.tsv.flatten()
-            .collectFile(name: 'amrfinder_organism_all.tsv', keepHeader: true, skip: 1, sort: true,
-                         storeDir: "${params.outdir}/amrfinderplus_organism")
-        AMRFINDER_ORGANISM.out.organism
-            .collectFile(name: 'organism_used.tsv', sort: true, storeDir: "${params.outdir}/amrfinderplus_organism")
-    }
-
-    // ---------------------------------------------------------------- 3c. PopPUNK per species -> SKA2 -> Gubbins per lineage
+    // ---------------------------------------------------------------- optional: PopPUNK per species -> SKA2 -> Gubbins per lineage
     if (params.run_poppunk) {
+        ch_by_species = ch_pass
+            .map { m, f -> tuple(m.skey, m.species, m.id, f) }
+            .toSortedList { a, b -> a[2] <=> b[2] }
+            .flatMap()
+            .map { sk, sp, _id, f -> tuple(sk, sp, f) }
+            .groupTuple(by: [0, 1])
         def dbmap = [:]
         if (params.poppunk_db_sheet) {
             file(params.poppunk_db_sheet, checkIfExists: true).splitCsv(header: true).each { r ->
@@ -154,7 +153,7 @@ workflow {
         POPPUNK_DENOVO(ch_species.denovo)
 
         ch_lin = POPPUNK_ASSIGN.out.lineages.mix(POPPUNK_DENOVO.out.lineages).map { _m, f -> f }.collect(sort: true)
-        MAKE_CLUSTERS(ch_lin, QC_SUMMARY.out.summary)
+        MAKE_CLUSTERS(ch_lin, GENOME_QC.out.summary)
 
         if (params.run_gubbins) {
             ch_clusters = MAKE_CLUSTERS.out.membership
@@ -177,11 +176,10 @@ workflow {
         log.info """
         ---------------------------------------------------------------
         finished : ${workflow.success ? 'OK' : 'FAILED'}  (${workflow.duration})
-        results  : ${file(params.outdir).toAbsolutePath()}
-          fetch/fetch_summary.txt, fetch/download_failures.tsv
-          qc/qc_report.txt, qc/qc_summary.tsv, qc/species_summary.tsv
-          funcscan/ (nf-core/funcscan output), funcscan_run/funcscan.log
-          amrfinderplus_organism/, lineages/cluster_summary.tsv, gubbins/<cluster>/
+        results  : ${file(params.outdir).toAbsolutePath()}   (schemas: docs/CONTRACT.md)
+          discover/candidates.tsv, discover_summary.txt   fetch/fetch_summary.txt
+          qc/qc_summary.tsv, qc_report.txt                metadata/metadata.tsv, phenotypes_collapsed.tsv
+          amrfinder/ rgi/ genomad/ mge_amr/ compare/      report/report_index.md, report/figures/
         ---------------------------------------------------------------
         """.stripIndent()
 }

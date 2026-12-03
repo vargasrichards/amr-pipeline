@@ -1,0 +1,2 @@
+seq_name	length	topology	coordinates	n_genes	genetic_code	virus_score	fdr	n_hallmarks	marker_enrichment	taxonomy
+CMMX01000033.1|provirus_142_5136	4995	Provirus	142-5136	13	11	0.9723	NA	0	13.4959	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;

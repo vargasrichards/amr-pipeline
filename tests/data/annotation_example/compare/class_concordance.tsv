@@ -1,0 +1,12 @@
+drug_class	n_both	n_rgi_only	n_amrfinder_only	n_neither	n_genomes	agreement_pct	kappa
+aminoglycoside	1	0	0	2	3	100	1
+beta-lactam	1	0	1	1	3	66.67	0.4
+carbapenem	0	1	0	2	3	66.67	0
+cephalosporin	1	0	0	2	3	100	1
+macrolide	0	0	1	2	3	66.67	0
+nitrofuran	0	0	1	2	3	66.67	0
+quinolone	0	0	1	2	3	66.67	0
+streptogramin	0	0	1	2	3	66.67	0
+sulfonamide	1	0	0	2	3	100	1
+tetracycline	1	0	0	2	3	100	1
+trimethoprim	1	0	0	2	3	100	1

@@ -1,0 +1,4 @@
+sample	aminoglycoside	beta-lactam	carbapenem	cephalosporin	colistin	fosfomycin	fusidic-acid	glycopeptide	lincosamide	macrolide	mupirocin	nitrofuran	oxazolidinone	phenicol	pleuromutilin	quinolone	rifamycin	streptogramin	streptothricin	sulfonamide	tetracycline	trimethoprim	efflux-multidrug	other
+GCA_000762485.1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+GCA_001122245.1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0
+GCF_009025895.1	1	1	1	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	1	0	0

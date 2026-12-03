@@ -1,0 +1,4 @@
+seq_name	length	topology	n_genes	genetic_code	plasmid_score	fdr	n_hallmarks	marker_enrichment	conjugation_genes	amr_genes
+CMMX01000010.1	71365	No terminal repeats	80	11	0.9812	NA	1	2.2033	FATA_prgL	NA
+CMMX01000034.1	13399	No terminal repeats	15	11	0.8677	NA	0	1.1227	FATA_prgIc	NA
+CMMX01000043.1	7466	No terminal repeats	7	11	0.8483	NA	0	1.0054	NA	NA

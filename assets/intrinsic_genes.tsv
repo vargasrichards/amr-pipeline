@@ -1,0 +1,13 @@
+species	tool	gene_regex	note
+Streptococcus pneumoniae	RGI	patA|patB|pmrA|RlmA\(II\)	chromosomal efflux (PatAB, PmrA) and 23S methyltransferase RlmA(II); present in essentially every pneumococcus
+Streptococcus pneumoniae	AMRFinderPlus	pmrA	AMRFinderPlus 'plus' gene; chromosomal MFS efflux
+Escherichia coli	AMRFinderPlus	blaEC(-\d+)?	chromosomal AmpC (blaEC family)
+Escherichia coli	RGI	Escherichia coli ampC beta-lactamase|ArnT|MdtQ|OmpA|rsmA|EC-\d+|acrA|acrB|acrD|acrE|acrF|AcrS|TolC|marA|emrA|emrB|emrK|emrR|emrY|mdtA|mdtB|mdtC|mdtE|mdtF|mdtG|mdtH|mdtM|mdtN|mdtO|mdtP|mdfA|evgA|evgS|gadW|gadX|kdpE|baeR|baeS|cpxA|CRP|H-NS|bacA|eptA|ugd|YojI|msbA|PmrF|Escherichia coli (EF-Tu|GlpT|UhpT|soxS|soxR|marR|acrR|mdfA|emrE|ampH|AcrAB-TolC).*	core-genome efflux/regulators and chromosomal AmpC (CARD homolog models)
+Klebsiella pneumoniae	AMRFinderPlus	blaSHV-(1|11|26|27|28|187)|oqxA\d*|oqxB\d*|fosA(\d+)?	chromosomal SHV (non-ESBL SHV-1/-11/-28 lineages), OqxAB, FosA; ESBL SHV variants (e.g. SHV-2/-5/-12) are NOT intrinsic
+Klebsiella pneumoniae	RGI	SHV-(1|11|26|27|28|187)|oqxA|oqxB|fosA\d*|ArnT|MdtQ|OmpA|rsmA|marR|ramR|baeS|cpxA|emrD|mdtK|LptD|eptB|Klebsiella pneumoniae (KpnE|KpnF|KpnG|KpnH|OmpK37|acrA|acrR).*|KpnE|KpnF|KpnG|KpnH|acrA|acrB|AcrS|TolC|marA|emrA|emrB|emrR|mdtB|mdtC|LptD|CRP|H-NS|kdpE|baeR|eptB|msbA|ramA	chromosomal beta-lactamase, efflux and regulators
+Pseudomonas aeruginosa	AMRFinderPlus	blaPDC(-\d+)?|blaOXA-(50|396|486|488|494|846|847|848|850|904|905|906|907|908|909|914)|aph\(3'\)-IIb|catB7|fosA|crpP	chromosomal AmpC (PDC), OXA-50 family, APH(3')-IIb, CatB7, FosA, CrpP
+Pseudomonas aeruginosa	RGI	PDC-\d+|OXA-(50|396|486|488|494|846|847|848|850|904|905|906|907|908|909|914)|APH\(3'\)-IIb|catB7|FosA|crpP|Mex[A-Z]|Opr[A-Z]|Pseudomonas aeruginosa .*|nalC|nalD|mexR|ArmR|soxR|TriA|TriB|TriC|OpmB|OpmD|OpmH|CpxR|basS|arnA	chromosomal beta-lactamases and RND efflux systems
+Staphylococcus aureus	AMRFinderPlus	mepA|norA|norB|norC|tet\(38\)|fosB(\d+)?|lmrS|sdrM|abcA|arlR|arlS|mgrA	chromosomal efflux (core genome); fosB in S. aureus is chromosomal
+Staphylococcus aureus	RGI	mepA|mepR|norA|norB|norC|tet\(38\)|FosB\d*|LmrS|sdrM|arlR|arlS|mgrA|sepA|Staphylococcus aureus .*|kdpD|kdpE|mepR	chromosomal efflux and regulators
+Enterococcus faecium	AMRFinderPlus	aac\(6'\)-Ii|msr\(C\)|eat\(A\)	chromosomal AAC(6')-Ii, MsrC and Eat(A) (wild-type)
+Enterococcus faecium	RGI	AAC\(6'\)-Ii|msrC|eatAv|efmA|Enterococcus faecium .*	chromosomal enzymes/efflux and E. faecium variant models

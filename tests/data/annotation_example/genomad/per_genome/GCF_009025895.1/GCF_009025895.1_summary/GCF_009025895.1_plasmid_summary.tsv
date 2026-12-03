@@ -1,0 +1,7 @@
+seq_name	length	topology	n_genes	genetic_code	plasmid_score	fdr	n_hallmarks	marker_enrichment	conjugation_genes	amr_genes
+NZ_CP045020.1	28729	No terminal repeats	36	11	0.9954	NA	6	26.4290	F_traE	NA
+NZ_CP045022.1	50635	No terminal repeats	61	11	0.9946	NA	9	44.8458	T_virB1;T_virB3;virb4;T_virB5;T_virB6;T_virB8;T_virB9	NA
+NZ_CP045019.1	44850	No terminal repeats	52	11	0.9943	NA	4	27.8509	F_traE	NA
+NZ_CP045016.1	82240	No terminal repeats	110	11	0.9935	NA	11	36.6048	T_virB8;T_virB9;F_traF;F_traH;F_traG;T_virB1	NF000270;NF012171
+NZ_CP045021.1	5251	No terminal repeats	7	11	0.9932	NA	2	3.1408	MOBP1	NA
+NZ_CP045017.1	61331	No terminal repeats	76	11	0.9929	NA	16	35.2570	I_trbB;I_trbA;MOBP1;I_traI;I_traK;I_traL;I_traN;I_traO;I_traP;I_traQ;I_traR;traU;I_traW;I_traY;F_traE	NA

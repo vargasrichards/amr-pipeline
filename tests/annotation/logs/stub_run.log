@@ -1,0 +1,17 @@
+N E X T F L O W  ~  version 26.10.7
+Launching `test_annotation.nf` [infallible_hugle] - revision: bcfdf54472
+[1f/ae60b7] Submitted process > ANNOTATION:GENOMAD_DB (geNomad db)
+[ad/81621f] Submitted process > ANNOTATION:AMRFINDER_UPDATE (AMRFinderPlus db)
+[77/4bf970] Submitted process > ANNOTATION:CARD_DOWNLOAD (CARD 4.0.2)
+[5a/fbcfd7] Submitted process > ANNOTATION:GENOMAD (Klebsiella pneumoniae batch 0)
+[0b/24cf24] Submitted process > ANNOTATION:GENOMAD (Streptococcus pneumoniae batch 0)
+[81/430314] Submitted process > ANNOTATION:AMRFINDER_ORGANISM (Streptococcus pneumoniae batch 0 (2))
+[18/108786] Submitted process > ANNOTATION:AMRFINDER_ORGANISM (Klebsiella pneumoniae batch 0 (1))
+[b9/049041] Submitted process > ANNOTATION:COLLATE_GENOMAD (geNomad)
+[2e/5ed21b] Submitted process > ANNOTATION:RGI_DB (CARD localDB)
+[d1/97f805] Submitted process > ANNOTATION:COLLATE_AMRFINDER (AMRFinderPlus)
+[0a/961d6b] Submitted process > ANNOTATION:RGI_MAIN (Streptococcus pneumoniae batch 0)
+[23/a7dfd4] Submitted process > ANNOTATION:RGI_MAIN (Klebsiella pneumoniae batch 0)
+[c4/c15fff] Submitted process > ANNOTATION:COLLATE_RGI (RGI)
+[39/8ab5e0] Submitted process > ANNOTATION:COMPARE_TOOLS (RGI vs AMRFinderPlus)
+[58/1269a4] Submitted process > ANNOTATION:AMR_LOCATIONS (AMR on MGEs)

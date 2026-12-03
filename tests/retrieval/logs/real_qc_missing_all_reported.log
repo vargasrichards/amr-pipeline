@@ -1,0 +1,9 @@
+N E X T F L O W  ~  version 26.10.7
+Launching `/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/retrieval/main.nf` [evil_brown] - revision: b72a7b5125
+WARN: There's no process matching config selector: AMRFINDER_.*
+WARN: There's no process matching config selector: POPPUNK_.*
+WARN: There's no process matching config selector: SKA_ALIGN
+WARN: There's no process matching config selector: GUBBINS
+[c5/6b4bce] Submitted process > GENOME_QC:SEQKIT_STATS (4 genomes)
+[4f/42af0a] Submitted process > GENOME_QC:QC_CHECKM2_TODO (checkm2_mode=missing)
+[2f/b344e0] Submitted process > GENOME_QC:QC_SUMMARY (QC calls)

@@ -1,9 +1,14 @@
 // ---------------------------------------------------------------------------------------------
-// AMRFinderPlus with --organism (point mutations + species-specific filtering).
-// nf-core/funcscan runs AMRFinderPlus WITHOUT --organism (acquired genes only), so this step adds the
-// curated mutation catalogue for species that have one. The organism is mapped per species from
-// `amrfinder -l` (exact Genus_species, else genus, Shigella -> Escherichia); species without a
-// catalogue run without --organism. Batched per species (params.amrfinder_batch_size genomes/job).
+// AMRFinderPlus with --organism (point mutations + species-specific filtering), docs/CONTRACT.md amrfinder/.
+//   AMRFINDER_UPDATE    download the database once (only when params.amrfinder_db is null)
+//   AMRFINDER_ORGANISM  batched per species (params.annot_batch_size genomes/task). The organism is mapped per
+//                       species from `amrfinder -l` (exact Genus_species, else genus, Shigella -> Escherichia);
+//                       species without a catalogue run without --organism. --plus when params.amrfinder_plus.
+//                       Emits one <sample>.amrfinder.tsv per genome (header-only = no hits), organism_used.tsv
+//                       (sample, species, organism; organism empty = none), amrfinder_status.tsv and
+//                       amrfinder_version.txt. A failing genome is recorded in the status file and never fails
+//                       the batch.
+// Standardisation/filtering into amrfinder_hits.tsv etc. happens in bin/collate_amrfinder.py (modules/collate.nf).
 // ---------------------------------------------------------------------------------------------
 
 process AMRFINDER_UPDATE {
@@ -18,6 +23,7 @@ process AMRFINDER_UPDATE {
     script:
     """
     amrfinder_update -d amrfinder_db
+    test -d amrfinder_db/latest
     """
 
     stub:
@@ -27,9 +33,9 @@ process AMRFINDER_UPDATE {
 }
 
 process AMRFINDER_ORGANISM {
-    tag "${meta.species} (${genomes.size()})"
+    tag "${meta.species} batch ${meta.batch} (${[genomes].flatten().size()})"
     label 'process_low'
-    publishDir "${params.outdir}/amrfinderplus_organism", mode: params.publish_mode,
+    publishDir "${params.outdir}/amrfinder", mode: params.publish_mode,
         saveAs: { fn -> fn.endsWith('.amrfinder.tsv') ? "per_genome/${fn}" : null }
 
     input:
@@ -37,35 +43,52 @@ process AMRFINDER_ORGANISM {
     path db
 
     output:
-    path '*.amrfinder.tsv',  emit: tsv
-    path 'organism_used.tsv', emit: organism
+    path '*.amrfinder.tsv',       emit: tsv, optional: true
+    path 'organism_used.tsv',     emit: organism
+    path 'amrfinder_status.tsv',  emit: status
+    path 'amrfinder_version.txt', emit: version
 
     script:
+    def plus = params.amrfinder_plus ? '--plus' : ''
     """
     D=${db}; [ -d "\$D/latest" ] && D="\$D/latest"
+    { echo "amrfinder \$(amrfinder --version 2>/dev/null)"; echo "database \$(cat "\$D/version.txt" 2>/dev/null)"; echo "options ${plus}"; } > amrfinder_version.txt
     amrfinder -l -d "\$D" 2>&1 | grep -oE '[A-Z][a-z]+(_[a-z]+)*' | sort -u > orgs.txt
     sp=\$(echo "${meta.species}" | tr ' ' '_'); genus=\${sp%%_*}
     [ "\$genus" = "Shigella" ] && genus=Escherichia
     if grep -qx "\$sp" orgs.txt; then ORG="\$sp"; elif grep -qx "\$genus" orgs.txt; then ORG="\$genus"; else ORG=""; fi
     ORGARG=""; [ -n "\$ORG" ] && ORGARG="--organism \$ORG"
 
-    : > organism_used.tsv
-    for f in genomes/*.fna.gz; do
-        s=\$(basename "\$f" .fna.gz)
-        gzip -cd "\$f" > "\$s.fna"
-        amrfinder --nucleotide "\$s.fna" \$ORGARG ${params.amrfinder_plus ? '--plus' : ''} --name "\$s" \\
-            --threads ${task.cpus} -d "\$D" --output "\$s.amrfinder.tsv.tmp" --quiet \\
-            && mv "\$s.amrfinder.tsv.tmp" "\$s.amrfinder.tsv"
-        rm -f "\$s.fna"
-        printf '%s\\t%s\\t%s\\n' "\$s" "${meta.species}" "\${ORG:-none}" >> organism_used.tsv
+    printf 'sample\\tspecies\\torganism\\n' > organism_used.tsv
+    printf 'sample\\tstatus\\tmessage\\n' > amrfinder_status.tsv
+    for f in genomes/*; do
+        s=\$(basename "\$f"); s=\${s%.gz}; s=\${s%.fna}; s=\${s%.fasta}; s=\${s%.fa}
+        case "\$f" in *.gz) gzip -cd "\$f" > "\$s.fna" ;; *) cp -L "\$f" "\$s.fna" ;; esac
+        if amrfinder --nucleotide "\$s.fna" \$ORGARG ${plus} --name "\$s" \\
+            --threads ${task.cpus} -d "\$D" --output "\$s.amrfinder.tsv.tmp" --quiet 2> "\$s.log"; then
+            mv "\$s.amrfinder.tsv.tmp" "\$s.amrfinder.tsv"
+            printf '%s\\tok\\t\\n' "\$s" >> amrfinder_status.tsv
+        else
+            msg=\$(grep -iE 'error|killed|memory' "\$s.log" | tail -1 | tr -d '\\033' | sed 's/\\[[0-9;]*m//g' | tr '\\t' ' ' | cut -c1-200)
+            printf '%s\\tfailed\\t%s\\n' "\$s" "\$msg" >> amrfinder_status.tsv
+            echo "[AMRFinderPlus] \$s failed: \$msg" >&2
+            rm -f "\$s.amrfinder.tsv.tmp"
+        fi
+        rm -f "\$s.fna" "\$s.log"
+        printf '%s\\t%s\\t%s\\n' "\$s" "${meta.species}" "\$ORG" >> organism_used.tsv
     done
     """
 
     stub:
     """
-    : > organism_used.tsv
-    for f in genomes/*.fna.gz; do s=\$(basename "\$f" .fna.gz)
-        printf 'Name\\tElement symbol\\tType\\n%s\\tstub\\tAMR\\n' "\$s" > "\$s.amrfinder.tsv"
-        printf '%s\\t%s\\tstub\\n' "\$s" "${meta.species}" >> organism_used.tsv; done
+    printf 'amrfinder stub\\n' > amrfinder_version.txt
+    printf 'sample\\tspecies\\torganism\\n' > organism_used.tsv
+    printf 'sample\\tstatus\\tmessage\\n' > amrfinder_status.tsv
+    for f in genomes/*; do
+        s=\$(basename "\$f"); s=\${s%.gz}; s=\${s%.fna}; s=\${s%.fasta}; s=\${s%.fa}
+        printf 'Name\\tProtein id\\tContig id\\tStart\\tStop\\tStrand\\tElement symbol\\tElement name\\tScope\\tType\\tSubtype\\tClass\\tSubclass\\tMethod\\tTarget length\\tReference sequence length\\t%% Coverage of reference\\t%% Identity to reference\\tAlignment length\\tClosest reference accession\\tClosest reference name\\tHMM accession\\tHMM description\\n' > "\$s.amrfinder.tsv"
+        printf '%s\\tok\\t\\n' "\$s" >> amrfinder_status.tsv
+        printf '%s\\t%s\\t\\n' "\$s" "${meta.species}" >> organism_used.tsv
+    done
     """
 }

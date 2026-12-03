@@ -1,0 +1,13 @@
+N E X T F L O W  ~  version 26.10.7
+Launching `/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/retrieval/main.nf` [astonishing_pauling] - revision: b72a7b5125
+WARN: There's no process matching config selector: AMRFINDER_.*
+WARN: There's no process matching config selector: POPPUNK_.*
+WARN: There's no process matching config selector: SKA_ALIGN
+WARN: There's no process matching config selector: GUBBINS
+[96/75538d] Submitted process > GENOME_QC:SKANI_DIST (5 genomes vs GCF_001457635.1.fna.gz)
+[b2/ecf2a3] Submitted process > GENOME_QC:SEQKIT_STATS (5 genomes)
+[2f/63ba5c] Submitted process > GENOME_QC:SKANI_DIST (5 genomes vs GCF_001457635.1.fna.gz)
+[3d/70b843] Submitted process > GENOME_QC:SEQKIT_STATS (2 genomes)
+[25/faf081] Submitted process > GENOME_QC:SEQKIT_STATS (5 genomes)
+[0a/ce143d] Submitted process > GENOME_QC:SKANI_DIST (2 genomes vs GCF_001457635.1.fna.gz)
+[40/3f36f4] Submitted process > GENOME_QC:QC_SUMMARY (QC calls)

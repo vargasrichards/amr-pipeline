@@ -1,0 +1,14 @@
+accessions	12
+with NCBI record	12
+with BV-BRC record	3
+BV-BRC matched via	requested=3
+completeness of harmonised fields (% of accessions non-empty):
+  species	100.0
+  collection_year	83.3
+  country	91.7
+  host	91.7
+  isolation_source	91.7
+  serotype	41.7
+  mlst	33.3
+top species:
+  Streptococcus pneumoniae	12

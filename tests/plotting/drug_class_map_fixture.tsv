@@ -1,0 +1,55 @@
+tool	tool_class	drug_class
+RGI	aminoglycoside antibiotic	aminoglycoside
+RGI	penicillin beta-lactam	beta-lactam
+RGI	penam	beta-lactam
+RGI	penem	beta-lactam
+RGI	monobactam	beta-lactam
+RGI	cephalosporin	beta-lactam;cephalosporin
+RGI	cephamycin	beta-lactam;cephalosporin
+RGI	carbapenem	beta-lactam;carbapenem
+RGI	diaminopyrimidine antibiotic	trimethoprim
+RGI	sulfonamide antibiotic	sulfonamide
+RGI	disinfecting agents and antiseptics	other
+RGI	fluoroquinolone antibiotic	quinolone
+RGI	glycopeptide antibiotic	glycopeptide
+RGI	lincosamide antibiotic	lincosamide
+RGI	macrolide antibiotic	macrolide
+RGI	streptogramin antibiotic	streptogramin
+RGI	streptogramin a antibiotic	streptogramin
+RGI	streptogramin b antibiotic	streptogramin
+RGI	nonribosomal peptide antibiotics	other
+RGI	nucleoside antibiotic	streptothricin
+RGI	peptide antibiotic	other
+RGI	phenicol antibiotic	phenicol
+RGI	rifamycin antibiotic	rifamycin
+RGI	tetracycline antibiotic	tetracycline
+RGI	glycylcycline	tetracycline
+RGI	oxazolidinone antibiotic	oxazolidinone
+RGI	pleuromutilin antibiotic	pleuromutilin
+RGI	phosphonic acid antibiotic	fosfomycin
+RGI	fusidane antibiotic	fusidic-acid
+RGI	mupirocin-like antibiotic	mupirocin
+RGI	nitrofuran antibiotic	nitrofuran
+AMRFinderPlus	aminoglycoside	aminoglycoside
+AMRFinderPlus	beta-lactam	beta-lactam
+AMRFinderPlus	carbapenem	beta-lactam;carbapenem
+AMRFinderPlus	cephalosporin	beta-lactam;cephalosporin
+AMRFinderPlus	colistin	colistin
+AMRFinderPlus	efflux	efflux-multidrug
+AMRFinderPlus	fosfomycin	fosfomycin
+AMRFinderPlus	fusidic acid	fusidic-acid
+AMRFinderPlus	glycopeptide	glycopeptide
+AMRFinderPlus	lincosamide	lincosamide
+AMRFinderPlus	macrolide	macrolide
+AMRFinderPlus	streptogramin	streptogramin
+AMRFinderPlus	mupirocin	mupirocin
+AMRFinderPlus	nitrofuran	nitrofuran
+AMRFinderPlus	oxazolidinone	oxazolidinone
+AMRFinderPlus	phenicol	phenicol
+AMRFinderPlus	pleuromutilin	pleuromutilin
+AMRFinderPlus	quinolone	quinolone
+AMRFinderPlus	rifamycin	rifamycin
+AMRFinderPlus	streptothricin	streptothricin
+AMRFinderPlus	sulfonamide	sulfonamide
+AMRFinderPlus	tetracycline	tetracycline
+AMRFinderPlus	trimethoprim	trimethoprim

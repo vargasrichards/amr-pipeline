@@ -1,0 +1,99 @@
+#!/usr/bin/env Rscript
+# make_report.R - figures, tables and an index for a bacterial-amr-genomes output directory.
+#
+# Inputs : the CONTRACT tables (docs/CONTRACT.md) below --outdir, in the CONTRACT layout or flat
+#          (any subset; every figure whose inputs are absent or too small is skipped with a message):
+#          discover/candidates.tsv, qc/qc_summary.tsv, metadata/metadata.tsv, metadata/phenotypes_collapsed.tsv,
+#          {amrfinder,rgi}/*_hits.tsv, *_presence.tsv, *_class_presence.tsv, genomad/genomad_elements.tsv,
+#          genomad/genomad_genome_summary.tsv, mge_amr/amr_locations.tsv, compare/*.tsv
+#          plus assets/amrplots/antibiotics.tsv and assets/marker_sets/<species_key>.tsv (optional).
+# Outputs: <report-dir>/figures/<name>.png (300 dpi) + .pdf (cairo), <report-dir>/tables/<name>.tsv,
+#          <report-dir>/report_index.md listing every figure (written or skipped) and table.
+# Usage  : make_report.R --outdir results [--report-dir results/report] [--species "Streptococcus pneumoniae"]
+#          [--amrplots-dir assets/amrplots] [--marker-sets assets/marker_sets] [--min-n 10] [--bin-years 5] ...
+#          make_report.R --help
+
+#' Option table: flag, default, help (defaults mirror report_defaults() in R/report.R)
+OPTIONS <- list(
+  list("outdir", NULL, "pipeline output directory, or a directory of staged CONTRACT tables (required)"),
+  list("report-dir", NULL, "output directory (default <outdir>/report)"),
+  list("species", NULL, "species name; selects assets/marker_sets/<species_key>.tsv (default: most common in qc_summary)"),
+  list("amrplots-dir", NULL, "amrplots module directory (default <script dir>/../assets/amrplots)"),
+  list("marker-sets", NULL, "marker-set directory (default <script dir>/../assets/marker_sets)"),
+  list("min-n", 10, "minimum genomes or tested isolates per country x year-bin cell"),
+  list("bin-years", 5, "width of collection-year bins"),
+  list("min-year", 1990, "drop genomes collected before this year from time trends"),
+  list("min-res", 5, "minimum lab-resistant isolates per cell (and per antibiotic in default mode)"),
+  list("min-genomes-map", 20, "minimum genomes for a country to be coloured on maps"),
+  list("min-tested-map", 10, "minimum tested isolates for a country on the phenotype map"),
+  list("top-genes", 30, "genes shown per tool in amr_genes"),
+  list("top-discordant", 20, "genes shown in the concordance gene panel"),
+  list("top-k-states", 5, "genes kept as separate states when no marker set exists"),
+  list("max-countries", 12, "countries shown in trend_by_country and resistant_states"),
+  list("map-classes", 6, "drug classes mapped per tool"),
+  list("max-track-genomes", 3, "complete genomes drawn in mge_replicons"),
+  list("min-completeness", 90, "completeness threshold drawn in qc_overview"),
+  list("max-contamination", 5, "contamination threshold drawn in qc_overview"),
+  list("fix-us-georgia", "false", "recode BV-BRC 'Georgia' that means the US state to USA (true/false)"))
+
+#' Print usage and exit
+usage <- function(status = 0) {
+  cat("Usage: make_report.R --outdir DIR [options]\n\nOptions (--name value or --name=value):\n")
+  for (o in OPTIONS) cat(sprintf("  --%-20s %s%s\n", o[[1]], o[[3]], if (is.null(o[[2]])) "" else sprintf(" [%s]", o[[2]])))
+  cat("  --help                 show this help\n")
+  quit(status = status, save = "no")
+}
+
+#' Parse --name value / --name=value arguments against OPTIONS
+#' @param args character vector (commandArgs(trailingOnly = TRUE))
+#' @return named list of option values (defaults filled in)
+parse_args <- function(args) {
+  if (any(args %in% c("-h", "--help"))) usage(0)
+  out <- stats::setNames(lapply(OPTIONS, `[[`, 2), vapply(OPTIONS, `[[`, "", 1))
+  i <- 1
+  while (i <= length(args)) {
+    a <- args[i]
+    if (!startsWith(a, "--")) stop("unexpected argument: ", a)
+    kv <- strsplit(sub("^--", "", a), "=", fixed = TRUE)[[1]]
+    key <- kv[1]
+    if (!key %in% names(out)) stop("unknown option --", key, " (see --help)")
+    if (length(kv) > 1) { val <- paste(kv[-1], collapse = "=") } else { i <- i + 1; val <- args[i] }
+    out[[key]] <- val
+    i <- i + 1
+  }
+  if (is.null(out$outdir)) { message("--outdir is required"); usage(1) }
+  out
+}
+
+#' Directory of this script (works with Rscript and when symlinked by Nextflow)
+script_dir <- function() {
+  f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+  if (length(f)) dirname(normalizePath(f[1])) else getwd()
+}
+
+main <- function() {
+  a <- parse_args(commandArgs(trailingOnly = TRUE))
+  here <- script_dir()
+  amrplots <- a$`amrplots-dir` %||% file.path(here, "..", "assets", "amrplots")
+  markers <- a$`marker-sets` %||% file.path(here, "..", "assets", "marker_sets")
+  if (!dir.exists(amrplots)) stop("amrplots directory not found: ", amrplots)
+  options(amrplots.dir = file.path(normalizePath(amrplots), "R"))
+  source(file.path(getOption("amrplots.dir"), "load.R"))
+  num <- function(x) as.numeric(x)
+  if (!is.null(a$species) && !nzchar(trimws(a$species))) a$species <- NULL
+  opts <- list(
+    species = a$species, min_n = num(a$`min-n`), bin_years = num(a$`bin-years`), min_year = num(a$`min-year`),
+    min_res = num(a$`min-res`), min_genomes_map = num(a$`min-genomes-map`), min_tested_map = num(a$`min-tested-map`),
+    top_genes = num(a$`top-genes`), top_discordant = num(a$`top-discordant`), top_k_states = num(a$`top-k-states`),
+    max_countries = num(a$`max-countries`), map_classes = num(a$`map-classes`),
+    max_track_genomes = num(a$`max-track-genomes`), min_completeness = num(a$`min-completeness`),
+    max_contamination = num(a$`max-contamination`), fix_us_georgia = tolower(a$`fix-us-georgia`) %in% c("true", "1", "yes"))
+  report_dir <- a$`report-dir` %||% file.path(a$outdir, "report")
+  ctx <- run_report(a$outdir, report_dir, amrplots, if (dir.exists(markers)) markers else NULL, opts)
+  w <- ctx$figures$status == "written"
+  message(sprintf("report: %d figures written, %d skipped/failed, %d tables -> %s",
+                  sum(w), sum(!w), nrow(ctx$tables), normalizePath(report_dir)))
+}
+
+`%||%` <- function(a, b) if (is.null(a)) b else a
+if (sys.nframe() == 0L) main()

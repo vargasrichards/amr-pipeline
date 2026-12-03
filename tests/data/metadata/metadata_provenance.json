@@ -1,0 +1,12 @@
+{
+  "date_utc": "2026-12-03T16:48:01.908110Z",
+  "ncbi_api": "https://api.ncbi.nlm.nih.gov/datasets/v2",
+  "bvbrc_api": "https://www.bv-brc.org/api",
+  "sources": [
+    "bvbrc",
+    "bvbrc_amr",
+    "ncbi"
+  ],
+  "input": "/tmp/meta12/resolution.tsv",
+  "script_sha256": "fbf16cddf9231a9520da1112bdbdf9c3872429562c562e156601eca488d81281"
+}

@@ -1,0 +1,745 @@
+#!/usr/bin/env python3
+"""
+discover_assemblies.py - find every public assembly of one bacterial species (or NCBI taxon) in NCBI Datasets
+and BV-BRC, collapse GCA/GCF pairs, assign quality tiers from the REPORTED metrics and select the assemblies to
+download.  Species-agnostic; stdlib only (Python >= 3.8).
+
+Inputs (network)
+  NCBI Datasets v2  GET  /genome/taxon/<taxid>/dataset_report   (paged: page_size 1000 + page_token)
+                    GET  /taxonomy/taxon/<name|taxid>            (resolves --species to a taxid)
+                    GET  /genome/accession/<acc,...>/dataset_report  (BV-BRC-only accessions, batches of 50)
+  BV-BRC data API   POST /api/genome/  RQL eq(taxon_lineage_ids,<taxid>)  (paged: limit(25000,offset))
+  The NCBI api-key header (env NCBI_API_KEY) is only ever sent to api.ncbi.nlm.nih.gov.
+
+Outputs (in --outdir, default 'discover'; schemas in docs/CONTRACT.md)
+  candidates.tsv          one row per unique assembly (GCA/GCF pair collapsed) with tier, tier_reason, selected
+  ncbi_reports.tsv        one row per NCBI dataset_report (flattened; found_via = taxon | accession_lookup)
+  bvbrc_genomes.tsv       one row per BV-BRC genome record (including plasmid-only records, which are not used)
+  selected_accessions.txt one accession per line = input of `fetch_genomes.py resolve`
+  discover_summary.txt    counts per source x tier, source overlap, exclusion / low-tier / non-selection reasons
+  discover_provenance.json
+
+Offline modes
+  --from-tables NCBI_TSV BVBRC_TSV  rebuild candidates from saved tables (re-tier with new thresholds, no network)
+  --stub                            synthetic records through the same code path (for `nextflow -stub`)
+
+Tier rules (docs/CONTRACT.md, "Quality tiers"), first match wins:
+  excluded     atypical (unless --allow-atypical), MAG/metagenome-derived, NCBI ANI check Failed, species != target
+  high         assembly level Complete Genome/Chromosome, or completeness>=95, contamination<=2, contigs<=200
+  medium_high  completeness>=90, contamination<=5, contigs<=500, N50>=20000
+  unassessed   no reported CheckM
+  low          otherwise
+"""
+import argparse, csv, datetime as dt, hashlib, json, os, random, re, sys, time, urllib.parse
+from collections import Counter, defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import fetch_genomes as fg  # noqa: E402  (shared HTTP layer, rate limiter, NCBI flattening, BV-BRC POST)
+
+# ------------------------------------------------------------------------------------------------ constants
+CAND_COLS = ["accession", "paired_accession", "sources", "organism", "species", "taxid", "strain", "biosample",
+             "assembly_level",
+             "assembly_status", "release_date", "n_contigs", "contig_n50", "genome_length", "gc_percent",
+             "checkm_completeness", "checkm_contamination", "checkm_source", "ani_status", "atypical",
+             "atypical_reasons", "is_mag", "bvbrc_genome_id", "bvbrc_genome_quality", "tier", "tier_reason",
+             "selected", "duplicate_of"]
+NCBI_EXTRA = ["accession", "found_via", "ncbi_paired_status", "ncbi_atypical", "ncbi_atypical_reasons",
+              "ncbi_is_mag", "ncbi_mag_evidence", "ncbi_suppression_reason", "ncbi_refseq_category",
+              "ncbi_biosample_package", "ncbi_gc_from_counts"]
+NCBI_REPORT_COLS = NCBI_EXTRA + [c for c in fg.NCBI_COLS if c not in NCBI_EXTRA]
+BV_FIELDS = ["assembly_accession", "genome_id", "genome_name", "species", "genome_quality", "genome_status",
+             "contigs", "contig_n50", "genome_length", "gc_content", "checkm_completeness", "checkm_contamination",
+             "taxon_id", "biosample_accession"]
+TIERS = ["high", "medium_high", "unassessed", "low", "excluded"]
+COMPLETE_LEVELS = {"complete genome", "chromosome"}
+MAG_PACKAGES = ("MIMAG", "MISAG", "MIUVIG")
+MAG_ATTRIBUTES = {"metagenome_source", "metagenome-source", "derived_from_metagenome"}
+DEFAULT_THRESHOLDS = dict(high_min_completeness=95.0, high_max_contamination=2.0, high_max_contigs=200,
+                          min_completeness=90.0, max_contamination=5.0, max_contigs=500, min_n50=20000,
+                          allow_atypical=False)
+
+
+# ------------------------------------------------------------------------------------------------ small helpers
+def fnum(x):
+    """String/number -> float, or None for empty/unparseable values."""
+    try:
+        return float(str(x).replace(",", "")) if x not in (None, "") else None
+    except ValueError:
+        return None
+
+
+def fmt_num(x, digits=2):
+    """Float -> compact string ('' for None; integers without decimals)."""
+    if x is None:
+        return ""
+    if float(x).is_integer():
+        return str(int(x))
+    s = f"{x:.{digits}f}"
+    return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def truthy(x):
+    """'true'/True/'1'/'yes' -> True."""
+    return str(x).strip().lower() in ("true", "1", "yes", "y")
+
+
+def tf(b):
+    """Bool -> contract boolean string."""
+    return "true" if b else "false"
+
+
+def normalise_species(name):
+    """Organism name -> binomial species name.
+
+    Drops brackets/quotes, keeps a leading 'Candidatus', keeps 'Genus sp.' for unnamed species and cuts everything
+    after the second token (strain, subsp., serovar, serotype ...).  '' for empty input.
+    """
+    t = re.sub(r"[\[\]'\"]", "", name or "").split()
+    pre = ""
+    if t and t[0].lower() == "candidatus":
+        pre, t = "Candidatus ", t[1:]
+    if not t:
+        return ""
+    if len(t) == 1:
+        return pre + t[0]
+    if t[1].lower() in ("sp.", "sp"):
+        return pre + t[0] + " sp."
+    return pre + t[0] + " " + t[1]
+
+
+def species_key(sp):
+    """Species name -> key with every non-alphanumeric run replaced by '_' (matches speciesKey() in main.nf)."""
+    return re.sub(r"[^A-Za-z0-9]+", "_", sp or "").strip("_") or "unknown"
+
+
+def same_species(a, b):
+    """Case-insensitive comparison of two organism names at the binomial level."""
+    return normalise_species(a).lower() == normalise_species(b).lower()
+
+
+def acc_parts(acc):
+    """'GCF_000221985.1' -> ('GCF', '000221985', 1); None if not an assembly accession."""
+    m = fg.ACC_RE.match((acc or "").strip().upper())
+    if not m:
+        return None
+    return m.group(1), m.group(2), int(m.group(3) or 0)
+
+
+# ------------------------------------------------------------------------------------------------ NCBI
+def mag_evidence(rep):
+    """List of reasons why an NCBI report looks metagenome-derived / environmental ([] = isolate)."""
+    ai = rep.get("assembly_info", {}) or {}
+    ev = []
+    warns = [str(w) for w in ((ai.get("atypical") or {}).get("warnings") or [])]
+    if any("metagenom" in w.lower() for w in warns):
+        ev.append("atypical:derived_from_metagenome")
+    bs = ai.get("biosample") or {}
+    pkg = str(bs.get("package") or "")
+    if pkg.upper().startswith(MAG_PACKAGES):
+        ev.append("biosample_package:" + pkg)
+    for at in bs.get("attributes", []) or []:
+        n = str(at.get("name", "")).lower()
+        if n in MAG_ATTRIBUTES and str(at.get("value", "")).strip().lower() not in ("", "missing", "not applicable", "no", "false"):
+            ev.append("biosample_attribute:" + n)
+        if n == "environmental_sample" and truthy(at.get("value")):
+            ev.append("biosample_attribute:environmental_sample")
+    org = str((rep.get("organism") or {}).get("organism_name", "")).lower()
+    if "metagenome" in org or org.startswith("uncultured"):
+        ev.append("organism_name")
+    return sorted(set(ev))
+
+
+def gc_from_counts(stats):
+    """Precise GC% from gc_count/atgc_count (NCBI gc_percent is rounded); None if unavailable."""
+    gc, atgc = fnum(stats.get("gc_count")), fnum(stats.get("atgc_count"))
+    return 100.0 * gc / atgc if gc is not None and atgc else None
+
+
+def ncbi_flat(rep, found_via):
+    """NCBI dataset_report -> flat dict with NCBI_REPORT_COLS (pure function)."""
+    row = fg.flatten_ncbi(rep)
+    ai = rep.get("assembly_info", {}) or {}
+    atyp = ai.get("atypical") or {}
+    mag = mag_evidence(rep)
+    row.update({
+        "accession": rep.get("accession", ""),
+        "found_via": found_via,
+        "ncbi_paired_status": fg._s((ai.get("paired_assembly") or {}).get("status")),
+        "ncbi_atypical": tf(bool(atyp.get("is_atypical"))),
+        "ncbi_atypical_reasons": ";".join(fg._s(w) for w in atyp.get("warnings") or []),
+        "ncbi_is_mag": tf(bool(mag)),
+        "ncbi_mag_evidence": ";".join(mag),
+        "ncbi_suppression_reason": fg._s(ai.get("suppression_reason")),
+        "ncbi_refseq_category": fg._s(ai.get("refseq_category")),
+        "ncbi_biosample_package": fg._s((ai.get("biosample") or {}).get("package")),
+        "ncbi_gc_from_counts": fmt_num(gc_from_counts(rep.get("assembly_stats", {}) or {}), 3),
+    })
+    return {c: row.get(c, "") for c in NCBI_REPORT_COLS}
+
+
+def resolve_taxon(query):
+    """Species name or taxid -> (taxid, scientific name, rank) via NCBI Datasets taxonomy."""
+    st, j = fg.http_get(f"{fg.API}/taxonomy/taxon/{urllib.parse.quote(str(query))}")
+    nodes = (j or {}).get("taxonomy_nodes", []) if st == 200 else []
+    tax = (nodes[0].get("taxonomy") if nodes else None) or {}
+    if not tax.get("tax_id"):
+        raise SystemExit(f"[discover] NCBI taxonomy could not resolve '{query}' (HTTP {st}): {str(j)[:300]}")
+    return str(tax["tax_id"]), tax.get("organism_name", ""), str(tax.get("rank", "")).upper()
+
+
+def fetch_ncbi_taxon(taxid, log_every=10):
+    """All NCBI dataset_reports under `taxid` (GenBank + RefSeq), flattened page by page."""
+    rows, token, page, total = [], None, 0, None
+    while True:
+        url = f"{fg.API}/genome/taxon/{taxid}/dataset_report?page_size=1000&filters.assembly_source=all"
+        if token:
+            url += "&page_token=" + urllib.parse.quote(token)
+        st, j = fg.http_get(url, timeout=600)
+        if st != 200:
+            raise RuntimeError(f"NCBI taxon dataset_report HTTP {st}: {str(j)[:300]}")
+        total = j.get("total_count", total)
+        rows.extend(ncbi_flat(r, "taxon") for r in j.get("reports", []))
+        page += 1
+        if page % log_every == 0:
+            print(f"[discover] NCBI page {page}: {len(rows)}/{total} reports", file=sys.stderr, flush=True)
+        token = j.get("next_page_token")
+        if not token:
+            break
+    if total is not None and len(rows) != int(total):
+        print(f"[discover] WARNING: NCBI total_count={total} but {len(rows)} reports received", file=sys.stderr)
+    return rows
+
+
+def lookup_ncbi_accessions(accs):
+    """Flattened dataset_reports for explicit accessions (used for BV-BRC-only assemblies)."""
+    reps = fg.fetch_reports(sorted(set(accs))) if accs else {}
+    return [ncbi_flat(r, "accession_lookup") for r in reps.values()]
+
+
+# ------------------------------------------------------------------------------------------------ BV-BRC
+def fetch_bvbrc_taxon(taxid, page=25000):
+    """All BV-BRC genome records whose lineage contains `taxid` (BV_FIELDS only)."""
+    rows, offset = [], 0
+    sel = ",".join(BV_FIELDS)
+    while True:
+        rql = f"eq(taxon_lineage_ids,{taxid})&select({sel})&sort(+genome_id)&limit({page},{offset})"
+        st, recs = fg.bv_post("genome", rql, timeout=600)
+        if st != 200 or not isinstance(recs, list):
+            raise RuntimeError(f"BV-BRC genome query HTTP {st}: {str(recs)[:300]}")
+        rows.extend({f: fg._s(r.get(f)) for f in BV_FIELDS} for r in recs)
+        print(f"[discover] BV-BRC offset {offset}: +{len(recs)} records", file=sys.stderr, flush=True)
+        if len(recs) < page:
+            break
+        offset += page
+    return rows
+
+
+def bvbrc_rank(rec):
+    """Sort key: preferred BV-BRC record for one assembly (not plasmid, not Deprecated, Good quality, longest)."""
+    status = rec.get("genome_status", "").lower()
+    good = rec.get("genome_quality", "").lower() == "good"
+    return (status == "plasmid", status == "deprecated", not good, -(fnum(rec.get("genome_length")) or 0),
+            rec.get("genome_id", ""))
+
+
+def usable_bvbrc(rec):
+    """BV-BRC plasmid-only records share the assembly accession of the chromosome record; they are not assemblies."""
+    return rec.get("genome_status", "").lower() != "plasmid" and acc_parts(rec.get("assembly_accession")) is not None
+
+
+# ------------------------------------------------------------------------------------------------ grouping
+class _UnionFind:
+    """Minimal union-find over hashable keys."""
+    def __init__(self):
+        self.p = {}
+
+    def find(self, x):
+        self.p.setdefault(x, x)
+        while self.p[x] != x:
+            self.p[x] = self.p[self.p[x]]
+            x = self.p[x]
+        return x
+
+    def union(self, a, b):
+        self.p[self.find(a)] = self.find(b)
+
+
+def group_assemblies(ncbi_rows, bv_rows):
+    """Collapse GCA/GCF pairs (and versions of one assembly) into groups.
+
+    Records are linked when they share the 9-digit assembly number (NCBI pairs GCA_x/GCF_x always do) or when an
+    NCBI report names the other as paired_accession.  Returns a list of dicts {"ncbi": [rows], "bvbrc": [rows]}
+    in a deterministic order.
+    """
+    uf = _UnionFind()
+    for r in ncbi_rows:
+        p = acc_parts(r["accession"])
+        if not p:
+            continue
+        uf.find(p[1])
+        q = acc_parts(r.get("ncbi_paired_accession"))
+        if q:
+            uf.union(p[1], q[1])
+    for r in bv_rows:
+        p = acc_parts(r.get("assembly_accession"))
+        if p:
+            uf.find(p[1])
+    groups = defaultdict(lambda: {"ncbi": [], "bvbrc": []})
+    for r in ncbi_rows:
+        p = acc_parts(r["accession"])
+        if p:
+            groups[uf.find(p[1])]["ncbi"].append(r)
+    for r in bv_rows:
+        p = acc_parts(r.get("assembly_accession"))
+        if p:
+            groups[uf.find(p[1])]["bvbrc"].append(r)
+    return [groups[k] for k in sorted(groups)]
+
+
+def choose_accession(group):
+    """(preferred accession, paired accession, status of preferred) for one group.
+
+    Preference: live GCF (highest version) > live GCA > any NCBI GCF > any NCBI GCA > BV-BRC accession.
+    'live' = NCBI assembly_status 'current'.  A GCF that is only known through a GCA's paired_assembly field
+    (status current) also counts as live.
+    """
+    status = {}
+    for r in group["ncbi"]:
+        status[r["accession"]] = r.get("ncbi_assembly_status", "") or ""
+        pa = r.get("ncbi_paired_accession", "")
+        if pa and pa not in status and acc_parts(pa):
+            status.setdefault(pa, r.get("ncbi_paired_status", "") or "")
+    if not status:
+        accs = sorted({r["assembly_accession"] for r in group["bvbrc"]}, key=lambda a: (acc_parts(a)[0] != "GCF", -acc_parts(a)[2]))
+        acc = accs[0] if accs else ""
+        return acc, "", ""
+
+    def key(a):
+        pre, _, ver = acc_parts(a)
+        return (status[a] != "current", pre != "GCF", -ver, a)
+
+    best = sorted(status, key=key)[0]
+    other = [a for a in sorted(status, key=key) if acc_parts(a)[0] != acc_parts(best)[0]]
+    return best, (other[0] if other else ""), status[best]
+
+
+def first(rows, col, prefer=None):
+    """First non-empty value of `col`, looking first at the row whose accession == prefer."""
+    ordered = sorted(rows, key=lambda r: r.get("accession") != prefer)
+    for r in ordered:
+        if r.get(col, "") not in ("", None):
+            return r[col]
+    return ""
+
+
+def build_candidate(group, target_species):
+    """One group -> candidate dict (CAND_COLS without tier/selected).  Pure function."""
+    acc, paired, status = choose_accession(group)
+    ncbi = group["ncbi"]
+    usable_bv = sorted([r for r in group["bvbrc"] if usable_bvbrc(r)], key=bvbrc_rank)
+    bv = usable_bv[0] if usable_bv else {}
+    in_taxon = any(r.get("found_via") == "taxon" for r in ncbi)
+    sources = [s for s, has in (("ncbi", in_taxon), ("bvbrc", bool(bv))) if has]
+    organism = first(ncbi, "ncbi_organism", acc) or bv.get("genome_name", "") or bv.get("species", "")
+    level = first(ncbi, "ncbi_assembly_level", acc)
+    if not level and bv:
+        level = {"complete": "Complete Genome"}.get(bv.get("genome_status", "").lower(), "")
+    ck_c, ck_x = fnum(first(ncbi, "ncbi_checkm_completeness", acc)), fnum(first(ncbi, "ncbi_checkm_contamination", acc))
+    ck_src = "ncbi" if ck_c is not None and ck_x is not None else ""
+    if not ck_src:
+        ck_c, ck_x = fnum(bv.get("checkm_completeness")), fnum(bv.get("checkm_contamination"))
+        ck_src = "bvbrc" if ck_c is not None and ck_x is not None else ""
+        if not ck_src:
+            ck_c = ck_x = None
+    gc = fnum(first(ncbi, "ncbi_gc_from_counts", acc)) or fnum(bv.get("gc_content")) or fnum(first(ncbi, "ncbi_gc_percent", acc))
+    atyp = any(truthy(r.get("ncbi_atypical")) for r in ncbi)
+    reasons = sorted({w for r in ncbi for w in (r.get("ncbi_atypical_reasons") or "").split(";") if w})
+    return {
+        "accession": acc, "paired_accession": paired, "sources": ";".join(sources),
+        "organism": organism, "species": normalise_species(organism) or normalise_species(bv.get("species", "")),
+        "taxid": first(ncbi, "ncbi_tax_id", acc) or bv.get("taxon_id", ""),
+        "strain": first(ncbi, "ncbi_strain", acc),
+        "biosample": first(ncbi, "ncbi_biosample", acc) or bv.get("biosample_accession", ""),
+        "assembly_level": level, "assembly_status": status,
+        "release_date": (first(ncbi, "ncbi_release_date", acc) or "")[:10],
+        "n_contigs": first(ncbi, "ncbi_contigs", acc) or bv.get("contigs", ""),
+        "contig_n50": first(ncbi, "ncbi_contig_n50", acc) or bv.get("contig_n50", ""),
+        "genome_length": first(ncbi, "ncbi_total_length", acc) or bv.get("genome_length", ""),
+        "gc_percent": fmt_num(gc, 2),
+        "checkm_completeness": fmt_num(ck_c), "checkm_contamination": fmt_num(ck_x), "checkm_source": ck_src,
+        "ani_status": first(ncbi, "ncbi_ani_status", acc),
+        "atypical": tf(atyp), "atypical_reasons": ";".join(reasons),
+        "is_mag": tf(any(truthy(r.get("ncbi_is_mag")) for r in ncbi)),
+        "bvbrc_genome_id": bv.get("genome_id", ""), "bvbrc_genome_quality": bv.get("genome_quality", ""),
+        "tier": "", "tier_reason": "", "selected": "false", "duplicate_of": "",
+    }
+
+
+# ------------------------------------------------------------------------------------------------ tiers
+def assign_tier(c, target_species=None, thr=None):
+    """Quality tier from reported metrics -> (tier, [rule labels]).  Pure function; CONTRACT 'Quality tiers'.
+
+    `c` needs: atypical, is_mag, ani_status, species, assembly_level, checkm_completeness, checkm_contamination,
+    n_contigs, contig_n50 (strings or numbers; '' = unknown).  target_species=None disables the species rule.
+    """
+    t = dict(DEFAULT_THRESHOLDS, **(thr or {}))
+    excl = []
+    if truthy(c.get("atypical")) and not t["allow_atypical"]:
+        excl.append("atypical")
+    if truthy(c.get("is_mag")):
+        excl.append("mag")
+    if str(c.get("ani_status", "")).strip().lower() == "failed":
+        excl.append("ani_failed")
+    if target_species and not same_species(c.get("species", ""), target_species):
+        excl.append("species_mismatch")
+    if excl:
+        return "excluded", excl
+    comp, cont = fnum(c.get("checkm_completeness")), fnum(c.get("checkm_contamination"))
+    ctg, n50 = fnum(c.get("n_contigs")), fnum(c.get("contig_n50"))
+    has_ck = comp is not None and cont is not None
+    if str(c.get("assembly_level", "")).strip().lower() in COMPLETE_LEVELS:
+        return "high", ["complete_level"]
+    if has_ck and comp >= t["high_min_completeness"] and cont <= t["high_max_contamination"] \
+            and ctg is not None and ctg <= t["high_max_contigs"]:
+        return "high", ["checkm_high"]
+    if not has_ck:
+        return "unassessed", ["no_checkm"]
+    fails = []
+    if comp < t["min_completeness"]:
+        fails.append("completeness")
+    if cont > t["max_contamination"]:
+        fails.append("contamination")
+    if ctg is None:
+        fails.append("contigs_unknown")
+    elif ctg > t["max_contigs"]:
+        fails.append("contigs")
+    if n50 is None:
+        fails.append("n50_unknown")
+    elif n50 < t["min_n50"]:
+        fails.append("n50")
+    if not fails:
+        return "medium_high", ["checkm_medium_high"]
+    return "low", fails
+
+
+# ------------------------------------------------------------------------------------------------ BioSample deduplication
+LEVEL_RANK = {"complete genome": 0, "chromosome": 1, "scaffold": 2, "contig": 3}
+
+
+def representative_key(c):
+    """Sort key (lower = better) for choosing one assembly per BioSample.
+
+    Order: best tier > current at NCBI > RefSeq (GCF) > assembly level (complete first) > CheckM quality
+    (completeness - 5 x contamination; missing = worst) > larger contig N50 > fewer contigs > accession (stable).
+    """
+    tier = TIERS.index(c.get("tier")) if c.get("tier") in TIERS else len(TIERS)
+    comp, cont = fnum(c.get("checkm_completeness")), fnum(c.get("checkm_contamination"))
+    quality = comp - 5 * cont if comp is not None and cont is not None else float("-inf")
+    return (tier, c.get("assembly_status") != "current", not c.get("accession", "").startswith("GCF_"),
+            LEVEL_RANK.get((c.get("assembly_level") or "").lower(), 9), -quality,
+            -(fnum(c.get("contig_n50")) or 0), fnum(c.get("n_contigs")) or float("inf"), c.get("accession", ""))
+
+
+def deduplicate_biosamples(cands):
+    """Keep one assembly per BioSample (in place).
+
+    Different assemblies of one isolate (e.g. a submitter's assembly and NCBI Pathogen Detection's re-assembly of the
+    same reads) share a BioSample but not a GCA/GCF pair, so pair collapsing alone does not remove them.  Every
+    candidate except the representative (representative_key) gets duplicate_of = <representative accession> and the
+    tier_reason label 'duplicate_biosample'; select_candidates() never selects them.  Candidates without a BioSample
+    are left alone.  Returns (n_biosamples_with_duplicates, n_assemblies_marked).
+    """
+    groups = defaultdict(list)
+    for c in cands:
+        c["duplicate_of"] = ""
+        if c.get("biosample"):
+            groups[c["biosample"]].append(c)
+    n_groups = n_marked = 0
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        n_groups += 1
+        members.sort(key=representative_key)
+        keep = members[0]["accession"]
+        for c in members[1:]:
+            c["duplicate_of"] = keep
+            c["tier_reason"] = ";".join([x for x in (c.get("tier_reason") or "").split(";") if x] + ["duplicate_biosample"])
+            n_marked += 1
+    return n_groups, n_marked
+
+
+def eligible_tiers(min_tier, include_unassessed):
+    """Tiers that may be selected for download."""
+    if min_tier not in ("high", "medium_high"):
+        raise ValueError(f"min_tier must be 'high' or 'medium_high', not {min_tier!r}")
+    tiers = ["high"] if min_tier == "high" else ["high", "medium_high"]
+    return tiers + (["unassessed"] if include_unassessed else [])
+
+
+def allocate(counts, total):
+    """Stratified allocation of `total` slots over {tier: n}; never exceeds n.
+
+    Every non-empty tier first gets one slot (when total allows), the remaining slots are shared in proportion to
+    the tier sizes by the largest-remainder method (ties broken by tier order).
+    """
+    counts = {k: v for k, v in counts.items() if v > 0}
+    n_all = sum(counts.values())
+    if total <= 0 or total >= n_all:
+        return dict(counts)
+    order = lambda k: TIERS.index(k) if k in TIERS else 99
+    base = {k: 0 for k in counts}
+    if total >= len(counts):
+        base = {k: 1 for k in counts}
+    left = {k: counts[k] - base[k] for k in counts}
+    rest_total = total - sum(base.values())
+    n_left = sum(left.values())
+    raw = {k: rest_total * left[k] / n_left if n_left else 0 for k in counts}
+    alloc = {k: base[k] + int(raw[k]) for k in counts}
+    rest = total - sum(alloc.values())
+    for k in sorted(counts, key=lambda k: (-(raw[k] - int(raw[k])), order(k), k))[:rest]:
+        alloc[k] += 1
+    return alloc
+
+
+def select_candidates(cands, min_tier="medium_high", include_unassessed=True, max_genomes=0, seed=42,
+                      include_suppressed=False):
+    """Set c['selected'] in place; returns Counter of non-selection reasons.
+
+    Eligible = tier in eligible_tiers() and (assembly_status == 'current' unless include_suppressed).
+    max_genomes > 0 draws a seeded random sample, stratified by tier (see allocate()).
+    """
+    ok_tiers = eligible_tiers(min_tier, include_unassessed)
+    why = Counter()
+    pool = defaultdict(list)
+    for c in cands:
+        c["selected"] = "false"
+        if c.get("duplicate_of"):
+            why["duplicate_biosample"] += 1
+        elif c["tier"] not in ok_tiers:
+            why["tier_" + c["tier"]] += 1
+        elif c.get("assembly_status") != "current" and not include_suppressed:
+            why["not_live_at_ncbi"] += 1
+        else:
+            pool[c["tier"]].append(c)
+    alloc = allocate({k: len(v) for k, v in pool.items()}, int(max_genomes or 0))
+    for tier, members in pool.items():
+        members = sorted(members, key=lambda c: c["accession"])
+        rng = random.Random(f"{seed}:{tier}")
+        keep = set(id(c) for c in rng.sample(members, alloc[tier])) if alloc[tier] < len(members) else set(map(id, members))
+        for c in members:
+            if id(c) in keep:
+                c["selected"] = "true"
+            else:
+                why["max_genomes_cap"] += 1
+    return why
+
+
+def finalise(groups, target_species, thr, sel_args):
+    """Groups -> sorted list of complete candidate rows (+ non-selection reason counts)."""
+    cands = []
+    for g in groups:
+        if not g["ncbi"] and not any(usable_bvbrc(r) for r in g["bvbrc"]):
+            continue                                   # BV-BRC plasmid-only record without an assembly
+        c = build_candidate(g, target_species)
+        if not c["accession"]:
+            continue
+        tier, reasons = assign_tier(c, target_species, thr)
+        if c["assembly_status"] and c["assembly_status"] != "current":
+            reasons = reasons + ["ncbi_" + c["assembly_status"]]
+        elif not c["assembly_status"]:
+            reasons = reasons + ["not_at_ncbi"]
+        c.update(tier=tier, tier_reason=";".join(reasons))
+        cands.append(c)
+    cands.sort(key=lambda c: c["accession"])
+    n_groups, n_marked = deduplicate_biosamples(cands)
+    print(f"[discover] BioSample deduplication: {n_groups} BioSamples with >1 assembly; {n_marked} assemblies marked "
+          f"as duplicates", file=sys.stderr, flush=True)
+    why = select_candidates(cands, **sel_args)
+    return cands, why
+
+
+# ------------------------------------------------------------------------------------------------ I/O
+def write_tsv(path, cols, rows):
+    """Atomic TSV write with the contract conventions (empty string for missing)."""
+    tmp = path + ".tmp"
+    with open(tmp, "w", newline="") as fh:
+        w = csv.DictWriter(fh, cols, delimiter="\t", extrasaction="ignore", lineterminator="\n")
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: ("" if r.get(k) is None else r.get(k)) for k in cols})
+    os.replace(tmp, path)
+
+
+def file_sha256(path):
+    """SHA-256 of a file (provenance)."""
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def read_tsv(path):
+    """TSV -> list of dicts (all values stripped strings)."""
+    with open(path, newline="") as fh:
+        return [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(fh, delimiter="\t")]
+
+
+def summary_lines(meta, ncbi_rows, bv_rows, cands, why):
+    """Human-readable discover_summary.txt."""
+    L = [f"{k}\t{v}" for k, v in meta.items()]
+    usable = [r for r in bv_rows if usable_bvbrc(r)]
+    no_acc = sum(1 for r in bv_rows if acc_parts(r.get("assembly_accession")) is None)
+    plasmid = sum(1 for r in bv_rows if r.get("genome_status", "").lower() == "plasmid")
+    L += ["", f"ncbi_reports_taxon\t{sum(r['found_via'] == 'taxon' for r in ncbi_rows)}",
+          f"ncbi_reports_accession_lookup\t{sum(r['found_via'] == 'accession_lookup' for r in ncbi_rows)}",
+          f"bvbrc_records\t{len(bv_rows)}",
+          f"bvbrc_records_without_assembly_accession\t{no_acc}\t(BV-BRC-assembled; not downloadable from NCBI; not used)",
+          f"bvbrc_records_plasmid\t{plasmid}\t(plasmid-only records; not used)",
+          f"bvbrc_records_usable\t{len(usable)}",
+          f"unique_assemblies\t{len(cands)}", "", "source overlap (unique assemblies):"]
+    for s, n in sorted(Counter(c["sources"] or "(lookup only)" for c in cands).items()):
+        L.append(f"  {s}\t{n}")
+    L += ["", "tier x source\t" + "\t".join(["ncbi", "bvbrc", "ncbi;bvbrc", "total"])]
+    for t in TIERS:
+        row = [sum(1 for c in cands if c["tier"] == t and c["sources"] == s) for s in ("ncbi", "bvbrc", "ncbi;bvbrc")]
+        L.append(f"  {t}\t" + "\t".join(map(str, row + [sum(1 for c in cands if c['tier'] == t)])))
+    for title, tier in (("exclusion reasons", "excluded"), ("low-tier reasons", "low")):
+        L += ["", f"{title} (an assembly can have several):"]
+        for k, v in Counter(x for c in cands if c["tier"] == tier for x in c["tier_reason"].split(";") if x).most_common():
+            L.append(f"  {k}\t{v}")
+    dups = [c for c in cands if c.get("duplicate_of")]
+    L += ["", "BioSample deduplication (one assembly per isolate):",
+          f"  assemblies_with_biosample\t{sum(1 for c in cands if c.get('biosample'))}",
+          f"  biosamples_with_duplicates\t{len({c['duplicate_of'] for c in dups})}",
+          f"  assemblies_marked_duplicate\t{len(dups)}",
+          f"  unique_isolates\t{len(cands) - len(dups)}"]
+    L += ["", f"selected\t{sum(c['selected'] == 'true' for c in cands)}", "selected per tier:"]
+    for t, n in sorted(Counter(c["tier"] for c in cands if c["selected"] == "true").items()):
+        L.append(f"  {t}\t{n}")
+    L += ["not selected:"] + [f"  {k}\t{v}" for k, v in why.most_common()]
+    L += ["", "assembly status (unique assemblies):"] + \
+         [f"  {k or '(not at NCBI)'}\t{v}" for k, v in Counter(c["assembly_status"] for c in cands).most_common()]
+    return L
+
+
+# ------------------------------------------------------------------------------------------------ stub data
+def stub_records():
+    """Small synthetic NCBI/BV-BRC tables covering every tier (for `nextflow -stub`; no network)."""
+    base = {c: "" for c in NCBI_REPORT_COLS}
+    def n(acc, paired, level, ctg, n50, comp, cont, ani="OK", atyp="false", mag="false", org="Streptococcus pneumoniae"):
+        r = dict(base, accession=acc, found_via="taxon", ncbi_accession=acc, ncbi_paired_accession=paired,
+                 ncbi_assembly_status="current", ncbi_paired_status="current" if paired else "",
+                 ncbi_organism=org + " strain X", ncbi_tax_id="1313", ncbi_assembly_level=level,
+                 ncbi_release_date="2020-01-01", ncbi_contigs=str(ctg), ncbi_contig_n50=str(n50),
+                 ncbi_total_length="2100000", ncbi_gc_from_counts="39.7", ncbi_checkm_completeness=comp,
+                 ncbi_checkm_contamination=cont, ncbi_ani_status=ani, ncbi_atypical=atyp, ncbi_is_mag=mag)
+        return r
+    ncbi = [n("GCA_900000001.1", "GCF_900000001.1", "Contig", 40, 95000, "99.5", "0.4"),
+            n("GCF_900000001.1", "GCA_900000001.1", "Contig", 40, 95000, "99.5", "0.4"),
+            n("GCA_900000002.1", "GCF_900000002.1", "Complete Genome", 1, 2100000, "", ""),
+            n("GCF_900000002.1", "GCA_900000002.1", "Complete Genome", 1, 2100000, "", ""),
+            n("GCA_900000003.1", "", "Contig", 300, 25000, "93", "3"),
+            n("GCA_900000004.1", "", "Contig", 900, 4000, "80", "9"),
+            n("GCA_900000005.1", "", "Contig", 60, 60000, "99", "0.5", atyp="true"),
+            n("GCA_900000006.1", "", "Contig", 60, 60000, "", "")]
+    bv = [dict(assembly_accession="GCA_900000007.1", genome_id="1313.9", genome_name="Streptococcus pneumoniae S7",
+               species="Streptococcus pneumoniae", genome_quality="Good", genome_status="WGS", contigs="50",
+               contig_n50="80000", genome_length="2050000", gc_content="39.6", checkm_completeness="99",
+               checkm_contamination="0.3", taxon_id="1313")]
+    lookup = [n("GCA_900000007.1", "", "Contig", 50, 80000, "", "")]
+    lookup[0]["found_via"] = "accession_lookup"
+    return ncbi + lookup, bv
+
+
+# ------------------------------------------------------------------------------------------------ main
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    tgt = p.add_mutually_exclusive_group()
+    tgt.add_argument("--species", help="species name, e.g. 'Streptococcus pneumoniae'")
+    tgt.add_argument("--taxon", help="NCBI taxid (or name) of any rank; the species rule applies only at species rank")
+    p.add_argument("--outdir", default="discover")
+    p.add_argument("--sources", default="ncbi,bvbrc", help="comma list of ncbi, bvbrc")
+    p.add_argument("--min-tier", default="medium_high", choices=["high", "medium_high"])
+    p.add_argument("--include-unassessed", default="true", help="true/false: also select assemblies without CheckM")
+    p.add_argument("--include-suppressed", action="store_true", help="also select assemblies not current at NCBI")
+    p.add_argument("--allow-atypical", action="store_true")
+    p.add_argument("--max-genomes", type=int, default=0, help="0 = no cap; else seeded tier-stratified sample")
+    p.add_argument("--seed", type=int, default=42)
+    for k, v in DEFAULT_THRESHOLDS.items():
+        if k != "allow_atypical":
+            p.add_argument("--" + k.replace("_", "-"), type=type(v), default=v)
+    p.add_argument("--rps", type=float, default=4.0, help="max NCBI requests/s (<=5, or <=10 with NCBI_API_KEY)")
+    p.add_argument("--bvbrc-rps", type=float, default=2.0)
+    p.add_argument("--bvbrc-page", type=int, default=25000)
+    p.add_argument("--no-accession-lookup", action="store_true",
+                   help="do not look up BV-BRC-only accessions at NCBI (status/organism then unknown)")
+    p.add_argument("--from-tables", nargs=2, metavar=("NCBI_TSV", "BVBRC_TSV"),
+                   help="rebuild candidates from saved ncbi_reports.tsv / bvbrc_genomes.tsv (no network)")
+    p.add_argument("--stub", action="store_true", help="synthetic input records (no network), for nextflow -stub")
+    p.add_argument("--allow-empty", action="store_true", help="exit 0 even when nothing is selected")
+    a = p.parse_args(argv)
+    if not (a.species or a.taxon) and not a.stub:
+        p.error("one of --species / --taxon is required")
+    return a
+
+
+def main(argv=None):
+    a = parse_args(argv)
+    t0 = time.time()
+    fg.LIMITER, fg.BV_LIMITER = fg.RateLimiter(a.rps), fg.RateLimiter(a.bvbrc_rps)
+    sources = {s.strip() for s in a.sources.split(",") if s.strip()}
+    if not sources or sources - {"ncbi", "bvbrc"}:
+        sys.exit(f"--sources must be a comma list of ncbi,bvbrc (got {a.sources!r})")
+    os.makedirs(a.outdir, exist_ok=True)
+
+    if a.stub:
+        taxid, name, rank = "1313", a.species or "Streptococcus pneumoniae", "SPECIES"
+        ncbi_rows, bv_rows = stub_records()
+    elif a.from_tables:
+        taxid, name, rank = (a.taxon or ""), (a.species or ""), ("SPECIES" if a.species else "")
+        ncbi_rows, bv_rows = read_tsv(a.from_tables[0]), read_tsv(a.from_tables[1])
+    else:
+        taxid, name, rank = resolve_taxon(a.species or a.taxon)
+        print(f"[discover] target: {name} (taxid {taxid}, rank {rank})", file=sys.stderr, flush=True)
+        ncbi_rows = fetch_ncbi_taxon(taxid) if "ncbi" in sources else []
+        bv_rows = fetch_bvbrc_taxon(taxid, a.bvbrc_page) if "bvbrc" in sources else []
+        known = {acc_parts(r["accession"])[1] for r in ncbi_rows if acc_parts(r["accession"])}
+        bv_only = sorted({r["assembly_accession"] for r in bv_rows if usable_bvbrc(r)
+                          and acc_parts(r["assembly_accession"])[1] not in known})
+        if bv_only and not a.no_accession_lookup:
+            print(f"[discover] looking up {len(bv_only)} BV-BRC-only accessions at NCBI", file=sys.stderr, flush=True)
+            ncbi_rows += lookup_ncbi_accessions(bv_only)
+    target_species = name if rank == "SPECIES" else (normalise_species(name) if rank in
+                                                       ("SUBSPECIES", "STRAIN", "SEROTYPE", "SEROGROUP", "NO_RANK") and name else None)
+
+    thr = {k: getattr(a, k) for k in DEFAULT_THRESHOLDS if k != "allow_atypical"}
+    thr["allow_atypical"] = a.allow_atypical
+    sel = dict(min_tier=a.min_tier, include_unassessed=truthy(a.include_unassessed), max_genomes=a.max_genomes,
+               seed=a.seed, include_suppressed=a.include_suppressed)
+    cands, why = finalise(group_assemblies(ncbi_rows, bv_rows), target_species, thr, sel)
+
+    write_tsv(os.path.join(a.outdir, "candidates.tsv"), CAND_COLS, cands)
+    write_tsv(os.path.join(a.outdir, "ncbi_reports.tsv"), NCBI_REPORT_COLS, sorted(ncbi_rows, key=lambda r: r["accession"]))
+    write_tsv(os.path.join(a.outdir, "bvbrc_genomes.tsv"), BV_FIELDS,
+              sorted(bv_rows, key=lambda r: (r.get("assembly_accession", ""), r.get("genome_id", ""))))
+    chosen = [c["accession"] for c in cands if c["selected"] == "true"]
+    with open(os.path.join(a.outdir, "selected_accessions.txt"), "w") as fh:
+        fh.write("".join(x + "\n" for x in chosen))
+    runtime = time.time() - t0
+    meta = {"target": name, "taxid": taxid, "rank": rank, "species_rule": target_species or "(off: not species rank)",
+            "mode": "stub" if a.stub else ("from_tables" if a.from_tables else "live"),
+            "sources": ",".join(sorted(sources)), "min_tier": a.min_tier, "include_unassessed": tf(sel["include_unassessed"]),
+            "include_suppressed": tf(a.include_suppressed), "allow_atypical": tf(a.allow_atypical),
+            "max_genomes": a.max_genomes, "seed": a.seed, "runtime_s": f"{runtime:.1f}"}
+    lines = summary_lines(meta, ncbi_rows, bv_rows, cands, why)
+    with open(os.path.join(a.outdir, "discover_summary.txt"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    prov = dict(meta, date_utc=dt.datetime.now(dt.timezone.utc).isoformat(), ncbi_api=fg.API, bvbrc_api=fg.BV_API,
+                thresholds=thr, script_sha256=file_sha256(__file__))
+    with open(os.path.join(a.outdir, "discover_provenance.json"), "w") as fh:
+        json.dump(prov, fh, indent=2, default=str)
+    print("\n".join(lines))
+    if not chosen and not a.allow_empty:
+        sys.exit("[discover] no assembly selected - relax --min-tier / --include-unassessed or check the species name")
+
+
+if __name__ == "__main__":
+    main()

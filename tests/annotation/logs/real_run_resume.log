@@ -1,0 +1,14 @@
+N E X T F L O W  ~  version 26.10.7
+Launching `test_annotation.nf` [focused_thompson] - revision: bcfdf54472
+[5a/be95ad] Cached process > ANNOTATION:RGI_DB (CARD localDB)
+[63/177833] Cached process > ANNOTATION:AMRFINDER_ORGANISM (Streptococcus pneumoniae batch 0 (2))
+[5a/42af51] Cached process > ANNOTATION:AMRFINDER_ORGANISM (Klebsiella pneumoniae batch 0 (1))
+[26/c5d043] Cached process > ANNOTATION:GENOMAD (Streptococcus pneumoniae batch 0)
+[43/2bcfeb] Cached process > ANNOTATION:GENOMAD (Klebsiella pneumoniae batch 0)
+[4f/15b5b6] Cached process > ANNOTATION:RGI_MAIN (Streptococcus pneumoniae batch 0)
+[5e/d5bbaf] Cached process > ANNOTATION:RGI_MAIN (Klebsiella pneumoniae batch 0)
+[fe/b48111] Cached process > ANNOTATION:COLLATE_GENOMAD (geNomad)
+[8c/fe56a3] Submitted process > ANNOTATION:COLLATE_AMRFINDER (AMRFinderPlus)
+[41/078c25] Submitted process > ANNOTATION:COLLATE_RGI (RGI)
+[14/34e079] Submitted process > ANNOTATION:COMPARE_TOOLS (RGI vs AMRFinderPlus)
+[9b/8b9eff] Submitted process > ANNOTATION:AMR_LOCATIONS (AMR on MGEs)

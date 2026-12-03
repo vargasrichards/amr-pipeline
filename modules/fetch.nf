@@ -131,7 +131,7 @@ process FETCH_MERGE {
 }
 
 process FETCH_METADATA {
-    tag "NCBI + BV-BRC"
+    tag "NCBI + BV-BRC + BV-BRC AMR"
     label 'internet'
     label 'process_single'
     publishDir "${params.outdir}/metadata", mode: params.publish_mode, saveAs: { fn -> file(fn).name }
@@ -140,17 +140,24 @@ process FETCH_METADATA {
     path resolution, stageAs: 'meta/resolution.tsv'
 
     output:
-    path 'meta/metadata.tsv', emit: metadata
-    path 'meta/*.{tsv,json}', emit: all
+    path 'meta/metadata.tsv',               emit: metadata
+    path 'meta/bvbrc_amr_phenotypes.tsv',   emit: phenotypes
+    path 'meta/phenotypes_collapsed.tsv',   emit: phenotypes_collapsed
+    path 'meta/*.{tsv,json,txt}',           emit: all
 
     script:
+    // BV-BRC AMR phenotypes are always requested (phenotypes_collapsed.tsv is part of the contract)
+    def src = ((params.metadata_sources ?: 'ncbi,bvbrc').toString().tokenize(',').collect { x -> x.trim() } + ['ncbi', 'bvbrc', 'bvbrc_amr']).unique().join(',')
     """
-    fetch_genomes.py metadata meta --sources ${params.metadata_sources} --rps ${params.metadata_rps}
+    fetch_genomes.py metadata meta --sources ${src} --rps ${params.metadata_rps}
     """
 
     stub:
     """
-    printf 'requested\\tncbi_ani_status\\tncbi_ani_best_match_organism\\n' > meta/metadata.tsv
-    awk -F'\\t' 'NR>1{print \$1"\\tOK\\t"\$8}' meta/resolution.tsv >> meta/metadata.tsv
+    printf 'requested\\tspecies\\tncbi_organism\\tncbi_ani_status\\tncbi_ani_best_match_organism\\tncbi_checkm_completeness\\tncbi_checkm_contamination\\n' > meta/metadata.tsv
+    awk -F'\\t' 'NR>1{print \$1"\\t"\$8"\\t"\$8"\\tOK\\t"\$8"\\t99.1\\t0.4"}' meta/resolution.tsv >> meta/metadata.tsv
+    printf 'requested\\tgenome_id\\tantibiotic\\tresistant_phenotype\\tevidence\\n' > meta/bvbrc_amr_phenotypes.tsv
+    printf 'sample\\tantibiotic\\tphenotype\\tn_records\\n' > meta/phenotypes_collapsed.tsv
+    awk -F'\\t' 'NR>1{print \$1"\\tpenicillin\\tSusceptible\\t1"}' meta/resolution.tsv >> meta/phenotypes_collapsed.tsv
     """
 }

@@ -1,0 +1,129 @@
+assembly_accession	genome_id	genome_name	species	genome_quality	genome_status	contigs	contig_n50	genome_length	gc_content	checkm_completeness	checkm_contamination	taxon_id
+	257758.792	Streptococcus pseudopneumoniae SP211	Streptococcus pseudopneumoniae	Good	WGS	131	55448	2298229	39.720943	100	0	257758
+	257758.793	Streptococcus pseudopneumoniae SP82	Streptococcus pseudopneumoniae	Good	WGS	84	44523	2373772	39.741344	100	0	257758
+	257758.794	Streptococcus pseudopneumoniae SP24	Streptococcus pseudopneumoniae	Good	WGS	78	46944	2300391	39.783104	100	2.4	257758
+	257758.795	Streptococcus pseudopneumoniae SP70	Streptococcus pseudopneumoniae	Good	WGS	68	55428	2332458	39.657387	100	0	257758
+	257758.796	Streptococcus pseudopneumoniae SP64	Streptococcus pseudopneumoniae	Good	WGS	72	52250	2249186	39.716457	100	0	257758
+GCA_000221985.1	1054460.4	Streptococcus pseudopneumoniae IS7493	Streptococcus pseudopneumoniae	Good	Complete	1	2190731	2190731	0.395	99.3	0.2	1054460
+GCA_000221985.1	1054460.8	Streptococcus pseudopneumoniae IS7493	Streptococcus pseudopneumoniae		Plasmid	1		4727	38.31			1054460
+GCA_000257825.1	889205.3	Streptococcus pseudopneumoniae ATCC BAA-960	Streptococcus pseudopneumoniae	Good	WGS	253	13128	2085749	39.9	98.6	0.2	889205
+GCA_000258265.1	1095734.3	Streptococcus pseudopneumoniae SK674	Streptococcus pseudopneumoniae	Good	WGS	109	30903	2078115	39.85	99	0.2	1095734
+GCA_000506665.1	1415758.3	Streptococcus pseudopneumoniae G42	Streptococcus pseudopneumoniae	Poor	WGS	199	28595	2135228	39.9	99	27.9	1415758
+GCA_000506685.1	1415759.3	Streptococcus pseudopneumoniae 22725	Streptococcus pseudopneumoniae	Good	WGS	117	51211	2230983	39.8	99	0.7	1415759
+GCA_000506705.1	1415760.3	Streptococcus pseudopneumoniae 1321	Streptococcus pseudopneumoniae	Good	WGS	103	64379	2146559	39.9	99	0.5	1415760
+GCA_000506745.1	1415761.3	Streptococcus pseudopneumoniae 5247	Streptococcus pseudopneumoniae	Good	WGS	122	49550	2122333	39.8	99.3	0.7	1415761
+GCA_002087075.1	889205.9	Streptococcus pseudopneumoniae ATCC BAA-960 strain CCUG 49455	Streptococcus pseudopneumoniae	Good	WGS	86	59446	2172620	39.83	99.3	1	889205
+GCA_002780495.1	257758.84	Streptococcus pseudopneumoniae strain 5305	Streptococcus pseudopneumoniae	Good	WGS	112	44063	2158137	39.88	99.3	0.5	257758
+GCA_002780525.1	257758.85	Streptococcus pseudopneumoniae strain CipR71	Streptococcus pseudopneumoniae	Good	WGS	88	74053	2139475	39.85	99.3	1	257758
+GCA_002866345.1	257758.745	Streptococcus pseudopneumoniae NTPn 138	Streptococcus pseudopneumoniae	Good	WGS	198	20370	2147685	39.834778	100	0	257758
+GCA_003598195.1	257758.177	Streptococcus pseudopneumoniae strain Spain939	Streptococcus pseudopneumoniae	Good	WGS	157	38244	2365106	39.613953	100	2.38	257758
+GCA_003598205.1	257758.178	Streptococcus pseudopneumoniae strain Spain3473	Streptococcus pseudopneumoniae	Good	WGS	153	37922	2213215	39.729355	100	0	257758
+GCA_003598235.1	257758.179	Streptococcus pseudopneumoniae strain EL2652N1	Streptococcus pseudopneumoniae	Good	WGS	158	32504	2179576	39.725845	100	0	257758
+GCA_003599935.1	257758.180	Streptococcus pseudopneumoniae strain Spain9880	Streptococcus pseudopneumoniae	Good	WGS	155	29917	2222692	39.887173	100	0	257758
+GCA_003605455.1	257758.181	Streptococcus pseudopneumoniae strain Spain2270	Streptococcus pseudopneumoniae	Good	WGS	150	41066	2240983	39.82877	100	0	257758
+GCA_005890235.1	257758.473	Streptococcus pseudopneumoniae strain BHN913	Streptococcus pseudopneumoniae	Good	WGS	116	46610	2202040	39.844963	100	4.65	257758
+GCA_005890245.1	257758.474	Streptococcus pseudopneumoniae strain BHN916	Streptococcus pseudopneumoniae	Good	WGS	125	45303	2259794	39.78387	100	6.82	257758
+GCA_005890255.1	257758.475	Streptococcus pseudopneumoniae strain BHN914	Streptococcus pseudopneumoniae	Good	WGS	117	54719	2226387	39.699814	100	0	257758
+GCA_005890265.1	257758.476	Streptococcus pseudopneumoniae strain BHN915	Streptococcus pseudopneumoniae	Good	WGS	90	53356	2235280	39.81425	100	0	257758
+GCA_005890285.1	257758.477	Streptococcus pseudopneumoniae strain BHN919	Streptococcus pseudopneumoniae	Good	WGS	98	65843	2199514	39.887085	100	0	257758
+GCA_005890335.1	257758.478	Streptococcus pseudopneumoniae strain BHN890	Streptococcus pseudopneumoniae	Good	WGS	300	66909	2352698	40.004837	100	0	257758
+GCA_005890345.1	257758.479	Streptococcus pseudopneumoniae strain BHN892	Streptococcus pseudopneumoniae	Good	WGS	86	77046	2227985	39.86274	100	0	257758
+GCA_005890355.1	257758.480	Streptococcus pseudopneumoniae strain BHN886	Streptococcus pseudopneumoniae	Good	WGS	87	66517	2239213	39.803276	100	0	257758
+GCA_005890375.1	257758.482	Streptococcus pseudopneumoniae strain BHN885	Streptococcus pseudopneumoniae	Good	WGS	111	55907	2226571	39.762882	100	2.38	257758
+GCA_005890385.1	257758.481	Streptococcus pseudopneumoniae strain BHN880	Streptococcus pseudopneumoniae	Good	WGS	102	54698	2266949	39.759296	100	0	257758
+GCA_005890435.1	257758.484	Streptococcus pseudopneumoniae strain BHN871	Streptococcus pseudopneumoniae	Good	WGS	95	85389	2207179	39.88974	100	0	257758
+GCA_005890445.1	257758.483	Streptococcus pseudopneumoniae strain BHN868	Streptococcus pseudopneumoniae	Good	WGS	138	36611	2224110	39.835217	100	0	257758
+GCA_005890465.1	257758.485	Streptococcus pseudopneumoniae strain BHN918	Streptococcus pseudopneumoniae	Good	WGS	124	44675	2235877	39.825626	100	0	257758
+GCA_005890475.1	257758.486	Streptococcus pseudopneumoniae strain BHN920	Streptococcus pseudopneumoniae	Good	WGS	98	70139	2229217	39.715782	100	0	257758
+GCA_005890485.1	257758.487	Streptococcus pseudopneumoniae strain BHN922	Streptococcus pseudopneumoniae	Good	WGS	186	22336	2209430	39.819546	97.56	0	257758
+GCA_005890525.1	257758.488	Streptococcus pseudopneumoniae strain BHN912	Streptococcus pseudopneumoniae	Good	WGS	174	30735	2231296	39.89693	100	0	257758
+GCA_005890545.1	257758.489	Streptococcus pseudopneumoniae strain BHN893	Streptococcus pseudopneumoniae	Good	WGS	91	54573	2237789	39.762676	100	0	257758
+GCA_005890555.1	257758.490	Streptococcus pseudopneumoniae strain BHN891	Streptococcus pseudopneumoniae	Good	WGS	94	56441	2243766	39.835304	100	0	257758
+GCA_005890575.1	257758.491	Streptococcus pseudopneumoniae strain BHN881	Streptococcus pseudopneumoniae	Good	WGS	132	43581	2233013	39.861412	100	0	257758
+GCA_005890605.1	257758.492	Streptococcus pseudopneumoniae strain BHN877	Streptococcus pseudopneumoniae	Good	WGS	104	54023	2268655	39.725582	100	0	257758
+GCA_005890625.1	257758.493	Streptococcus pseudopneumoniae strain BHN879	Streptococcus pseudopneumoniae	Good	WGS	113	44615	2215472	39.85661	100	0	257758
+GCA_011714665.1	257758.655	Streptococcus pseudopneumoniae strain CCUG 72040	Streptococcus pseudopneumoniae	Good	WGS	76	64040	2175171	39.846214	100	0	257758
+GCA_011714685.1	257758.656	Streptococcus pseudopneumoniae strain CCUG 72029	Streptococcus pseudopneumoniae	Good	WGS	70	90733	2189998	39.762775	100	0	257758
+GCA_011714705.1	257758.657	Streptococcus pseudopneumoniae strain CCUG 72019	Streptococcus pseudopneumoniae	Good	WGS	79	49224	2119718	39.899845	100	0	257758
+GCA_011714735.1	257758.658	Streptococcus pseudopneumoniae strain CCUG 72028	Streptococcus pseudopneumoniae	Good	WGS	61	85433	2171385	39.773743	100	0	257758
+GCA_011714745.1	257758.659	Streptococcus pseudopneumoniae strain CCUG 72018	Streptococcus pseudopneumoniae	Good	WGS	78	47531	2128633	39.877323	100	0	257758
+GCA_011714755.1	257758.661	Streptococcus pseudopneumoniae strain CCUG 71996	Streptococcus pseudopneumoniae	Good	WGS	83	54340	2169238	39.846558	100	0	257758
+GCA_011714795.1	257758.660	Streptococcus pseudopneumoniae strain CCUG 71653	Streptococcus pseudopneumoniae	Good	WGS	83	56738	2195012	39.798626	100	0	257758
+GCA_011714825.1	257758.662	Streptococcus pseudopneumoniae strain CCUG 70988	Streptococcus pseudopneumoniae	Good	WGS	95	48502	2175673	39.887646	100	0	257758
+GCA_011714835.1	257758.663	Streptococcus pseudopneumoniae strain CCUG 63793	Streptococcus pseudopneumoniae	Good	WGS	84	53172	2248710	39.70105	100	0	257758
+GCA_011714855.1	257758.664	Streptococcus pseudopneumoniae strain CCUG 64062	Streptococcus pseudopneumoniae	Good	WGS	55	82262	2165344	39.909954	100	0	257758
+GCA_011714895.1	257758.665	Streptococcus pseudopneumoniae strain CCUG 61551	Streptococcus pseudopneumoniae	Good	WGS	79	55725	2137952	39.95344	100	0	257758
+GCA_011714915.1	257758.667	Streptococcus pseudopneumoniae strain CCUG 50868	Streptococcus pseudopneumoniae	Good	WGS	84	62624	2211663	39.73214	100	0	257758
+GCA_011714925.1	257758.666	Streptococcus pseudopneumoniae strain CCUG 50871	Streptococcus pseudopneumoniae	Good	WGS	77	53660	2112424	39.87566	100	0	257758
+GCA_011714955.1	257758.668	Streptococcus pseudopneumoniae strain CCUG 47366	Streptococcus pseudopneumoniae	Good	WGS	74	70251	2152464	39.87114	100	0	257758
+GCA_015700055.1	257758.691	Streptococcus pseudopneumoniae strain A19020046	Streptococcus pseudopneumoniae	Good	WGS	240	49599	2239036	39.745052	100	0	257758
+GCA_015700065.1	257758.692	Streptococcus pseudopneumoniae strain A19006561	Streptococcus pseudopneumoniae	Good	WGS	182	70880	2280495	39.75229	100	0	257758
+GCA_015700075.1	257758.693	Streptococcus pseudopneumoniae strain A19006464	Streptococcus pseudopneumoniae	Good	WGS	165	49876	2217067	39.875206	100	0	257758
+GCA_015700105.1	257758.694	Streptococcus pseudopneumoniae strain A19003854	Streptococcus pseudopneumoniae	Good	WGS	240	45972	2222241	39.844822	100	0	257758
+GCA_015700135.1	257758.695	Streptococcus pseudopneumoniae strain A18006565	Streptococcus pseudopneumoniae	Good	WGS	149	50160	2183820	39.839455	100	0	257758
+GCA_015700155.1	257758.696	Streptococcus pseudopneumoniae strain 300-03	Streptococcus pseudopneumoniae	Good	WGS	192	38823	2185887	39.929283	100	0	257758
+GCA_015700175.1	257758.697	Streptococcus pseudopneumoniae strain 298-03	Streptococcus pseudopneumoniae	Good	WGS	178	40015	2114099	39.948887	100	0	257758
+GCA_015700195.1	257758.698	Streptococcus pseudopneumoniae strain 297-03	Streptococcus pseudopneumoniae	Good	WGS	299	33550	2203363	40.083454	100	0	257758
+GCA_015700205.1	257758.699	Streptococcus pseudopneumoniae strain 292-03	Streptococcus pseudopneumoniae	Good	WGS	308	47275	2252406	39.90444	100	0	257758
+GCA_015700235.1	257758.701	Streptococcus pseudopneumoniae strain 287-03	Streptococcus pseudopneumoniae	Good	WGS	390	39070	2276876	40.006176	100	0	257758
+GCA_015700245.1	257758.702	Streptococcus pseudopneumoniae strain 285-03	Streptococcus pseudopneumoniae	Good	WGS	241	45874	2343015	39.79804	100	0	257758
+GCA_015700275.1	257758.700	Streptococcus pseudopneumoniae strain 269-03	Streptococcus pseudopneumoniae	Good	WGS	194	42991	2224706	39.724754	100	0	257758
+GCA_015700295.1	257758.703	Streptococcus pseudopneumoniae strain 261-03	Streptococcus pseudopneumoniae	Good	WGS	207	32304	2125934	39.950394	100	0	257758
+GCA_015700305.1	257758.705	Streptococcus pseudopneumoniae strain 266-03	Streptococcus pseudopneumoniae	Good	WGS	280	43612	2294182	39.78721	100	2.38	257758
+GCA_015700315.1	257758.704	Streptococcus pseudopneumoniae strain 265-03	Streptococcus pseudopneumoniae	Good	WGS	193	40373	2180243	39.947014	100	0	257758
+GCA_015700355.1	257758.707	Streptococcus pseudopneumoniae strain 260-03	Streptococcus pseudopneumoniae	Good	WGS	240	31824	2147149	40.03183	100	0	257758
+GCA_015700375.1	257758.706	Streptococcus pseudopneumoniae strain 259-03	Streptococcus pseudopneumoniae	Good	WGS	194	40265	2127606	39.957115	100	0	257758
+GCA_015700395.1	257758.708	Streptococcus pseudopneumoniae strain 258-03	Streptococcus pseudopneumoniae	Good	WGS	336	46754	2177173	40.19097	100	0	257758
+GCA_015700415.1	257758.709	Streptococcus pseudopneumoniae strain 257-03	Streptococcus pseudopneumoniae	Good	WGS	310	41109	2218522	40.0904	100	0	257758
+GCA_015700425.1	257758.712	Streptococcus pseudopneumoniae strain 254-03	Streptococcus pseudopneumoniae	Good	WGS	224	39953	2147922	39.9785	100	0	257758
+GCA_015700435.1	257758.711	Streptococcus pseudopneumoniae strain 256-03	Streptococcus pseudopneumoniae	Good	WGS	197	33215	2215293	39.890343	100	0	257758
+GCA_015700475.1	257758.710	Streptococcus pseudopneumoniae strain 253-03	Streptococcus pseudopneumoniae	Good	WGS	191	39969	2210452	39.89175	100	0	257758
+GCA_015700495.1	257758.713	Streptococcus pseudopneumoniae strain 250-03	Streptococcus pseudopneumoniae	Good	WGS	201	32724	2173646	39.89716	100	0	257758
+GCA_015700505.1	257758.715	Streptococcus pseudopneumoniae strain 248-03	Streptococcus pseudopneumoniae	Good	WGS	282	45784	2198651	40.053696	100	0	257758
+GCA_015700525.1	257758.714	Streptococcus pseudopneumoniae strain 251-03	Streptococcus pseudopneumoniae	Good	WGS	174	39606	2159568	39.93215	100	0	257758
+GCA_019456715.1	257758.718	Streptococcus pseudopneumoniae strain CCUG 50868	Streptococcus pseudopneumoniae	Good	WGS	94	43442	2182617	39.737988	100	0	257758
+GCA_019456735.1	257758.716	Streptococcus pseudopneumoniae strain CCUG 50867	Streptococcus pseudopneumoniae	Good	WGS	89	48568	2150757	39.851696	100	0	257758
+GCA_019456755.1	257758.717	Streptococcus pseudopneumoniae strain CCUG 50866	Streptococcus pseudopneumoniae	Good	WGS	96	43508	2189384	39.65447	100	0	257758
+GCA_019456815.1	257758.720	Streptococcus pseudopneumoniae strain CCUG 50869	Streptococcus pseudopneumoniae	Good	WGS	88	53605	2077325	39.890842	100	0	257758
+GCA_019456835.1	257758.719	Streptococcus pseudopneumoniae strain SLA269	Streptococcus pseudopneumoniae	Good	WGS	97	40320	2166845	39.801815	100	0	257758
+GCA_019456855.1	257758.721	Streptococcus pseudopneumoniae strain CCUG 50870	Streptococcus pseudopneumoniae	Good	WGS	94	38934	2151699	39.74659	100	0	257758
+GCA_019456875.1	257758.722	Streptococcus pseudopneumoniae strain SLA982	Streptococcus pseudopneumoniae	Good	WGS	92	50077	2187633	39.784332	100	0	257758
+GCA_021294795.1	257758.724	Streptococcus pseudopneumoniae SPPN-FOHM	Streptococcus pseudopneumoniae	Good	WGS	138	49687	2184713	39.799305	100	0	257758
+GCA_031820655.1	257758.747	Streptococcus pseudopneumoniae BVY9BV	Streptococcus pseudopneumoniae	Good	WGS	154	38113	2155542	39.758354	100	0	257758
+GCA_041431875.1	257758.790	Streptococcus pseudopneumoniae 20925_1_26	Streptococcus pseudopneumoniae	Good	WGS	110	32311	2189464	39.782566	100	0	257758
+GCA_943912705.1	257758.739	Streptococcus pseudopneumoniae T4J5xVVjZ4_bin.14.MAG	Streptococcus pseudopneumoniae	Poor	WGS	366	2751	1002844	41.306026	63.4	0	257758
+GCF_001068775.1	257758.10	Streptococcus pseudopneumoniae strain 1172_SPSE	Streptococcus pseudopneumoniae	Good	WGS	155	38333	2043463	39.46	99.8	0.2	257758
+GCF_001068835.1	257758.11	Streptococcus pseudopneumoniae strain 1213_SPSE	Streptococcus pseudopneumoniae	Good	WGS	205	34930	2024246	39.98	100	2.8	257758
+GCF_001068925.1	257758.12	Streptococcus pseudopneumoniae strain 126_SPSE	Streptococcus pseudopneumoniae	Good	WGS	156	51605	2087806	40.86	99.8	1.4	257758
+GCF_001068945.1	257758.13	Streptococcus pseudopneumoniae strain 1271.rep1_SPSE	Streptococcus pseudopneumoniae	Good	WGS	76	109094	2119135	40.02	100	0.4	257758
+GCF_001069475.1	257758.14	Streptococcus pseudopneumoniae strain 1271.rep2_SPSE	Streptococcus pseudopneumoniae	Good	WGS	89	86888	2123471	40.02	100	0.4	257758
+GCF_001069865.1	257758.15	Streptococcus pseudopneumoniae strain 144_SPSE	Streptococcus pseudopneumoniae	Good	WGS	58	90426	1839663	40.31	99.8	0.3	257758
+GCF_001070035.1	257758.16	Streptococcus pseudopneumoniae strain 1042_SPSE	Streptococcus pseudopneumoniae	Good	WGS	79	49732	1888158	40.26	100	0	257758
+GCF_001070375.1	257758.17	Streptococcus pseudopneumoniae strain 1217_SPSE	Streptococcus pseudopneumoniae	Good	WGS	83	63936	2000889	40.04	100	0.2	257758
+GCF_001070405.1	257758.18	Streptococcus pseudopneumoniae strain 1272_SPSE	Streptococcus pseudopneumoniae	Good	WGS	78	86288	2069585	40.08	100	0.4	257758
+GCF_001070705.1	257758.19	Streptococcus pseudopneumoniae strain 168_SPSE	Streptococcus pseudopneumoniae	Good	WGS	38	127667	1868664	40.66	100	0.1	257758
+GCF_001070715.1	257758.20	Streptococcus pseudopneumoniae strain 163_SPSE	Streptococcus pseudopneumoniae	Good	WGS	145	28377	2123243	39.58	99.3	0.3	257758
+GCF_001070805.1	257758.21	Streptococcus pseudopneumoniae strain 277_SPSE	Streptococcus pseudopneumoniae	Good	WGS	66	106171	2159589	39.96	100	1	257758
+GCF_001070815.1	257758.22	Streptococcus pseudopneumoniae strain 315_SPSE	Streptococcus pseudopneumoniae	Good	WGS	72	45622	1893353	40.29	99.8	0	257758
+GCF_001070985.1	257758.23	Streptococcus pseudopneumoniae strain 38_SPSE	Streptococcus pseudopneumoniae	Good	WGS	39	116786	1933623	40.35	100	0.3	257758
+GCF_001071715.1	257758.24	Streptococcus pseudopneumoniae strain 201_SPSE	Streptococcus pseudopneumoniae	Good	WGS	30	136997	1962640	41.22	99.8	0.4	257758
+GCF_001071735.1	257758.25	Streptococcus pseudopneumoniae strain 205_SPSE	Streptococcus pseudopneumoniae	Good	WGS	183	27490	1939344	39.9	100	0.2	257758
+GCF_001071755.1	257758.26	Streptococcus pseudopneumoniae strain 206_SPSE	Streptococcus pseudopneumoniae	Good	WGS	28	189743	2043091	41.05	99.8	0.6	257758
+GCF_001072035.1	257758.27	Streptococcus pseudopneumoniae strain 274_SPSE	Streptococcus pseudopneumoniae	Good	WGS	23	236161	1993349	41.19	99.8	1.3	257758
+GCF_001072115.1	257758.28	Streptococcus pseudopneumoniae strain 289_SPSE	Streptococcus pseudopneumoniae	Good	WGS	86	70774	2123014	39.93	100	1	257758
+GCF_001072315.1	257758.29	Streptococcus pseudopneumoniae strain 330_SPSE	Streptococcus pseudopneumoniae	Good	WGS	209	34424	2162940	39.42	100	0.6	257758
+GCF_001072375.1	257758.30	Streptococcus pseudopneumoniae strain 342_SPSE	Streptococcus pseudopneumoniae	Good	WGS	120	32588	1918053	39.38	99.8	0.6	257758
+GCF_001072665.1	257758.31	Streptococcus pseudopneumoniae strain 380_SPSE	Streptococcus pseudopneumoniae	Good	WGS	138	40263	2112393	39.93	100	1	257758
+GCF_001072925.1	257758.32	Streptococcus pseudopneumoniae strain 434_SPSE	Streptococcus pseudopneumoniae	Good	WGS	132	53773	2118581	39.32	99.8	0.6	257758
+GCF_001073085.1	257758.33	Streptococcus pseudopneumoniae strain 469_SPSE	Streptococcus pseudopneumoniae	Good	WGS	44	111204	2094752	39.55	99.8	0.8	257758
+GCF_001074155.1	257758.34	Streptococcus pseudopneumoniae strain 74_SPSE	Streptococcus pseudopneumoniae	Good	WGS	35	96668	1772228	39.39	98.8	0.5	257758
+GCF_001074565.1	257758.35	Streptococcus pseudopneumoniae strain 843_SPSE	Streptococcus pseudopneumoniae	Good	WGS	72	86742	2085268	40.5	99.5	1.8	257758
+GCF_001074825.1	257758.36	Streptococcus pseudopneumoniae strain 888_SPSE	Streptococcus pseudopneumoniae	Good	WGS	208	33485	2078715	39.8	99.8	0	257758
+GCF_001074975.1	257758.37	Streptococcus pseudopneumoniae strain 75_SPSE	Streptococcus pseudopneumoniae	Good	WGS	142	33725	2094444	39.73	100	0.8	257758
+GCF_001076615.1	257758.42	Streptococcus pseudopneumoniae strain 294_SPSE	Streptococcus pseudopneumoniae	Good	WGS	75	87650	2034729	39.89	99.8	0	257758
+GCF_001076775.1	257758.41	Streptococcus pseudopneumoniae strain 445_SPSE	Streptococcus pseudopneumoniae	Good	WGS	37	132621	2088167	40.02	100	0.5	257758
+GCF_001304545.1	257758.38	Streptococcus pseudopneumoniae strain 338-14	Streptococcus pseudopneumoniae	Good	WGS	204	17190	2182000	39.82	99.3	0.5	257758
+GCF_001304565.1	257758.39	Streptococcus pseudopneumoniae strain 61-14	Streptococcus pseudopneumoniae	Good	WGS	188	51259	2263302	39.78	99.3	2.7	257758
+GCF_001304655.1	257758.40	Streptococcus pseudopneumoniae strain 276-03	Streptococcus pseudopneumoniae	Good	WGS	188	23713	2207989	39.7	99.3	0	257758
+GCF_002014925.1	257758.50	Streptococcus pseudopneumoniae strain CCUG 62647	Streptococcus pseudopneumoniae	Good	WGS	75	60129	2115191	39.77	99.3	0.7	257758
+GCF_002014955.1	257758.51	Streptococcus pseudopneumoniae strain CCUG 63747	Streptococcus pseudopneumoniae	Good	WGS	89	46007	2177524	39.74	99.3	0.5	257758

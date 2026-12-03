@@ -1,0 +1,2 @@
+seq_name	length	topology	coordinates	n_genes	genetic_code	virus_score	fdr	n_hallmarks	marker_enrichment	taxonomy
+JFJJ01000010.1|provirus_1200_9465	8266	Provirus	1200-9465	18	11	0.9338	NA	0	12.1255	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;

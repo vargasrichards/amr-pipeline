@@ -1,0 +1,191 @@
+# report.R - build the whole report from a pipeline output directory:
+#   <report_dir>/figures/<name>.png + .pdf, <report_dir>/tables/<name>.tsv, <report_dir>/report_index.md.
+# Figure descriptions live in report_index.md, never inside the figures (house style).
+
+#' Default report options (thresholds; names match the bin/make_report.R flags)
+#' @return named list
+report_defaults <- function() list(
+  species = NULL, min_n = 10, bin_years = 5, min_year = 1990, min_res = 5, min_genomes_map = 20,
+  min_tested_map = 10, top_genes = 30, top_discordant = 20, top_k_states = 5, max_countries = 12,
+  map_classes = 6, max_track_genomes = 3, fix_us_georgia = FALSE,
+  min_completeness = 90, max_contamination = 5)
+
+#' New report context (records written figures and tables for the index)
+#' @param report_dir output directory
+new_report <- function(report_dir) {
+  ctx <- new.env()
+  ctx$dir <- report_dir
+  ctx$figures <- tibble::tibble(name = character(), status = character(), description = character(), files = character())
+  ctx$tables <- tibble::tibble(name = character(), description = character(), rows = integer())
+  dir.create(file.path(report_dir, "figures"), recursive = TRUE, showWarnings = FALSE)
+  dir.create(file.path(report_dir, "tables"), recursive = TRUE, showWarnings = FALSE)
+  ctx
+}
+
+#' Build a figure safely, save it (PNG + PDF) and record it; NULL or an error records a skip
+#' @param ctx new_report() context; @param name file stem; @param expr expression returning ggplot/patchwork/NULL
+#' @param width,height inches, or functions of the plot returning inches; @param description index text
+#' @return invisible TRUE if written
+emit_figure <- function(ctx, name, expr, width, height, description) {
+  p <- tryCatch(expr, error = function(e) { message(sprintf("skip %s: error: %s", name, conditionMessage(e))); NULL })
+  if (is.null(p)) {
+    ctx$figures <- dplyr::bind_rows(ctx$figures, tibble::tibble(name = name, status = "skipped", description = description, files = ""))
+    return(invisible(FALSE))
+  }
+  w <- if (is.function(width)) width(p) else width
+  h <- if (is.function(height)) height(p) else height
+  ok <- tryCatch({ save_figure(p, file.path(ctx$dir, "figures"), name, w, h); TRUE },
+                 error = function(e) { message(sprintf("skip %s: render error: %s", name, conditionMessage(e))); FALSE })
+  ctx$figures <- dplyr::bind_rows(ctx$figures, tibble::tibble(
+    name = name, status = if (ok) "written" else "failed", description = description,
+    files = if (ok) sprintf("figures/%s.png, figures/%s.pdf", name, name) else ""))
+  message(sprintf("figure %s: %s (%.1f x %.1f in)", name, if (ok) "written" else "failed", w, h))
+  invisible(ok)
+}
+
+#' Write a table (TSV, empty strings for NA) and record it; NULL/empty tables are not written
+#' @param ctx context; @param name file stem; @param df data frame; @param description index text
+emit_table <- function(ctx, name, df, description) {
+  if (!has_rows(df)) return(invisible(FALSE))
+  readr::write_tsv(df, file.path(ctx$dir, "tables", paste0(name, ".tsv")), na = "")
+  ctx$tables <- dplyr::bind_rows(ctx$tables, tibble::tibble(name = name, description = description, rows = nrow(df)))
+  invisible(TRUE)
+}
+
+#' Write report_index.md listing every figure (written or skipped) and table
+#' @param ctx context; @param header named character vector of run facts shown at the top
+write_report_index <- function(ctx, header) {
+  L <- c("# AMR genome report", "", paste0("- **", names(header), ":** ", header), "", "## Figures", "",
+         "| Figure | Status | Content | Files |", "|---|---|---|---|",
+         sprintf("| %s | %s | %s | %s |", ctx$figures$name, ctx$figures$status, ctx$figures$description, ctx$figures$files),
+         "", "## Tables", "", "| Table | Rows | Content |", "|---|---|---|",
+         sprintf("| tables/%s.tsv | %d | %s |", ctx$tables$name, ctx$tables$rows, ctx$tables$description))
+  for (f in ctx$figures$name[ctx$figures$status == "written"])
+    L <- c(L, "", sprintf("### %s", f), "", sprintf("![%s](figures/%s.png)", f, f))
+  writeLines(L, file.path(ctx$dir, "report_index.md"))
+}
+
+#' Number of panels of a patchwork (1 for a single ggplot)
+#' @param p ggplot or patchwork
+n_panels <- function(p) if (inherits(p, "patchwork")) length(p$patches$plots) + 1L else 1L
+
+#' Number of facet rows / panels of a ggplot built with facet_grid (for figure heights)
+#' @param p ggplot; @param var row facet variable
+n_levels <- function(p, var) length(unique(p$data[[var]]))
+
+#' Run the whole report
+#'
+#' @param outdir pipeline output directory (CONTRACT layout) or a flat directory of staged tables
+#' @param report_dir output directory (figures/, tables/, report_index.md)
+#' @param amrplots_dir directory of this module (for antibiotics.tsv)
+#' @param marker_dir directory of per-species marker sets (or NULL)
+#' @param opts list overriding report_defaults()
+#' @return invisible context (figures and tables tibbles)
+run_report <- function(outdir, report_dir, amrplots_dir, marker_dir = NULL, opts = list()) {
+  o <- utils::modifyList(report_defaults(), opts)
+  ctx <- new_report(report_dir)
+  d <- load_outdir(outdir, fix_us_georgia = o$fix_us_georgia)
+  found <- names(Filter(function(x) !is.na(x), d$paths))
+  message("tables found: ", paste(found, collapse = ", "))
+  species <- o$species %||% (if (has_rows(d$qc)) names(sort(table(d$qc$species), decreasing = TRUE))[1] else NULL)
+  ab <- read_antibiotics(file.path(amrplots_dir, "antibiotics.tsv"))
+  ms <- read_marker_set(marker_dir, species)
+  tools <- intersect(TOOLS, names(d$hits))
+  analysed <- unique(unlist(lapply(tools, function(t) tool_universe(d, t))))
+  meta <- if (has_rows(d$metadata)) dplyr::filter(d$metadata, sample %in% analysed | !length(analysed)) else NULL
+
+  # ---- QC ------------------------------------------------------------------------------------
+  emit_figure(ctx, "qc_overview", plot_qc_overview(d$candidates, d$qc, o), 7.2, 5.2,
+              "Candidate assemblies per source and quality tier; QC fail reasons; CheckM completeness vs contamination with thresholds; genome length and GC.")
+  if (has_rows(d$qc)) emit_table(ctx, "qc_status_counts", dplyr::count(d$qc, species, tier, qc_status), "Genomes per species x tier x QC status.")
+
+  # ---- AMR prevalence ------------------------------------------------------------------------
+  cprev <- class_prevalence(d$class_presence)
+  mdd <- multidrug_distribution(d$class_presence)
+  emit_figure(ctx, "amr_classes", combine_panels(list(plot_class_prevalence(cprev), plot_multidrug(mdd)), ncol = 2, widths = c(1.2, 1)),
+              7.2, function(p) 1.4 + 0.16 * dplyr::n_distinct(cprev$drug_class),
+              "Drug-class prevalence per tool (Wilson 95% intervals); genomes by number of resistance classes (subclasses merged, MLS counted once).")
+  gprev <- gene_prevalence(d$presence, o$top_genes)
+  emit_figure(ctx, "amr_genes", plot_gene_prevalence(gprev), 7.2,
+              function(p) 0.8 + 0.12 * max(table(gprev$tool)),
+              sprintf("Prevalence of the %d most common genes / point mutations per tool (Wilson 95%% intervals).", o$top_genes))
+  emit_table(ctx, "class_prevalence", cprev, "Genomes with each drug class per tool, Wilson 95% interval.")
+  emit_table(ctx, "gene_prevalence", matrix_prevalence(d$presence, "gene"), "Genomes with each gene per tool, Wilson 95% interval.")
+  emit_table(ctx, "multidrug_distribution", mdd, "Genomes by number of resistance classes per tool.")
+
+  # ---- RGI vs AMRFinderPlus ------------------------------------------------------------------
+  cc <- d$class_conc %||% class_concordance_from_presence(d$class_presence)
+  both <- if (length(tools) == 2) intersect(tool_universe(d, "RGI"), tool_universe(d, "AMRFinderPlus")) else character()
+  gc <- d$gene_conc %||% (if (length(both)) gene_concordance_from_hits(d$hits, both) else NULL)
+  emit_figure(ctx, "concordance", plot_concordance(cc, gc, o$top_discordant), 7.2,
+              function(p) 2.2 + 0.11 * (if (has_rows(cc)) nrow(cc) else 0) + 0.11 * o$top_discordant,
+              "RGI vs AMRFinderPlus: share of genomes with a class called by both or one tool; Cohen's kappa per class (dashed line 0.6); genes with the most discordant calls.")
+  emit_table(ctx, "class_concordance", cc, if (is.null(d$class_conc)) "Class concordance computed from the class presence matrices." else "Copy of compare/class_concordance.tsv.")
+  emit_table(ctx, "gene_concordance", gc, if (is.null(d$gene_conc)) "Gene concordance computed from the hit tables (gene_key)." else "Copy of compare/gene_concordance.tsv.")
+
+  # ---- mobile elements -----------------------------------------------------------------------
+  emit_figure(ctx, "mge_overview", plot_mge_overview(d$elements, d$genomad_summary, d$locations), 7.2, 5,
+              "geNomad elements per genome by class; plasmid length distribution; AMRFinderPlus genes by drug class and location.")
+  emit_figure(ctx, "mge_replicons", plot_replicon_tracks(d$elements, d$locations, d$qc, d$metadata, o$max_track_genomes), 7.2,
+              function(p) 1.6 + 1.0 * o$max_track_genomes + 0.3 * sum(d$elements$element_class != "provirus" & d$elements$sample %in% complete_genomes(d$elements, d$metadata, d$qc, o$max_track_genomes)),
+              "Complete genomes: chromosome with proviruses and AMR genes; plasmid and virus contigs with AMR genes.")
+  if (has_rows(d$locations)) emit_table(ctx, "amr_location_counts", dplyr::count(d$locations, tool, location, drug_class), "AMR hits per tool x location x drug class.")
+
+  # ---- maps ----------------------------------------------------------------------------------
+  geo <- NULL
+  if (has_rows(meta) && any(!is.na(meta$iso3))) {
+    geo <- world_geometry()
+    pref <- intersect(c("AMRFinderPlus", "RGI"), names(d$class_presence))[1]
+    mdr <- if (!is.na(pref)) count_classes(d$class_presence[[pref]]) %>% dplyr::select(sample, multidrug) else NULL
+    cs <- country_summary(meta, mdr, o$min_genomes_map)
+    emit_figure(ctx, "map_overview", plot_map_overview(cs, geo, o$min_genomes_map), 7.2, function(p) 2.4 * ceiling(n_panels(p) / 2) + 0.2,
+                sprintf("Genomes per country, median collection year, %s%% invasive isolates; grey = fewer than %d genomes.", if (is.na(pref)) "" else sprintf("%% multidrug genotype (%s, >=3 classes), ", pref), o$min_genomes_map))
+    emit_table(ctx, "country_summary", cs, "Per-country genomes, median year, % invasive, % multidrug.")
+    for (t in names(d$class_presence))
+      emit_figure(ctx, paste0("map_classes_", t), plot_map_classes(d$class_presence[[t]], meta, geo, o$min_genomes_map, o$map_classes, t), 7.2, 6.2,
+                  sprintf("%s: %% of genomes with each of the %d most prevalent drug classes per country.", t, o$map_classes))
+  } else {
+    emit_figure(ctx, "map_overview", skip_figure("map_overview", "no metadata with countries"), 1, 1, "Country choropleths.")
+  }
+
+  # ---- genotype vs laboratory phenotype -------------------------------------------------------
+  drugs <- choose_drugs(d$phenotypes, ab, ms, o$min_res)
+  states <- if (length(drugs) && length(tools)) genotype_states(d, drugs, ab, ms, o$top_k_states) else NULL
+  if (has_rows(states)) emit_table(ctx, "genotype_states", states, sprintf("Genotype state per tool x genome x antibiotic (%s).", if (is.null(ms)) "drug_class defaults" else paste("marker set", species_key(species))))
+  summ <- resistant_marker_summary(states, d$phenotypes)
+  emit_table(ctx, "resistant_marker_summary", summ, "Lab-resistant isolates carrying a marker, per antibiotic and tool (Wilson 95%).")
+  if (has_rows(d$phenotypes) && has_rows(meta) && length(drugs)) {
+    if (!is.null(geo)) {
+      ns <- country_nonsusceptible(d$phenotypes, meta, drugs, o$min_tested_map)
+      emit_figure(ctx, "map_phenotype", plot_map_phenotype(ns, geo, ab, drugs, o$min_tested_map), 7.2,
+                  function(p) 1.85 * ceiling(n_panels(p) / 2) + 0.7,
+                  sprintf("Laboratory non-susceptible (R, I or NS) per antibiotic and country; grey = fewer than %d tested.", o$min_tested_map))
+      emit_table(ctx, "country_nonsusceptible", ns, "Per-country laboratory non-susceptibility per antibiotic.")
+    }
+    mb <- add_year_bins(meta, o$bin_years, o$min_year)
+    freq <- if (has_rows(states)) frequency_by_country_time(states, mb, d$phenotypes, o$min_n) else NULL
+    emit_figure(ctx, "trend_by_country", plot_frequency_by_country(freq, ab, max_countries = o$max_countries, drugs = drugs), 7.2,
+                function(p) 1.0 + 0.85 * n_levels(p, "country"),
+                sprintf("Genomes with a marker (per tool) and lab-resistant isolates per %d-year bin and country, Wilson 95%% ribbons; cells with >= %d genomes or tested isolates.", o$bin_years, o$min_n))
+    emit_table(ctx, "frequency_by_country_bin", freq, "Marker and lab-resistance frequency per source x antibiotic x country x year bin.")
+    shares <- if (has_rows(states)) resistant_state_shares(states, mb, d$phenotypes, o$min_res) else NULL
+    emit_figure(ctx, "resistant_states", plot_resistant_states(shares, state_colours(states, ms), ab, o$bin_years, o$max_countries, drugs = drugs),
+                function(p) max(7.2, 1.4 + 0.85 * dplyr::n_distinct(paste(p$data$drug, p$data$tool))),
+                function(p) 1.8 + 0.9 * n_levels(p, "country"),
+                sprintf("Genotype states among lab-resistant isolates per %d-year bin (shares sum to 1; numbers = resistant isolates), by country, antibiotic and tool.", o$bin_years))
+    emit_table(ctx, "resistant_state_shares", shares, "Share of genotype states among lab-resistant isolates per cell.")
+  } else {
+    for (f in c("map_phenotype", "trend_by_country", "resistant_states"))
+      emit_figure(ctx, f, skip_figure(f, "no laboratory phenotypes, metadata or antibiotics with enough resistant isolates"), 1, 1, "Genotype vs laboratory phenotype.")
+  }
+
+  write_report_index(ctx, c(
+    `Input` = normalizePath(outdir), `Species` = species %||% "not given",
+    `Marker set` = if (is.null(ms)) "none (drug_class defaults)" else paste0(species_key(species), ".tsv"),
+    `Tools` = if (length(tools)) paste(tools, collapse = ", ") else "none",
+    `Genomes analysed` = format(length(analysed), big.mark = ","),
+    `Thresholds` = sprintf("min_n %d, min_res %d, bin_years %d, map min genomes %d, map min tested %d",
+                           o$min_n, o$min_res, o$bin_years, o$min_genomes_map, o$min_tested_map),
+    `Tables found` = paste(found, collapse = ", ")))
+  invisible(ctx)
+}

@@ -1,0 +1,14 @@
+N E X T F L O W  ~  version 26.10.7
+Launching `test_annotation.nf` [soggy_yonath] - revision: bcfdf54472
+[5a/be95ad] Submitted process > ANNOTATION:RGI_DB (CARD localDB)
+[5a/42af51] Submitted process > ANNOTATION:AMRFINDER_ORGANISM (Klebsiella pneumoniae batch 0 (1))
+[63/177833] Submitted process > ANNOTATION:AMRFINDER_ORGANISM (Streptococcus pneumoniae batch 0 (2))
+[5e/d5bbaf] Submitted process > ANNOTATION:RGI_MAIN (Klebsiella pneumoniae batch 0)
+[4f/15b5b6] Submitted process > ANNOTATION:RGI_MAIN (Streptococcus pneumoniae batch 0)
+[a8/683813] Submitted process > ANNOTATION:COLLATE_RGI (RGI)
+[26/c5d043] Submitted process > ANNOTATION:GENOMAD (Streptococcus pneumoniae batch 0)
+[d5/3a3f7c] Submitted process > ANNOTATION:COLLATE_AMRFINDER (AMRFinderPlus)
+[4a/7fbf8d] Submitted process > ANNOTATION:COMPARE_TOOLS (RGI vs AMRFinderPlus)
+[43/2bcfeb] Submitted process > ANNOTATION:GENOMAD (Klebsiella pneumoniae batch 0)
+[fe/b48111] Submitted process > ANNOTATION:COLLATE_GENOMAD (geNomad)
+[6c/203afe] Submitted process > ANNOTATION:AMR_LOCATIONS (AMR on MGEs)

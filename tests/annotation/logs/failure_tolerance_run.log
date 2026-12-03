@@ -1,0 +1,11 @@
+N E X T F L O W  ~  version 26.10.7
+Launching `test_annotation.nf` [thirsty_rosalind] - revision: bcfdf54472
+[0b/da0277] Cached process > ANNOTATION:RGI_DB (CARD localDB)
+[a0/f1378e] Submitted process > ANNOTATION:GENOMAD (Streptococcus pneumoniae batch 0)
+[f0/bb636e] Submitted process > ANNOTATION:AMRFINDER_ORGANISM (Streptococcus pneumoniae batch 0 (2))
+[34/85132c] Submitted process > ANNOTATION:RGI_MAIN (Streptococcus pneumoniae batch 0)
+[f2/51dc96] Submitted process > ANNOTATION:COLLATE_GENOMAD (geNomad)
+[1f/8495b5] Submitted process > ANNOTATION:COLLATE_AMRFINDER (AMRFinderPlus)
+[e1/e241d6] Submitted process > ANNOTATION:COLLATE_RGI (RGI)
+[be/91dfa7] Submitted process > ANNOTATION:AMR_LOCATIONS (AMR on MGEs)
+[48/89dc18] Submitted process > ANNOTATION:COMPARE_TOOLS (RGI vs AMRFinderPlus)

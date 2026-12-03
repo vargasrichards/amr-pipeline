@@ -1,0 +1,55 @@
+target	Streptococcus pseudopneumoniae
+taxid	257758
+rank	SPECIES
+species_rule	Streptococcus pseudopneumoniae
+mode	live
+sources	bvbrc,ncbi
+min_tier	medium_high
+include_unassessed	true
+include_suppressed	false
+allow_atypical	false
+max_genomes	0
+seed	42
+runtime_s	3.5
+
+ncbi_reports_taxon	369
+ncbi_reports_accession_lookup	7
+bvbrc_records	128
+bvbrc_records_without_assembly_accession	5	(BV-BRC-assembled; not downloadable from NCBI; not used)
+bvbrc_records_plasmid	1	(plasmid-only records; not used)
+bvbrc_records_usable	122
+unique_assemblies	198
+
+source overlap (unique assemblies):
+  bvbrc	7
+  ncbi	76
+  ncbi;bvbrc	115
+
+tier x source	ncbi	bvbrc	ncbi;bvbrc	total
+  high	50	0	34	84
+  medium_high	16	0	50	66
+  unassessed	1	0	0	1
+  low	7	0	27	34
+  excluded	2	7	4	13
+
+exclusion reasons (an assembly can have several):
+  species_mismatch	7
+  atypical	4
+  mag	2
+
+low-tier reasons (an assembly can have several):
+  completeness	26
+  contamination	19
+  n50	3
+
+selected	151
+selected per tier:
+  high	84
+  medium_high	66
+  unassessed	1
+not selected:
+  tier_low	34
+  tier_excluded	13
+
+assembly status (unique assemblies):
+  current	198

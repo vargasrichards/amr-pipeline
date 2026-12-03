@@ -1,0 +1,59 @@
+target	Streptococcus pneumoniae
+taxid	1313
+rank	SPECIES
+species_rule	Streptococcus pneumoniae
+mode	live
+sources	bvbrc,ncbi
+min_tier	medium_high
+include_unassessed	true
+include_suppressed	false
+allow_atypical	false
+max_genomes	12
+seed	42
+runtime_s	250.9
+
+ncbi_reports_taxon	99062
+ncbi_reports_accession_lookup	16
+bvbrc_records	32459
+bvbrc_records_without_assembly_accession	19483	(BV-BRC-assembled; not downloadable from NCBI; not used)
+bvbrc_records_plasmid	6	(plasmid-only records; not used)
+bvbrc_records_usable	12973
+unique_assemblies	87385
+
+source overlap (unique assemblies):
+  bvbrc	26
+  ncbi	74691
+  ncbi;bvbrc	12668
+
+tier x source	ncbi	bvbrc	ncbi;bvbrc	total
+  high	6660	10	10943	17613
+  medium_high	211	0	1157	1368
+  unassessed	67724	0	0	67724
+  low	65	0	420	485
+  excluded	31	16	148	195
+
+exclusion reasons (an assembly can have several):
+  atypical	179
+  ani_failed	60
+  species_mismatch	16
+
+low-tier reasons (an assembly can have several):
+  n50	268
+  contamination	219
+  contigs	113
+  completeness	30
+
+selected	12
+selected per tier:
+  high	3
+  medium_high	1
+  unassessed	8
+not selected:
+  max_genomes_cap	86683
+  tier_low	485
+  tier_excluded	195
+  not_live_at_ncbi	10
+
+assembly status (unique assemblies):
+  current	87375
+  (not at NCBI)	10

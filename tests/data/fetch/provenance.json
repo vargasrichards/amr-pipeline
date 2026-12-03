@@ -1,0 +1,8 @@
+{
+  "date_utc": "2026-12-03T16:47:29.557455Z",
+  "api": "https://api.ncbi.nlm.nih.gov/datasets/v2",
+  "input": "/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/discover/selected_accessions.txt",
+  "input_sha256": "fd38cf6a7adf3f530254ac45c938af143008e24a9556819ad417245085faa005",
+  "replacement_policy": "any",
+  "script_sha256": "fbf16cddf9231a9520da1112bdbdf9c3872429562c562e156601eca488d81281"
+}

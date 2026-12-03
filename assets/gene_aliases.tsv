@@ -1,0 +1,36 @@
+tool	pattern	gene_key	note
+any	(?:aac|AAC)\(6'\)-Ib-cr\d*	aac6ibcr	aac(6')-Ib-cr alleles (fluoroquinolone-acetylating) kept apart from aac(6')-Ib
+any	(?:aac|AAC)\(6'\)-Ib(?:'|\d+)?	aac6ib	family level: NCBI aac(6')-Ib' / CARD AAC(6')-Ib9 etc.
+any	aadA\d*	aada	family level: CARD aadA vs NCBI aadA1 (alleles stay separate in presence matrices)
+any	dfrA\d*	dfra	family level: NCBI reports 'dfrA' when the allele is unresolved, CARD dfrA14
+any	dfrB\d*	dfrb	family level
+any	mef\((A|E)\)	mefa	mef(E) (CARD) and mef(A) (NCBI) are treated as one macrolide efflux family; real discordance remains visible in compare/
+RGI	mel	msrd	CARD 'mel' = msr(D), the ABC partner of mef on Mega/Tn2009
+any	msr\(D\)	msrd	NCBI name
+RGI	Streptococcus suis chloramphenicol acetyltransferase	cata	CARD name of the pneumococcal catpC194-like CAT; NCBI reports catA
+RGI	Erm(\w+)	erm\1	CARD ErmB = NCBI erm(B)
+RGI	(?:Tet|tet)\((\w+)\)	tet\1	tet(M), tet(O), tet(32) ...
+RGI	tet(\w+)	tet\1	CARD tetA/tetB style names
+RGI	cat([A-Z]\w*)	cat\1	catA1, catQ ...
+RGI	APH\((\d'*)\)-(\w+)	aph\1\2	CARD APH(3')-IIIa = NCBI aph(3')-IIIa
+RGI	AAC\((\d'*)\)-(\w+)	aac\1\2	CARD AAC(6')-Ib = NCBI aac(6')-Ib
+RGI	ANT\((\d'*)\)-(\w+)	ant\1\2	CARD ANT(9)-Ib = NCBI ant(9)-Ib
+RGI	AAC\(6'\)-Ie-APH\(2''\)-Ia bifunctional protein	aac6ieaph2ia	NCBI aac(6')-Ie/aph(2'')-Ia
+RGI	SAT-(\d+)	sat\1	CARD SAT-4 = NCBI sat4
+RGI	lnu([A-Z])	lnu\1	CARD lnuA = NCBI lnu(A)
+any	lnu\(([A-Z])\)'?	lnu\1	NCBI lnu(A)' variant symbol
+RGI	van([A-Z]+) gene in van([A-Z]+) cluster	van\1\2	CARD 'vanY gene in vanB cluster' = NCBI vanY-B
+RGI	(TEM|SHV|CTX-M|KPC|OXA|NDM|VIM|IMP|CMY|ACT|DHA|GES|PDC|ADC|OKP-[A-D]|LEN|SME|NMC-A|IMI|FOX|MOX|ACC|LAP|SCO|PER|VEB|BEL|SFO|TLA|CARB|PSE)-(\d+)	bla\1\2	CARD beta-lactamase allele names lack NCBI's 'bla' prefix
+RGI	(?:Escherichia coli |Klebsiella pneumoniae )?ampC beta-lactamase	blaec	chromosomal E. coli AmpC
+RGI	FosA(\d*)	fosa\1	CARD FosA3 = NCBI fosA3
+RGI	fos([A-Z]\d*)	fos\1	fosB ...
+RGI	QnrS(\d+)	qnrs\1	CARD QnrS1 = NCBI qnrS1
+RGI	Qnr([A-Z])(\d+)	qnr\1\2	QnrB1, QnrA1 ...
+RGI	sul(\d)	sul\1	sul1/2/3
+RGI	dfr([A-Z]\d*)	dfr\1	dfrA1 ...
+RGI	mph\(([A-Z])\)	mph\1	mph(A)
+RGI	MCR-(\d+)(?:\.\d+)?	mcr\1	CARD MCR-1.1 = NCBI mcr-1.1 (family level)
+any	mcr-(\d+)(?:\.\d+)?	mcr\1	NCBI mcr-1.1 -> family level
+RGI	oqx([AB])	oqx\1	K. pneumoniae OqxAB
+RGI	Klebsiella pneumoniae (KpnE|KpnF|KpnG|KpnH|OmpK37|acrA)	\1	K. pneumoniae chromosomal efflux/porin genes
+RGI	PBP2a|mecA	meca	S. aureus mecA (CARD 'mecA')

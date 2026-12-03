@@ -1,0 +1,118 @@
+tool	field	token	drug_class	note
+AMRFinderPlus	class	AMINOCOUMARIN	other	
+AMRFinderPlus	class	AMINOGLYCOSIDE	aminoglycoside	
+AMRFinderPlus	class	AVILAMYCIN	other	
+AMRFinderPlus	class	AZABICYCLOALKANE	other	
+AMRFinderPlus	class	BACITRACIN	other	
+AMRFinderPlus	class	BETA-LACTAM	beta-lactam	
+AMRFinderPlus	class	BLEOMYCIN	other	
+AMRFinderPlus	class	COLISTIN	colistin	
+AMRFinderPlus	class	EDEINE	other	
+AMRFinderPlus	class	EFFLUX	efflux-multidrug	
+AMRFinderPlus	class	FOSFOMYCIN	fosfomycin	
+AMRFinderPlus	class	FOSMIDOMYCIN	other	
+AMRFinderPlus	class	FUSIDIC ACID	fusidic-acid	
+AMRFinderPlus	class	FUSIDIC_ACID	fusidic-acid	
+AMRFinderPlus	class	GLYCOPEPTIDE	glycopeptide	
+AMRFinderPlus	class	IONOPHORE	other	
+AMRFinderPlus	class	ISONIAZID	other	
+AMRFinderPlus	class	LINCOSAMIDE	lincosamide	
+AMRFinderPlus	class	LIPOPEPTIDE	other	
+AMRFinderPlus	class	MACROLIDE	macrolide	
+AMRFinderPlus	class	MULTIDRUG	efflux-multidrug	
+AMRFinderPlus	class	MUPIROCIN	mupirocin	
+AMRFinderPlus	class	NITROFURAN	nitrofuran	
+AMRFinderPlus	class	NITROIMIDAZOLE	other	
+AMRFinderPlus	class	OXAZOLIDINONE	oxazolidinone	
+AMRFinderPlus	class	PHENICOL	phenicol	
+AMRFinderPlus	class	PLEUROMUTILIN	pleuromutilin	
+AMRFinderPlus	class	POLYKETIDE	other	
+AMRFinderPlus	class	QUATERNARY AMMONIUM	other	
+AMRFinderPlus	class	QUINOLONE	quinolone	
+AMRFinderPlus	class	RIBOSOMAL PROTECTION	other	
+AMRFinderPlus	class	RIFAMPIN	rifamycin	
+AMRFinderPlus	class	RIFAMYCIN	rifamycin	
+AMRFinderPlus	class	SPIROPYRIMIDINETRIONE	other	
+AMRFinderPlus	class	STREPTOGRAMIN	streptogramin	
+AMRFinderPlus	class	STREPTOTHRICIN	streptothricin	
+AMRFinderPlus	class	SULFONAMIDE	sulfonamide	
+AMRFinderPlus	class	TETRACENOMYCIN	other	
+AMRFinderPlus	class	TETRACYCLINE	tetracycline	
+AMRFinderPlus	class	THIOSTREPTON	other	
+AMRFinderPlus	class	TRICLOSAN	other	
+AMRFinderPlus	class	TRIMETHOPRIM	trimethoprim	
+AMRFinderPlus	class	TRIMETHOPRIM-SULFAMETHOXAZOLE	trimethoprim;sulfonamide	
+AMRFinderPlus	class	TUBERACTINOMYCIN	other	
+AMRFinderPlus	subclass	CARBAPENEM	beta-lactam;carbapenem	beta-lactam subclass
+AMRFinderPlus	subclass	IMIPENEM	beta-lactam;carbapenem	beta-lactam subclass
+AMRFinderPlus	subclass	MEROPENEM	beta-lactam;carbapenem	beta-lactam subclass
+AMRFinderPlus	subclass	CEPHALOSPORIN	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEPHALOTHIN	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEFEPIME	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEFEPIME-TANIBORBACTAM	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEFEPIME-ZIDEBACTAM	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEFIDEROCOL	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEFTAROLINE	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEFTAROLINE-AVIBACTAM	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEFTAZIDIME-AVIBACTAM	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEFTIBUTEN	beta-lactam;cephalosporin	beta-lactam subclass
+AMRFinderPlus	subclass	CEFTIBUTEN-AVIBACTAM	beta-lactam;cephalosporin	beta-lactam subclass
+RGI	class	aminocoumarin antibiotic	other	
+RGI	class	aminoglycoside antibiotic	aminoglycoside	
+RGI	class	antibacterial free fatty acids	other	
+RGI	class	antibiotic without defined classification	other	
+RGI	class	azole antibiotic	other	
+RGI	class	bicyclomycin-like antibiotic	other	
+RGI	class	carbapenem	beta-lactam;carbapenem	
+RGI	class	cephalosporin	beta-lactam;cephalosporin	
+RGI	class	cephamycin	beta-lactam;cephalosporin	
+RGI	class	cycloserine-like antibiotic	other	
+RGI	class	diaminopyrimidine antibiotic	trimethoprim	
+RGI	class	diarylquinoline antibiotic	other	
+RGI	class	disinfecting agents and antiseptics	other	
+RGI	class	elfamycin antibiotic	other	
+RGI	class	fluoroquinolone antibiotic	quinolone	
+RGI	class	fusidane antibiotic	fusidic-acid	
+RGI	class	glycopeptide antibiotic	glycopeptide	
+RGI	class	glycylcycline	tetracycline	
+RGI	class	imidazole antibiotic	other	
+RGI	class	isoniazid-like antibiotic	other	
+RGI	class	lasso peptide antibiotics	other	
+RGI	class	lincosamide antibiotic	lincosamide	
+RGI	class	macrolide antibiotic	macrolide	
+RGI	class	moenomycin antibiotic	other	
+RGI	class	monobactam	beta-lactam	
+RGI	class	mupirocin-like antibiotic	mupirocin	
+RGI	class	nitrofuran antibiotic	nitrofuran	
+RGI	class	nitroimidazole antibiotic	other	
+RGI	class	nonribosomal peptide antibiotics		ignored: too broad (colistin taken from Antibiotic)
+RGI	class	nucleoside antibiotic	other	
+RGI	class	nybomycin-like antibiotic	other	
+RGI	class	orthosomycin antibiotic	other	
+RGI	class	oxazolidinone antibiotic	oxazolidinone	
+RGI	class	pactamycin-like antibiotic	other	
+RGI	class	penam	beta-lactam	
+RGI	class	penem	beta-lactam	
+RGI	class	penicillin beta-lactam	beta-lactam	
+RGI	class	peptide antibiotic		ignored: too broad (colistin taken from Antibiotic)
+RGI	class	phenicol antibiotic	phenicol	
+RGI	class	phosphonic acid antibiotic	fosfomycin	
+RGI	class	pleuromutilin antibiotic	pleuromutilin	
+RGI	class	polyamine antibiotic	other	
+RGI	class	pyrazine antibiotic	other	
+RGI	class	ribosomally synthesized and post-translationally modified peptide antibiotics	other	
+RGI	class	rifamycin antibiotic	rifamycin	
+RGI	class	salicylic acid antibiotic	other	
+RGI	class	streptogramin antibiotic	streptogramin	
+RGI	class	streptogramin a antibiotic	streptogramin	
+RGI	class	streptogramin b antibiotic	streptogramin	
+RGI	class	sulfonamide antibiotic	sulfonamide	
+RGI	class	sulfone antibiotic	sulfonamide	
+RGI	class	tetracycline antibiotic	tetracycline	
+RGI	class	thioamide antibiotic	other	
+RGI	class	thiosemicarbazone antibiotic	other	
+RGI	class	zoliflodacin-like antibiotic	other	
+RGI	antibiotic	re:colistin.*	colistin	RGI Antibiotic column; refines broad CARD classes
+RGI	antibiotic	re:polymyxin.*	colistin	RGI Antibiotic column; refines broad CARD classes
+RGI	antibiotic	re:streptothricin|nourseothricin	streptothricin	RGI Antibiotic column; refines broad CARD classes
+RGI	gene	re:sat-\d+|sata|sat\d+	streptothricin	CARD gives SAT streptothricin acetyltransferases only the broad class nucleoside antibiotic

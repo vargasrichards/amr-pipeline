@@ -1,0 +1,4 @@
+sample	n_hits	n_genes	n_classes	classes	genes	multidrug_3plus
+GCA_000762485.1	0	0	0			false
+GCA_001122245.1	1	1	1	tetracycline	tet(M)	false
+GCF_009025895.1	10	9	6	aminoglycoside;beta-lactam;carbapenem;cephalosporin;sulfonamide;trimethoprim	AAC(6')-Ib9;aadA;APH(3'')-Ib;APH(6)-Id;dfrA14;KPC-14;OXA-9;sul2;TEM-1	true

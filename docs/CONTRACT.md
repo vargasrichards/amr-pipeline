@@ -1,0 +1,257 @@
+# bacterial-amr-genomes: interface contract (v1)
+
+This file fixes, for every stage, the output directory layout, the exact TSV schemas, the parameters and the
+quality tiers. Every module, collation script and plotting function reads and writes exactly these files.
+Change a schema here first, then in the code.
+
+## General conventions
+- **Tables:** tab-separated, UTF-8, one header row, `\n` line ends.
+- **Missing values:** empty string. Never write `NA`, `None` or `-`.
+- **Booleans:** `true` / `false`.
+- **Sample key:** `sample` is the requested assembly accession (`GCA_…`/`GCF_…` with version). Every
+  per-genome table is keyed on `sample`.
+- **Lists inside a cell** are separated by `;` with no spaces.
+- **Coordinates** are 1-based and inclusive. `contig` is the FASTA header up to the first whitespace.
+- **Species key:** `species_key` = species name with every non-alphanumeric run replaced by `_`
+  (`speciesKey()` in main.nf, `species_key()` in qc_summary.py).
+- **Presence matrices** contain one row for every QC-pass genome, including genomes with no hits.
+  Values are 0/1.
+- **Drug classes** use the harmonised labels in `assets/drug_class_map.tsv`, lower case:
+  `aminoglycoside, beta-lactam, carbapenem, cephalosporin, colistin, fosfomycin, fusidic-acid, glycopeptide,
+  lincosamide, macrolide, mupirocin, nitrofuran, oxazolidinone, phenicol, pleuromutilin, quinolone, rifamycin,
+  streptogramin, streptothricin, sulfonamide, tetracycline, trimethoprim, efflux-multidrug, other`.
+  `carbapenem` and `cephalosporin` are subclasses that are *also* tagged `beta-lactam`.
+
+## Directory layout (`params.outdir`)
+```
+discover/   candidates.tsv  discover_summary.txt  ncbi_reports.tsv  bvbrc_genomes.tsv
+fetch/      resolution.tsv  genome_manifest.tsv  fetch_summary.txt  download_failures.tsv
+metadata/   metadata.tsv  bvbrc_amr_phenotypes.tsv  phenotypes_collapsed.tsv  biosample_attributes.tsv
+qc/         qc_summary.tsv  qc_pass.tsv  qc_report.txt  species_summary.tsv
+amrfinder/  per_genome/<sample>.amrfinder.tsv  amrfinder_hits.tsv  amrfinder_presence.tsv
+            amrfinder_class_presence.tsv  amrfinder_genome_summary.tsv  organism_used.tsv  amrfinder_version.txt
+rgi/        per_genome/<sample>.rgi.txt.gz  rgi_hits.tsv  rgi_presence.tsv  rgi_class_presence.tsv
+            rgi_genome_summary.tsv  rgi_filter_report.txt  rgi_version.txt
+genomad/    per_genome/<sample>/<sample>_summary/…  genomad_elements.tsv  genomad_genome_summary.tsv  genomad_version.txt
+mge_amr/    amr_locations.tsv
+compare/    gene_concordance.tsv  class_concordance.tsv  discordant_calls.tsv
+report/     figures/*.png + *.pdf  tables/*.tsv  report_index.md
+pipeline_info/
+```
+(funcscan/, poppunk/, lineages/ and gubbins/ keep their current layout; they are optional.)
+
+## Schemas
+
+### discover/candidates.tsv: one row per unique assembly (GCA/GCF pair collapsed)
+| column | meaning |
+|---|---|
+| accession | Preferred accession: GCF if a live paired GCF exists, otherwise GCA. This becomes `sample`. |
+| paired_accession | The other member of the GCA/GCF pair, or empty. |
+| sources | Where the assembly was found: `ncbi`, `bvbrc` or `ncbi;bvbrc`. |
+| organism | NCBI organism name (BV-BRC genome_name if the assembly is BV-BRC only). |
+| species | Binomial name derived from `organism`. |
+| taxid | NCBI taxon id. |
+| strain | Strain name. |
+| biosample | NCBI BioSample (BV-BRC `biosample_accession` as fallback); the isolate key used for deduplication. |
+| assembly_level | `Complete Genome`, `Chromosome`, `Scaffold` or `Contig`. |
+| assembly_status | NCBI status (`current` or `suppressed`). |
+| release_date | Release date as YYYY-MM-DD. |
+| n_contigs | Number of contigs. |
+| contig_n50 | Contig N50 in bp. |
+| genome_length | Genome length in bp. |
+| gc_percent | GC content (%). |
+| checkm_completeness | Reported CheckM completeness (%): NCBI value, else BV-BRC value. |
+| checkm_contamination | Reported CheckM contamination (%), same order of preference. |
+| checkm_source | `ncbi`, `bvbrc` or empty. |
+| ani_status | NCBI ANI taxonomy check: `OK`, `Inconclusive`, `Failed` or empty. |
+| atypical | `true` if NCBI flags the assembly as atypical (with the warnings joined by `;` in `atypical_reasons`). |
+| atypical_reasons | NCBI atypical warnings, `;`-separated. |
+| is_mag | `true` if the assembly is derived from a metagenome or environmental sample. |
+| bvbrc_genome_id | BV-BRC genome id. |
+| bvbrc_genome_quality | BV-BRC genome_quality (`Good` or `Poor`). |
+| tier | `high`, `medium_high`, `low`, `excluded` or `unassessed` (rules below). |
+| tier_reason | `;`-separated rule labels explaining the tier. |
+| selected | `true` if the assembly goes to download, given `min_tier`, `include_unassessed` and `max_genomes`. |
+| duplicate_of | Empty for the one assembly kept per BioSample; otherwise the accession that was kept. Duplicates are never selected and carry `duplicate_biosample` in `tier_reason`. |
+
+### fetch/: unchanged
+`resolution.tsv` and `genome_manifest.tsv` keep the columns written by `bin/fetch_genomes.py` and
+`merge_fetch.py`. The manifest's `fna_path` points to `<genome_store>/<requested>.fna.gz`.
+
+### metadata/
+- **metadata.tsv**: `META_COLS` of `fetch_genomes.py` (keyed on `requested`; this equals `sample`).
+- **phenotypes_collapsed.tsv**: `sample, antibiotic, phenotype, n_records`. Only laboratory-method rows are used.
+  `phenotype` is `Resistant`, `Intermediate`, `Susceptible`, `Nonsusceptible` or `conflict`.
+
+### qc/qc_summary.tsv: one row per downloaded genome
+`sample, species, species_key, tier, checkm_source, completeness, contamination, n_contigs, n50, length, gc,
+n_fraction, length_ratio, gc_delta, skani_ani, skani_af, skani_ref, ani_status, qc_status, fail_reasons`
+
+- `checkm_source` is `reported`, `checkm2` or `none`.
+- `length_ratio` = length / species median.
+- `gc_delta` = GC − species median GC, in percentage points.
+- `qc_status` is `pass` or `fail`.
+- `fail_reasons` uses `;`-separated labels from this set: `completeness`, `contamination`, `contigs`, `n50`,
+  `length`, `gc`, `n_fraction`, `skani_species`, `ani_failed`, `atypical`, `species_filter`, `no_checkm`.
+
+`qc_pass.tsv` has the columns `sample, species, species_key` (unchanged).
+
+### Standardised AMR hits: amrfinder/amrfinder_hits.tsv and rgi/rgi_hits.tsv
+These are long tables, one row per hit. Both tools use the same columns:
+`sample, tool, gene, gene_key, drug_class, tool_class, mechanism, scope, contig, start, end, strand, identity,
+coverage, evidence, passes_filter, filter_reason`
+
+- `tool` is `AMRFinderPlus` or `RGI`.
+- `gene` is the tool's own name (`erm(B)`, `ErmB`, `pbp2x_T338A`, …).
+- `gene_key` = `gene` in lower case with all non-alphanumerics removed, and with point-mutation suffixes
+  removed (`parC_S79F` → `parc`). `assets/gene_aliases.tsv` maps tool-specific names to a shared key
+  (`mef(E)` ↔ `mef(A)`).
+- `drug_class` is the `;`-separated list of harmonised drug classes.
+- `tool_class` is the tool's raw class string.
+- `mechanism` is `gene`, `point` (AMRFinderPlus POINT, RGI protein variant model) or `rrna` (RGI rRNA model).
+- `scope`:
+  - `core`, `plus` (AMRFinderPlus plus) or `intrinsic`. A hit is `intrinsic` when it matches
+    `assets/intrinsic_genes.tsv` for that species.
+- `identity` and `coverage` are percentages. For RGI, `coverage` = Percentage Length of Reference Sequence.
+- `evidence`: AMRFinderPlus `Method`, or RGI `Cut_Off` (`Perfect` / `Strict` / `Loose`).
+- `passes_filter` is `true` for hits that go into presence matrices and plots. `filter_reason` says why a hit
+  failed: `loose`, `identity`, `coverage`, `variant_other_genus`, `intrinsic`, `plus_scope`, `partial_method`
+  or `not_amr_type`.
+
+### Presence matrices
+- **`*_presence.tsv`**: `sample` plus one column per `gene` (the tool's own name, so point mutations stay
+  separate). Only hits with `passes_filter == true` count.
+- **`*_class_presence.tsv`**: `sample` plus one column per harmonised drug class.
+
+### Per-genome summaries: `*_genome_summary.tsv`
+`sample, n_hits, n_genes, n_classes, classes, genes, multidrug_3plus`
+
+`multidrug_3plus` is `true` when there are ≥3 classes, counting macrolide, lincosamide and streptogramin as one.
+
+### genomad/genomad_elements.tsv: one row per element
+`sample, element_id, contig, element_class, topology, start, end, length, score, fdr, n_genes, n_hallmarks,
+marker_enrichment, conjugation_genes, amr_genes, taxonomy, replicon`
+
+- `element_class` is `plasmid`, `provirus` or `virus`.
+- For whole-contig elements, `start` = 1 and `end` = contig length.
+- `replicon` is the replicon label taken from the FASTA header, if present.
+
+### genomad/genomad_genome_summary.tsv
+`sample, n_plasmid, n_provirus, n_virus, plasmid_bp, provirus_bp, virus_bp, n_conjugative_plasmids, status`
+
+`status` is `ok` or `failed`.
+
+### mge_amr/amr_locations.tsv: one row per passing AMRFinderPlus hit (RGI optional, tagged in `tool`)
+`sample, tool, gene, gene_key, drug_class, contig, start, end, location, element_id`
+
+- `location` is `chromosome`, `plasmid`, `provirus` or `virus`.
+- A hit on a contig that geNomad did not call is `chromosome` (meaning: not on a detected MGE).
+- A hit overlapping a provirus interval is `provirus`.
+
+### compare/
+- **class_concordance.tsv**: `drug_class, n_both, n_rgi_only, n_amrfinder_only, n_neither, n_genomes,
+  agreement_pct, kappa`
+- **gene_concordance.tsv**: `gene_key, rgi_names, amrfinder_names, n_both, n_rgi_only, n_amrfinder_only,
+  n_neither, kappa`
+- **discordant_calls.tsv**: `sample, gene_key, called_by, rgi_name, amrfinder_name, contig, start, end`
+
+## Quality tiers (applied in discover/ from reported metrics, re-checked in qc/ after download)
+1. `excluded` when any of these holds: `atypical == true` (unless `allow_atypical`), `is_mag == true`,
+   `ani_status == Failed`, or species ≠ target species.
+2. `high` when not excluded and either `assembly_level` ∈ {Complete Genome, Chromosome}, or
+   (completeness ≥ `high_min_completeness` (95), contamination ≤ `high_max_contamination` (2) and
+   contigs ≤ `high_max_contigs` (200)).
+3. `medium_high` when completeness ≥ `min_completeness` (90), contamination ≤ `max_contamination` (5),
+   contigs ≤ `max_contigs` (500) and N50 ≥ `min_n50` (20000).
+4. `unassessed` when no CheckM values are reported and the assembly is not excluded. These are downloaded only
+   if `include_unassessed`, and CheckM2 then decides.
+5. `low` otherwise.
+
+`min_tier` (`high` | `medium_high`, default `medium_high`) selects for download.
+`max_genomes` (default 0 = no cap) takes a seeded random sample (`sample_seed`) stratified by tier, so test runs
+stay reproducible.
+
+## New and changed params (main.nf / nextflow.config)
+```
+species              = null      // e.g. 'Streptococcus pneumoniae' (or taxon = NCBI taxid); replaces accessions
+taxon                = null
+sources              = 'ncbi,bvbrc'
+min_tier             = 'medium_high'
+include_unassessed   = true
+allow_atypical       = false
+max_genomes          = 0
+sample_seed          = 42
+accessions           = null      // still supported: skips discover, tiers computed from metadata
+high_min_completeness = 95;  high_max_contamination = 2;  high_max_contigs = 200
+min_completeness = 90;  max_contamination = 5;  max_contigs = 500;  min_n50 = 20000
+checkm2_mode         = 'missing' // missing | all | none
+skani_reference      = null      // FASTA of the species type/reference genome; enables skani species check
+skani_min_ani        = 95;  skani_min_af = 50
+length_tolerance     = 0.25;  gc_tolerance = 1.5;  max_n_fraction = 0.05
+annot_batch_size     = 50
+run_amrfinder = true;  amrfinder_db = null;  amrfinder_plus = true
+run_rgi = true;  card_db = null (card.json or CARD tarball);  card_version = '4.0.2'
+rgi_low_quality = true;  rgi_include_loose = false;  rgi_include_nudge = false
+rgi_min_identity = 90;  rgi_min_coverage = 80;  rgi_variant_genus = 'auto'   // auto = genus of params.species
+run_genomad = true;  genomad_db = null;  genomad_splits = 8;  genomad_mode = ''   // '' | --conservative | --relaxed
+run_report = true;  report_min_n = 10;  report_bin_years = 5
+run_funcscan = false;  run_poppunk = false;  run_gubbins = false
+```
+
+## Track ownership
+Each track edits only the files it owns and records its process interface in `docs/tracks/<track>.md`.
+
+| Track | Owns |
+|---|---|
+| Retrieval QC | `bin/discover_assemblies.py`, `bin/qc_summary.py`, `bin/fetch_genomes.py` (minimal edits), `modules/discover.nf`, `modules/fetch.nf`, `modules/qc.nf`, `tests/retrieval/`, `docs/tracks/retrieval_qc.md` |
+| Annotation | `modules/amrfinder.nf`, `modules/rgi.nf`, `modules/genomad.nf`, `modules/collate.nf`, `bin/collate_amrfinder.py`, `bin/collate_rgi.py`, `bin/collate_genomad.py`, `bin/amr_locations.py`, `bin/compare_tools.py`, `bin/amrlib.py`, `assets/drug_class_map.tsv`, `assets/gene_aliases.tsv`, `assets/intrinsic_genes.tsv`, `tests/annotation/`, `docs/tracks/annotation.md` |
+| Plotting | `assets/amrplots/**`, `bin/make_report.R`, `assets/marker_sets/`, `modules/report.nf`, `tests/plotting/`, `docs/tracks/plotting.md` |
+| Integration | `main.nf`, `nextflow.config`, `conf/*.config`, `README.md`, `run_pipeline.sbatch`, `params.hpc.yaml` |
+
+Each `docs/tracks/<track>.md` lists the process names, their `input:` and `output:` declarations (with emit
+names), the params read, the software (conda spec and container), the expected resources, and the test
+commands with their observed output.
+
+## v1.1 clarifications (adopted during implementation)
+- **Selection:**
+  - Assemblies that are not `current` at NCBI are not selected unless `--include-suppressed` is given.
+    Their `tier_reason` contains `not_live_at_ncbi`.
+  - `max_genomes` gives every non-empty eligible tier 1 slot, then splits the rest in proportion to tier size.
+- **Defaults:** `include_unassessed = false` and `metadata_sources = ncbi,bvbrc,bvbrc_amr`.
+- **New param:** `allow_missing_checkm` (default false). Together with `checkm2_mode = none` it gives the fastest QC
+  (no CheckM requirement).
+- **Hit filtering:**
+  - `filter_reason` holds the first failing rule only.
+  - AMRFinderPlus `tool_class` = `Class|Subclass`.
+  - `PARTIAL_CONTIG_END` hits pass; `PARTIAL` and `INTERNAL_STOP` hits do not.
+- **Multidrug and class tables:** `multidrug_3plus` counts groups: MLS = 1, beta-lactam/carbapenem/cephalosporin = 1, and
+  efflux-multidrug is not counted. `*_class_presence.tsv` always lists all 24 classes.
+- **Tool status tables:** each tool also writes `<tool>_status.tsv` (`sample, status, message`) inside its task. Genomes
+  whose run failed appear in presence matrices as all-zero rows; check the status tables before reading those zeros
+  as absences.
+- **geNomad summaries:** each geNomad summary directory also contains `<sample>_contigs.tsv`
+  (`contig, length, description`).
+
+## v1.2: one assembly per isolate (BioSample deduplication)
+Different assemblies of one isolate share a BioSample but not a GCA/GCF pair. A common case is NCBI Pathogen
+Detection's SKESA re-assembly (PRJNA514245) of reads that another submitter had already assembled. GCA/GCF pair
+collapsing does not remove these, so discovery keeps exactly one assembly per BioSample.
+
+**Representative**, chosen by `representative_key()` in `bin/discover_assemblies.py`, in this order:
+1. best tier;
+2. current at NCBI;
+3. RefSeq (GCF);
+4. assembly level (complete first);
+5. CheckM completeness − 5 × contamination;
+6. larger contig N50;
+7. fewer contigs;
+8. accession.
+
+**candidates.tsv:** gains `biosample` (after `strain`) and `duplicate_of` (last column).
+
+**discover_summary.txt:** reports `biosamples_with_duplicates`, `assemblies_marked_duplicate` and `unique_isolates`.
+
+**S. pneumoniae (December 2026):**
+- 266 BioSamples had 2 assemblies, so 266 assemblies were marked as duplicates and 87,122 isolates remain.
+- 108 of the dropped assemblies were Pathogen Detection re-assemblies.
+- The default selection fell from 18,981 to 18,916 assemblies, one per isolate.

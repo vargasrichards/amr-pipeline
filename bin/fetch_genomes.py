@@ -9,13 +9,16 @@ Sub-commands (run in this order; each is idempotent and safe to re-run):
   resolve   accessions.txt -> OUT/resolution.tsv   (current / replaced / suppressed / not_found / invalid)
   download  OUT/resolution.tsv -> OUT/genomes/<requested_acc>.fna.gz [+ .gff.gz ...]  (shardable for Slurm arrays)
   merge     per-shard status files -> OUT/manifest.tsv + OUT/summary.txt
-  metadata  accessions / OUT/resolution.tsv -> OUT/metadata.tsv  (NCBI Datasets + BV-BRC; optional BV-BRC AMR phenotypes)
+  metadata  accessions / OUT/resolution.tsv -> OUT/metadata.tsv  (NCBI Datasets + BV-BRC; optional BV-BRC AMR phenotypes:
+            --sources ...,bvbrc_amr also writes bvbrc_amr_phenotypes.tsv and phenotypes_collapsed.tsv
+            = sample, antibiotic, phenotype, n_records; laboratory-method rows only, 'conflict' when calls disagree)
 
 Optional: export NCBI_API_KEY=... (raises rate limit from 5 to 10 requests/s).
 The key is only ever sent to api.ncbi.nlm.nih.gov, never to BV-BRC.
 """
 import argparse, csv, datetime as dt, gzip, hashlib, http.client, io, json, os, random, re, shutil
 import sys, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 API = "https://api.ncbi.nlm.nih.gov/datasets/v2"
@@ -373,7 +376,8 @@ NCBI_COLS = ["ncbi_accession", "ncbi_paired_accession", "ncbi_source_database", 
              "ncbi_protein_coding_genes", "ncbi_checkm_completeness", "ncbi_checkm_contamination",
              "ncbi_ani_status", "ncbi_ani_best_match_organism", "ncbi_ani_best_match_ani", "ncbi_wgs_project",
              "bs_collection_date", "bs_geo_loc_name", "bs_lat_lon", "bs_host", "bs_host_disease", "bs_isolation_source",
-             "bs_strain", "bs_serotype", "bs_genotype", "bs_sample_name", "bs_collected_by"]
+             "bs_strain", "bs_serotype", "bs_genotype", "bs_sample_name", "bs_collected_by",
+             "ncbi_atypical", "ncbi_atypical_reasons"]
 HARM_COLS = ["species", "collection_year", "country", "host", "isolation_source", "serotype", "mlst", "metadata_sources"]
 META_COLS = (["requested", "status", "resolved", "resolution"] + HARM_COLS + NCBI_COLS
              + ["bvbrc_" + f for f in BV_GENOME_FIELDS]
@@ -437,6 +441,8 @@ def flatten_ncbi(rep):
         "bs_strain": bs_value(bs, "strain"), "bs_serotype": bs_value(bs, "serotype", "serovar"),
         "bs_genotype": bs_value(bs, "genotype"), "bs_sample_name": bs_value(bs, "sample_name"),
         "bs_collected_by": bs_value(bs, "collected_by"),
+        "ncbi_atypical": "true" if (ai.get("atypical") or {}).get("is_atypical") else "false",
+        "ncbi_atypical_reasons": (ai.get("atypical") or {}).get("warnings") or [],
     }
     return {k: _s(v) for k, v in row.items()}
 
@@ -496,6 +502,39 @@ def bv_post(endpoint, rql, retries=6, timeout=180):
             delay, last = min(2 ** attempt * 2, 120), repr(e)
         time.sleep(delay + random.uniform(0, 1.5))
     raise RuntimeError(f"giving up on BV-BRC {endpoint} after {retries} attempts: {last}")
+
+
+PHENO_COLS = ["sample", "antibiotic", "phenotype", "n_records"]
+_PHENO_MAP = {"resistant": "Resistant", "r": "Resistant", "susceptible": "Susceptible", "s": "Susceptible",
+              "intermediate": "Intermediate", "i": "Intermediate", "susceptible-dose dependent": "Intermediate",
+              "susceptible dose dependent": "Intermediate", "sdd": "Intermediate",
+              "nonsusceptible": "Nonsusceptible", "non-susceptible": "Nonsusceptible",
+              "non susceptible": "Nonsusceptible", "ns": "Nonsusceptible"}
+
+
+def normalise_phenotype(x):
+    """BV-BRC resistant_phenotype -> Resistant|Intermediate|Susceptible|Nonsusceptible, or '' if unusable.
+    Susceptible-dose dependent (SDD) is reported as Intermediate."""
+    return _PHENO_MAP.get(re.sub(r"\s+", " ", str(x or "")).strip().lower(), "")
+
+
+def collapse_phenotypes(rows):
+    """Long BV-BRC AMR rows (dicts with requested, antibiotic, resistant_phenotype, evidence) ->
+    one call per sample x antibiotic (PHENO_COLS).  Only laboratory-method rows are used; rows whose
+    normalised phenotypes disagree give 'conflict'.  Pure function."""
+    calls, n = {}, Counter()
+    for r in rows:
+        if "laborator" not in str(r.get("evidence", "")).lower():
+            continue
+        ph = normalise_phenotype(r.get("resistant_phenotype"))
+        ab = re.sub(r"\s+", " ", str(r.get("antibiotic", ""))).strip().lower()
+        if not ph or not ab or not r.get("requested"):
+            continue
+        key = (r["requested"], ab)
+        calls.setdefault(key, set()).add(ph)
+        n[key] += 1
+    return [dict(sample=s, antibiotic=ab, phenotype=(next(iter(v)) if len(v) == 1 else "conflict"),
+                 n_records=str(n[(s, ab)])) for (s, ab), v in sorted(calls.items())]
 
 
 def metadata_targets(a):
@@ -584,7 +623,7 @@ def cmd_metadata(a):
         for r in rows:
             if r["bvbrc_genome_id"]:
                 gid2req.setdefault(r["bvbrc_genome_id"], []).append(r["requested"])
-        counts = {}
+        counts, pheno_rows = {}, []
         with open(os.path.join(a.outdir, "bvbrc_amr_phenotypes.tsv"), "w", newline="") as fh:
             w = csv.writer(fh, delimiter="\t"); w.writerow(["requested"] + BV_AMR_COLS)
             for n, batch in enumerate(chunks(sorted(gid2req), 50), 1):
@@ -598,11 +637,18 @@ def cmd_metadata(a):
                         for req in gid2req.get(rec.get("genome_id"), []):
                             w.writerow([req] + [_s(rec.get(c)) for c in BV_AMR_COLS])
                             counts[(req, ev)] = counts.get((req, ev), 0) + 1
+                            if ev == "laboratory":    # only lab rows feed phenotypes_collapsed.tsv
+                                pheno_rows.append(dict(requested=req, antibiotic=_s(rec.get("antibiotic")),
+                                                       resistant_phenotype=_s(rec.get("resistant_phenotype")),
+                                                       evidence=_s(rec.get("evidence"))))
                     if len(recs) < page:
                         break
                     offset += page
                 if n % 20 == 0:
                     print(f"[metadata] BV-BRC AMR batch {n}", file=sys.stderr, flush=True)
+        with open(os.path.join(a.outdir, "phenotypes_collapsed.tsv"), "w", newline="") as fh:
+            w = csv.DictWriter(fh, PHENO_COLS, delimiter="\t", lineterminator="\n"); w.writeheader()
+            w.writerows(collapse_phenotypes(pheno_rows))
         for r in rows:
             r["bvbrc_amr_n_laboratory"] = str(counts.get((r["requested"], "laboratory"), 0)) if r["bvbrc_genome_id"] else ""
             r["bvbrc_amr_n_computational"] = str(counts.get((r["requested"], "computational"), 0)) if r["bvbrc_genome_id"] else ""

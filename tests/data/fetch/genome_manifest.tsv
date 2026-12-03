@@ -1,0 +1,13 @@
+requested	status	resolved	resolution	organism	assembly_level	source	fna_path	download_error
+GCA_032170535.1	ok	GCA_032170535.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_032170535.1.fna.gz	
+GCA_035851855.1	ok	GCA_035851855.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_035851855.1.fna.gz	
+GCA_035853815.1	ok	GCA_035853815.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_035853815.1.fna.gz	
+GCA_036068255.1	ok	GCA_036068255.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_036068255.1.fna.gz	
+GCA_036158425.1	ok	GCA_036158425.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_036158425.1.fna.gz	
+GCA_045695155.1	ok	GCA_045695155.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_045695155.1.fna.gz	
+GCA_047485755.1	ok	GCA_047485755.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_047485755.1.fna.gz	
+GCA_053031505.1	ok	GCA_053031505.1	exact	Streptococcus pneumoniae	Scaffold	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_053031505.1.fna.gz	
+GCA_054787635.1	ok	GCA_054787635.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_054787635.1.fna.gz	
+GCA_901315325.1	ok	GCA_901315325.1	exact	Streptococcus pneumoniae	Scaffold	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCA_901315325.1.fna.gz	
+GCF_001167125.1	ok	GCF_001167125.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCF_001167125.1.fna.gz	
+GCF_001348495.1	ok	GCF_001348495.1	exact	Streptococcus pneumoniae	Contig	downloaded	/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/data/genomes/GCF_001348495.1.fna.gz	

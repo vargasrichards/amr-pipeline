@@ -1,33 +1,44 @@
-# Example HPC parameters (edit paths). Launch: sbatch run_pipeline.sbatch params.hpc.yaml
-accessions: /home/lsh2503120/streptococcus/bv_brc/NCBI-data-analysis/bv-brc/custom_fetcher/accession_genomes.acc
-outdir: /home/lsh2503120/amr_run/results
-genome_store: /home/lsh2503120/amr_run/genome_store
-# reuse genomes already downloaded by the earlier (pre-fix) run - only exact-accession matches are reused
+# HPC parameters for one species (edit paths). Launch: sbatch run_pipeline.sbatch params.hpc.yaml
+# All options and their defaults: nextflow.config; table schemas: docs/CONTRACT.md
+
+# ---- target: one species (discovery from NCBI Datasets + BV-BRC); or set `accessions:` instead
+species: 'Streptococcus pneumoniae'
+outdir: /home/lsh2503120/amr_run/spn/results
+genome_store: /home/lsh2503120/amr_run/genome_store          # shared, resumable download store
+# reuse genomes downloaded by earlier runs (exact accession matches only)
 seed_genome_dirs: /home/lsh2503120/streptococcus/bv_brc/NCBI-data-analysis/bv-brc/custom_fetcher/res/genomes
 
-# NCBI rate budget (total over all concurrent clients): <=5 req/s, <=10 with NCBI_API_KEY
+# ---- selection (quality tiers, docs/CONTRACT.md)
+min_tier: medium_high            # high | medium_high
+include_unassessed: false        # true adds assemblies without reported CheckM (S. pneumoniae: ~68k) -> CheckM2 on each
+max_genomes: 0                   # >0 for a pilot run, e.g. 200
+
+# ---- fast QC
+checkm2_mode: missing            # CheckM2 only where no CheckM is reported
+# checkm2_db: /home/lsh2503120/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd
+skani_reference: /home/lsh2503120/db/reference/GCF_001457635.1.fna.gz     # S. pneumoniae type strain NCTC 7465
+
+# ---- databases (download once on the login node, then pin here; null = pipeline downloads them)
+amrfinder_db: /home/lsh2503120/db/amrfinder              # amrfinder_update -d /home/lsh2503120/db/amrfinder
+card_db: /home/lsh2503120/db/card/broadstreet-v4.0.2.tar.bz2
+genomad_db: /home/lsh2503120/databases/genomad_db
+genomad_splits: 8                # raise to 16 if GENOMAD tasks are OOM-killed
+
+# ---- NCBI rate budget (total over all concurrent clients): <=5 req/s, <=10 with NCBI_API_KEY
 ncbi_rps: 4
 download_parallel: 3
 download_shards: 20
-internet_executor: local          # 'slurm' if compute nodes have internet access
+internet_executor: local         # network steps in the head job; 'slurm' if compute nodes have internet
 
-# QC
-min_completeness: 90
-max_contamination: 5
-max_contigs: 500
-# include_species: '^(Streptococcus pneumoniae|Escherichia coli|Klebsiella pneumoniae|Staphylococcus aureus)$'
-# checkm2_db: /home/lsh2503120/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd   # after first run
+# ---- batching (genomes per scheduler task)
+qc_batch_size: 250
+annot_batch_size: 50
 
-# PopPUNK: reference databases per species (see assets/poppunk_db_sheet.example.csv)
-poppunk_db_sheet: /home/lsh2503120/db/poppunk_db_sheet.csv
-poppunk_denovo: true              # fit new models for other species with >= poppunk_denovo_min genomes
-poppunk_denovo_min: 50
+# ---- optional branches
+run_poppunk: false               # true + poppunk_db_sheet for GPSC lineages
+# poppunk_db_sheet: /home/lsh2503120/db/poppunk_db_sheet.csv
+run_gubbins: false
+run_funcscan: false
 
-# Gubbins per lineage
-gubbins_min_size: 10
-gubbins_max_size: 500
-
-# funcscan
-funcscan_profile: conda           # singularity if available
 # slurm_queue: your_partition
 # slurm_options: '--account=xyz'

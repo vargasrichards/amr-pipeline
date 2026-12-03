@@ -1,0 +1,2 @@
+accession	paired_accession	sources	organism	species	taxid	strain	assembly_level	assembly_status	release_date	n_contigs	contig_n50	genome_length	gc_percent	checkm_completeness	checkm_contamination	checkm_source	ani_status	atypical	atypical_reasons	is_mag	bvbrc_genome_id	bvbrc_genome_quality	tier	tier_reason	selected
+GCF_009025895.1	GCA_009025895.1	ncbi;bvbrc	Klebsiella pneumoniae subsp. pneumoniae	Klebsiella pneumoniae	72407	BK13048	Complete Genome	current	2019-10-14	8	5213293	5538216	57.5	98.74	0.88	ncbi	OK	false		false	72407.1397	Good	high	complete_level	true

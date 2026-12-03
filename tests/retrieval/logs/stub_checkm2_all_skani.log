@@ -1,0 +1,25 @@
+N E X T F L O W  ~  version 26.10.7
+Launching `/Users/alexis/Documents/lido/atkins_vanDorp/CARD/bacterial-amr-genomes/tests/retrieval/main.nf` [voluminous_lattes] - revision: b72a7b5125
+WARN: There's no process matching config selector: AMRFINDER_.*
+WARN: There's no process matching config selector: POPPUNK_.*
+WARN: There's no process matching config selector: SKA_ALIGN
+WARN: There's no process matching config selector: GUBBINS
+[e5/221b8c] Submitted process > DISCOVER (Streptococcus pneumoniae)
+[20/09d95b] Submitted process > FETCH_RESOLVE (selected_accessions.txt)
+[6b/e54c46] Submitted process > FETCH_PREPARE (seed + work list)
+[ce/dd776a] Submitted process > FETCH_METADATA (NCBI + BV-BRC + BV-BRC AMR)
+[f5/af64cf] Submitted process > FETCH_DOWNLOAD (shard 0/2)
+[a9/8ca229] Submitted process > FETCH_DOWNLOAD (shard 1/2)
+[ae/def602] Submitted process > FETCH_MERGE (manifest)
+[f7/f26153] Submitted process > GENOME_QC:QC_CHECKM2_TODO (checkm2_mode=all)
+[cf/1fb7c3] Submitted process > GENOME_QC:SEQKIT_STATS (2 genomes)
+[f1/c2f6ff] Submitted process > GENOME_QC:SEQKIT_STATS (2 genomes)
+[c9/02d108] Submitted process > GENOME_QC:SEQKIT_STATS (1 genomes)
+[4d/6d2892] Submitted process > GENOME_QC:SKANI_DIST (2 genomes vs ref.fa)
+[45/dd65af] Submitted process > GENOME_QC:SKANI_DIST (2 genomes vs ref.fa)
+[87/833aa6] Submitted process > GENOME_QC:SKANI_DIST (1 genomes vs ref.fa)
+[b7/436f92] Submitted process > GENOME_QC:CHECKM2_DATABASE (CheckM2 DIAMOND db)
+[38/900794] Submitted process > GENOME_QC:CHECKM2_PREDICT (2 genomes)
+[a1/91f071] Submitted process > GENOME_QC:CHECKM2_PREDICT (1 genomes)
+[24/dc4c92] Submitted process > GENOME_QC:CHECKM2_PREDICT (2 genomes)
+[3c/1d03ad] Submitted process > GENOME_QC:QC_SUMMARY (QC calls)

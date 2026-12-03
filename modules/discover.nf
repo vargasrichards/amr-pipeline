@@ -1,0 +1,52 @@
+// ---------------------------------------------------------------------------------------------
+// Species-level assembly discovery (NCBI Datasets v2 + BV-BRC) with quality tiers from REPORTED metrics.
+// Output selected_accessions.txt feeds FETCH_RESOLVE unchanged (one accession per line).
+// Schemas: docs/CONTRACT.md (discover/candidates.tsv).  Script: bin/discover_assemblies.py
+// ---------------------------------------------------------------------------------------------
+
+process DISCOVER {
+    tag "${target}"
+    label 'internet'
+    label 'process_single'
+    publishDir "${params.outdir}/discover", mode: params.publish_mode, saveAs: { fn -> file(fn).name }
+
+    input:
+    val target          // species name (params.species) or NCBI taxid/name (params.taxon); used for the tag only
+
+    output:
+    path 'discover/candidates.tsv',            emit: candidates
+    path 'discover/selected_accessions.txt',   emit: accessions
+    path 'discover/discover_summary.txt',      emit: summary
+    path 'discover/ncbi_reports.tsv',          emit: ncbi_reports
+    path 'discover/bvbrc_genomes.tsv',         emit: bvbrc_genomes
+    path 'discover/discover_provenance.json',  emit: provenance
+
+    script:
+    def tgt   = params.species ? "--species '${params.species}'" : "--taxon '${params.taxon}'"
+    def unass = params.include_unassessed.toString() == 'true' ? 'true' : 'false'
+    def atyp  = params.allow_atypical.toString() == 'true' ? '--allow-atypical' : ''
+    """
+    discover_assemblies.py ${tgt} \\
+        --outdir discover \\
+        --sources ${params.sources} \\
+        --min-tier ${params.min_tier} \\
+        --include-unassessed ${unass} ${atyp} \\
+        --max-genomes ${params.max_genomes} \\
+        --seed ${params.sample_seed} \\
+        --high-min-completeness ${params.high_min_completeness} \\
+        --high-max-contamination ${params.high_max_contamination} \\
+        --high-max-contigs ${params.high_max_contigs} \\
+        --min-completeness ${params.min_completeness} \\
+        --max-contamination ${params.max_contamination} \\
+        --max-contigs ${params.max_contigs} \\
+        --min-n50 ${params.min_n50} \\
+        --rps ${params.ncbi_rps}
+    """
+
+    stub:
+    // synthetic records through the same tiering/selection code path; no network
+    def tgt = params.species ? "--species '${params.species}'" : ''
+    """
+    discover_assemblies.py --stub ${tgt} --outdir discover --max-genomes ${params.max_genomes} --seed ${params.sample_seed}
+    """
+}

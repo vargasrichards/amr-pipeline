@@ -1,0 +1,13 @@
+sample	species	species_key	tier	checkm_source	completeness	contamination	n_contigs	n50	length	gc	n_fraction	length_ratio	gc_delta	skani_ani	skani_af	skani_ref	ani_status	qc_status	fail_reasons
+GCA_032170535.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	unassessed	none			78	79148	2091286	39.54	0	1.0034	-0.07	98.57	89.56	GCF_001457635.1	OK	fail	no_checkm
+GCA_035851855.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	unassessed	none			22	617486	2013563	39.73	0	0.9661	0.12	98.92	94.62	GCF_001457635.1	OK	fail	no_checkm
+GCA_035853815.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	unassessed	none			65	56243	2153636	39.52	0	1.0333	-0.09	98.56	88.08	GCF_001457635.1	OK	fail	no_checkm
+GCA_036068255.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	unassessed	none			57	68405	1954198	39.79	0	0.9376	0.18	98.91	94.73	GCF_001457635.1	OK	fail	no_checkm
+GCA_036158425.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	unassessed	none			32	130688	2039245	39.6	0	0.9784	-0.01	98.53	91.64	GCF_001457635.1	OK	fail	no_checkm
+GCA_045695155.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	unassessed	none			66	58519	1992309	39.68	0	0.9559	0.07	98.73	92.39	GCF_001457635.1	OK	fail	no_checkm
+GCA_047485755.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	high	reported	99.31	1.52	148	39780	2147177	39.61	0	1.0302	0	98.59	87.8	GCF_001457635.1	OK	pass	
+GCA_053031505.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	unassessed	none			31	161427	2075362	39.66	0.00009	0.9957	0.05	98.75	88.33	GCF_001457635.1	OK	fail	no_checkm
+GCA_054787635.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	unassessed	none			23	143889	1981127	39.72	0	0.9505	0.11	98.75	94.11	GCF_001457635.1	OK	fail	no_checkm
+GCA_901315325.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	high	reported	100	0	39	92288	2213393	39.45	0.00027	1.062	-0.16	98.61	86.31	GCF_001457635.1	OK	pass	
+GCF_001167125.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	medium_high	reported	99.11	2.81	51	70951	2161622	39.52	0	1.0371	-0.09	98.46	85.46	GCF_001457635.1	OK	pass	
+GCF_001348495.1	Streptococcus pneumoniae	Streptococcus_pneumoniae	high	reported	99.11	0.94	83	63693	2184535	39.49	0	1.0481	-0.12	98.59	84.86	GCF_001457635.1	OK	pass	

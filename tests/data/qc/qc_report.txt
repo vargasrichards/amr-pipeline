@@ -1,0 +1,31 @@
+genomes assessed	12
+pass	4
+fail	8
+species	1
+species with length/GC reference (n>=10)	1
+checkm2_mode	none
+checkm_source:
+  none	8
+  reported	4
+skani_reference	GCF_001457635.1
+
+fail reasons (a genome can have several):
+  no_checkm	8
+
+thresholds:
+  min_completeness	90.0
+  max_contamination	5.0
+  max_contigs	500
+  min_n50	20000.0
+  length_tolerance	0.25
+  gc_tolerance	1.5
+  max_n_fraction	0.05
+  skani_min_ani	95.0
+  skani_min_af	50.0
+  min_species_n	10
+  fail_ani_mismatch	True
+  allow_atypical	False
+  allow_missing_checkm	False
+  target_species	Streptococcus pneumoniae
+  include_species	
+  exclude_species	

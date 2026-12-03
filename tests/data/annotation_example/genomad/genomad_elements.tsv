@@ -1,0 +1,20 @@
+sample	element_id	contig	element_class	topology	start	end	length	score	fdr	n_genes	n_hallmarks	marker_enrichment	conjugation_genes	amr_genes	taxonomy	replicon
+GCA_000762485.1	JFJJ01000046.1	JFJJ01000046.1	plasmid	No terminal repeats	1	5312	5312	0.9328		6	0	0.5973				
+GCA_000762485.1	JFJJ01000035.1	JFJJ01000035.1	plasmid	No terminal repeats	1	16674	16674	0.8756		18	0	0.3318				
+GCA_000762485.1	JFJJ01000010.1|provirus_1200_9465	JFJJ01000010.1	provirus	Provirus	1200	9465	8266	0.9338		18	0	12.1255			Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes	
+GCA_001122245.1	CMMX01000010.1	CMMX01000010.1	plasmid	No terminal repeats	1	71365	71365	0.9812		80	1	2.2033	FATA_prgL			
+GCA_001122245.1	CMMX01000034.1	CMMX01000034.1	plasmid	No terminal repeats	1	13399	13399	0.8677		15	0	1.1227	FATA_prgIc			
+GCA_001122245.1	CMMX01000043.1	CMMX01000043.1	plasmid	No terminal repeats	1	7466	7466	0.8483		7	0	1.0054				
+GCA_001122245.1	CMMX01000033.1|provirus_142_5136	CMMX01000033.1	provirus	Provirus	142	5136	4995	0.9723		13	0	13.4959			Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes	
+GCF_009025895.1	NZ_CP045020.1	NZ_CP045020.1	plasmid	No terminal repeats	1	28729	28729	0.9954		36	6	26.4290	F_traE			pBK13048-6
+GCF_009025895.1	NZ_CP045022.1	NZ_CP045022.1	plasmid	No terminal repeats	1	50635	50635	0.9946		61	9	44.8458	T_virB1;T_virB3;virb4;T_virB5;T_virB6;T_virB8;T_virB9			pBK13048-KPC14
+GCF_009025895.1	NZ_CP045019.1	NZ_CP045019.1	plasmid	No terminal repeats	1	44850	44850	0.9943		52	4	27.8509	F_traE			pBK13048-5
+GCF_009025895.1	NZ_CP045016.1	NZ_CP045016.1	plasmid	No terminal repeats	1	82240	82240	0.9935		110	11	36.6048	T_virB8;T_virB9;F_traF;F_traH;F_traG;T_virB1	NF000270;NF012171		pBK13048-1
+GCF_009025895.1	NZ_CP045021.1	NZ_CP045021.1	plasmid	No terminal repeats	1	5251	5251	0.9932		7	2	3.1408	MOBP1			pBK13048-7
+GCF_009025895.1	NZ_CP045017.1	NZ_CP045017.1	plasmid	No terminal repeats	1	61331	61331	0.9929		76	16	35.2570	I_trbB;I_trbA;MOBP1;I_traI;I_traK;I_traL;I_traN;I_traO;I_traP;I_traQ;I_traR;traU;I_traW;I_traY;F_traE			pBK13048-2
+GCF_009025895.1	NZ_CP045015.1|provirus_3855947_3906705	NZ_CP045015.1	provirus	Provirus	3855947	3906705	50759	0.9772		79	16	73.7974			Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes	chromosome
+GCF_009025895.1	NZ_CP045015.1|provirus_2885031_2934610	NZ_CP045015.1	provirus	Provirus	2885031	2934610	49580	0.9769		70	13	73.2757			Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes	chromosome
+GCF_009025895.1	NZ_CP045018.1	NZ_CP045018.1	virus	No terminal repeats	1	51887	51887	0.9760		57	14	65.4720			Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes	pBK13048-3
+GCF_009025895.1	NZ_CP045015.1|provirus_1721922_1762986	NZ_CP045015.1	provirus	Provirus	1721922	1762986	41065	0.9744		60	17	68.9919			Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes	chromosome
+GCF_009025895.1	NZ_CP045015.1|provirus_3062427_3104074	NZ_CP045015.1	provirus	Provirus	3062427	3104074	41648	0.9652		45	15	42.0532			Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes	chromosome
+GCF_009025895.1	NZ_CP045015.1|provirus_4120883_4133364	NZ_CP045015.1	provirus	Provirus	4120883	4133364	12482	0.9580		14	3	10.2417			Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes	chromosome

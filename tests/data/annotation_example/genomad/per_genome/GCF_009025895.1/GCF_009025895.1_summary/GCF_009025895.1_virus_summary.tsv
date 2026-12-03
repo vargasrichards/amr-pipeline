@@ -1,0 +1,7 @@
+seq_name	length	topology	coordinates	n_genes	genetic_code	virus_score	fdr	n_hallmarks	marker_enrichment	taxonomy
+NZ_CP045015.1|provirus_3855947_3906705	50759	Provirus	3855947-3906705	79	11	0.9772	NA	16	73.7974	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;
+NZ_CP045015.1|provirus_2885031_2934610	49580	Provirus	2885031-2934610	70	11	0.9769	NA	13	73.2757	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;
+NZ_CP045018.1	51887	No terminal repeats	NA	57	11	0.9760	NA	14	65.4720	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;
+NZ_CP045015.1|provirus_1721922_1762986	41065	Provirus	1721922-1762986	60	11	0.9744	NA	17	68.9919	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;
+NZ_CP045015.1|provirus_3062427_3104074	41648	Provirus	3062427-3104074	45	11	0.9652	NA	15	42.0532	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;
+NZ_CP045015.1|provirus_4120883_4133364	12482	Provirus	4120883-4133364	14	11	0.9580	NA	3	10.2417	Viruses;Duplodnaviria;Heunggongvirae;Uroviricota;Caudoviricetes;;
