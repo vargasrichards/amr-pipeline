@@ -21,8 +21,13 @@ args=()
 [[ -d "$MOBILE_DIR/genomead_output" ]] && args+=(--mobile-dir "$MOBILE_DIR")
 if (( ${#args[@]} )); then Rscript "$HERE/make_fixtures.R" "${args[@]}" --out "$HERE/fixtures" > "$OUT/make_fixtures.log" 2>&1; fi
 
-Rscript "$REPO/bin/make_report.R" --outdir "$HERE/fixtures/spn" --report-dir "$OUT/spn_report" \
-  --species "Streptococcus pneumoniae" --fix-us-georgia true 2>&1 | tee "$OUT/spn_report.log" | tail -n 1
+if [[ -d "$HERE/fixtures/spn" ]]; then   # 30 MB, not in git: rebuilt from the CARD analysis (skipped in CI)
+  Rscript "$REPO/bin/make_report.R" --outdir "$HERE/fixtures/spn" --report-dir "$OUT/spn_report" \
+    --species "Streptococcus pneumoniae" --fix-us-georgia true 2>&1 | tee "$OUT/spn_report.log" | tail -n 1
+else
+  echo "[run_tests] tests/plotting/fixtures/spn absent - S. pneumoniae regression checks skipped"
+  rm -rf "$OUT/spn_report"
+fi
 Rscript "$REPO/bin/make_report.R" --outdir "$HERE/fixtures/kpn" --report-dir "$OUT/kpn_report" 2>&1 \
   | tee "$OUT/kpn_report.log" | tail -n 1
 Rscript "$REPO/bin/make_report.R" --outdir "$OUT/empty_in" --report-dir "$OUT/empty_report" 2>&1 \

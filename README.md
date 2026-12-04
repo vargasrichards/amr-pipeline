@@ -1,5 +1,7 @@
 # bacterial-amr-genomes (Nextflow DSL2, Nextflow >= 25.10.4)
 
+[![CI](https://github.com/vargasrichards/amr-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vargasrichards/amr-pipeline/actions/workflows/ci.yml)
+
 For one bacterial species, this pipeline:
 1. finds every public assembly in **NCBI Datasets** and **BV-BRC** and assigns quality tiers from the metrics each source reports;
 2. downloads the high and medium-high quality assemblies;
@@ -23,6 +25,114 @@ Every published table is defined in [`docs/CONTRACT.md`](docs/CONTRACT.md).
   REPORT      assets/amrplots (R): QC, AMR prevalence, RGI vs AMRFinderPlus, MGE, maps, trends, phenotypes
   optional    nf-core/funcscan | PopPUNK -> SKA2 -> Gubbins   (off by default)
 ```
+
+## Workflow diagram
+Process-level DAG generated from the code (`bash docs/make_dag.sh`). It comes from Nextflow's
+`-preview -with-dag` output and is checked in CI, so it always matches `main.nf`.
+Optional branches (funcscan, PopPUNK, Gubbins) are shown but are off by default.
+
+<!-- dag:start -->
+```mermaid
+flowchart TB
+    p0(["DISCOVER"])
+    p1(["FETCH_DOWNLOAD"])
+    p2(["FETCH_MERGE"])
+    p3(["FETCH_METADATA"])
+    p4(["FETCH_PREPARE"])
+    p5(["FETCH_RESOLVE"])
+    p6(["FUNCSCAN"])
+    p7(["GUBBINS"])
+    p8(["MAKE_CLUSTERS"])
+    p9(["POPPUNK_ASSIGN"])
+    p10(["POPPUNK_DENOVO"])
+    p11(["REPORT"])
+    p12(["SKA_ALIGN"])
+    subgraph ANNOTATION
+    p13(["AMRFINDER_ORGANISM"])
+    p14(["AMRFINDER_UPDATE"])
+    p15(["AMR_LOCATIONS"])
+    p16(["CARD_DOWNLOAD"])
+    p17(["COLLATE_AMRFINDER"])
+    p18(["COLLATE_GENOMAD"])
+    p19(["COLLATE_RGI"])
+    p20(["COMPARE_TOOLS"])
+    p21(["GENOMAD"])
+    p22(["GENOMAD_DB"])
+    p23(["RGI_DB"])
+    p24(["RGI_MAIN"])
+    end
+    subgraph GENOME_QC
+    p25(["CHECKM2_DATABASE"])
+    p26(["CHECKM2_PREDICT"])
+    p27(["QC_CHECKM2_TODO"])
+    p28(["QC_SUMMARY"])
+    p29(["SEQKIT_STATS"])
+    end
+    p0 --> p11
+    p0 --> p27
+    p0 --> p28
+    p0 --> p5
+    p1 --> p2
+    p10 --> p8
+    p12 --> p7
+    p13 --> p17
+    p14 --> p13
+    p15 --> p11
+    p16 --> p23
+    p17 --> p11
+    p17 --> p15
+    p17 --> p20
+    p18 --> p11
+    p18 --> p15
+    p19 --> p11
+    p19 --> p15
+    p19 --> p20
+    p2 --> p10
+    p2 --> p12
+    p2 --> p13
+    p2 --> p21
+    p2 --> p24
+    p2 --> p26
+    p2 --> p27
+    p2 --> p28
+    p2 --> p29
+    p2 --> p6
+    p2 --> p9
+    p20 --> p11
+    p21 --> p18
+    p22 --> p21
+    p23 --> p19
+    p23 --> p24
+    p24 --> p19
+    p25 --> p26
+    p26 --> p28
+    p27 --> p25
+    p27 --> p26
+    p28 --> p10
+    p28 --> p11
+    p28 --> p12
+    p28 --> p13
+    p28 --> p17
+    p28 --> p18
+    p28 --> p19
+    p28 --> p21
+    p28 --> p24
+    p28 --> p6
+    p28 --> p8
+    p28 --> p9
+    p29 --> p28
+    p3 --> p11
+    p3 --> p27
+    p3 --> p28
+    p4 --> p1
+    p4 --> p2
+    p5 --> p2
+    p5 --> p3
+    p5 --> p4
+    p8 --> p12
+    p9 --> p8
+```
+<!-- dag:end -->
 
 ## Design choices
 - **Quality is decided before download.** `DISCOVER` reads the CheckM completeness/contamination, contig count, N50,
@@ -114,12 +224,24 @@ sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
   plots then work unchanged.
 - **Interface docs:** each component documents its interface and tests in `docs/tracks/*.md`.
 
-## Testing
-- `nextflow lint main.nf modules/*.nf nextflow.config conf/base.config`
-- `nextflow run main.nf -stub -profile local --species 'Streptococcus pneumoniae' --max_genomes 5`: the full DAG,
-  offline.
-- Unit and integration tests: `python -m pytest tests/retrieval`, `python tests/annotation/check_contract.py`,
-  `bash tests/plotting/run_tests.sh`.
+## Testing and CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request. Each job is offline
+(no NCBI/BV-BRC access, no tools or databases), so the whole workflow takes a few minutes:
+
+| Job | Checks | Run locally |
+|---|---|---|
+| lint | `nextflow lint` of the pipeline, modules, configs and track test workflows | `nextflow lint main.nf modules/ nextflow.config conf/` |
+| python | stdlib unit tests (Python 3.11 and 3.12); contract check of the committed example outputs | `python -m unittest discover -s tests/retrieval -p 'test_*.py'`; `python tests/annotation/check_contract.py tests/data` |
+| stub | full pipeline under `-stub` (default and all optional branches) with a contract check of its outputs; the three track test workflows; the diagram above must match the code | `nextflow run main.nf -stub -profile local --species 'Streptococcus pneumoniae' --max_genomes 5`; `bash docs/make_dag.sh --check` |
+| plotting | R report on the committed fixtures, then the regression tests (R environment: `.github/ci/r-env.yml`) | `bash tests/plotting/run_tests.sh` |
+
+- After changing the wiring in `main.nf` or a subworkflow, regenerate the diagram with `bash docs/make_dag.sh`, then
+  commit `docs/dag.mmd` and `README.md`.
+- The S. pneumoniae plotting regression fixture (`tests/plotting/fixtures/spn/`, 30 MB) is not in git. CI skips
+  those checks; locally, `run_tests.sh` rebuilds the fixture from the CARD analysis folders when they exist.
+- Releases (`.github/workflows/release.yml`): pushing a tag `vX.Y.Z` that equals `manifest.version` in
+  `nextflow.config` re-runs CI, then publishes a GitHub release with a source archive and its SHA-256.
 - `tests/integration/local.config`: a real end-to-end run on a laptop, using pre-built conda environments (see the
   header of that file).
 

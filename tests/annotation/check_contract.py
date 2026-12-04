@@ -25,6 +25,7 @@ CLASSES = ["aminoglycoside", "beta-lactam", "carbapenem", "cephalosporin", "coli
            "trimethoprim", "efflux-multidrug", "other"]
 ACCESSION = re.compile(r"^GC[AF]_\d{9}\.\d+$")
 BAD_CELLS = {"na", "none", "nan", "null"}
+ENUM_WORDS = {("checkm_source", "none")}   # (column, value) where the word is a documented level, not a missing value
 AMR_METHODS = re.compile(r"^(ALLELE|EXACT|BLAST|PARTIAL|PARTIAL_CONTIG_END|POINT|POINT_DISRUPT|INTERNAL_STOP)[XPN]?$|^HMM$")
 
 
@@ -193,7 +194,7 @@ def generic_cells(header, rows, errs):
     """NA-like cells and stray '-' (allowed only in strand)."""
     for i, t in rows:
         for h, v in zip(header, t):
-            if v.strip().lower() in BAD_CELLS:
+            if v.strip().lower() in BAD_CELLS and (h, v) not in ENUM_WORDS:
                 errs.append(f"line {i} {h}: missing value written as '{v}' (must be empty)")
             elif v == "-" and h != "strand":
                 errs.append(f"line {i} {h}: '-' used as a value")

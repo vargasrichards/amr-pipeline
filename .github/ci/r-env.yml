@@ -1,0 +1,23 @@
+# R dependencies of bin/make_report.R and assets/amrplots (used by the CI plotting job).
+# Mirrors every pkg:: namespace used in assets/amrplots/R, bin/make_report.R and tests/plotting/*.R.
+name: amrplots-ci
+channels:
+  - conda-forge
+dependencies:
+  - r-base>=4.3
+  - r-dplyr
+  - r-ggplot2>=3.5
+  - r-tibble
+  - r-stringr
+  - r-tidyr
+  - r-patchwork
+  - r-readr
+  - r-purrr
+  - r-scales
+  - r-sf
+  - r-ggrepel
+  - r-rnaturalearth
+  - r-rnaturalearthdata
+  - r-ggnewscale
+  - r-ggh4x
+  - r-countrycode

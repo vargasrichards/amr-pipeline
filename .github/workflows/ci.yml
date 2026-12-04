@@ -1,0 +1,148 @@
+# Continuous integration: every check runs without network access to NCBI/BV-BRC and without the bioinformatics
+# tools or databases (processes run their `stub:` blocks), so the whole workflow finishes in a few minutes.
+#
+#   lint      nextflow lint of the pipeline, its modules/configs and the per-track test workflows
+#   python    stdlib unit tests (tests/retrieval) + contract check of the committed example outputs (tests/data)
+#   stub      full pipeline under -stub (+ every optional branch), the three track test workflows, contract check
+#             of the stub outputs, and a check that the README workflow diagram matches the code
+#   plotting  R report on the committed fixtures + regression tests (tests/plotting/run_tests.sh)
+#
+# Also callable from release.yml (workflow_call), so a tag is only released when all of the above pass.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NXF_VER: "26.10.7"            # the version the pipeline was developed and tested with
+  NXF_SYNTAX_PARSER: v2
+  NXF_ANSI_LOG: "false"
+  SPECIES: "Streptococcus pneumoniae"
+
+jobs:
+  lint:
+    name: Nextflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: nf-core/setup-nextflow@v2
+        with:
+          version: ${{ env.NXF_VER }}
+      - name: Lint pipeline, modules and configs
+        run: nextflow lint main.nf modules/ nextflow.config conf/
+      - name: Lint track test workflows
+        run: nextflow lint tests/retrieval/main.nf tests/annotation/test_annotation.nf tests/plotting/report_test.nf
+
+  python:
+    name: Python tests (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Byte-compile bin/ and tests/
+        run: python -m compileall -q bin tests docs
+      - name: Retrieval/QC unit tests
+        run: python -m unittest discover -s tests/retrieval -p 'test_*.py' -v
+      - name: Contract check of committed example outputs
+        run: python tests/annotation/check_contract.py tests/data
+
+  stub:
+    name: Stub runs + DAG
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: nf-core/setup-nextflow@v2
+        with:
+          version: ${{ env.NXF_VER }}
+      - name: Full pipeline (-stub, default branches)
+        run: |
+          mkdir -p ci_runs/default && cd ci_runs/default
+          nextflow run "$GITHUB_WORKSPACE/main.nf" -stub -profile local \
+            --species "$SPECIES" --max_genomes 5 --outdir out
+          python "$GITHUB_WORKSPACE/tests/annotation/check_contract.py" out \
+            --require candidates.tsv,qc_summary.tsv,amrfinder_hits.tsv,rgi_hits.tsv,genomad_elements.tsv
+          test -s out/report/report_index.md
+      - name: Full pipeline (-stub, all optional branches)
+        run: |
+          mkdir -p ci_runs/all && cd ci_runs/all
+          nextflow run "$GITHUB_WORKSPACE/main.nf" -stub -profile local \
+            --species "$SPECIES" --max_genomes 5 --outdir out \
+            --run_poppunk true --poppunk_denovo true --run_gubbins true --run_funcscan true
+          python "$GITHUB_WORKSPACE/tests/annotation/check_contract.py" out
+      - name: Retrieval/QC track workflow (-stub)
+        run: |
+          mkdir -p ci_runs/retrieval && cd ci_runs/retrieval
+          nextflow run "$GITHUB_WORKSPACE/tests/retrieval/main.nf" -stub --outdir out
+      - name: Annotation track workflow (-stub)
+        run: |
+          mkdir -p ci_runs/annotation && cd ci_runs/annotation
+          nextflow run "$GITHUB_WORKSPACE/tests/annotation/test_annotation.nf" \
+            -c "$GITHUB_WORKSPACE/tests/annotation/test.config" -stub --outdir out
+      - name: Report track workflow (-stub)
+        run: |
+          mkdir -p ci_runs/report && cd ci_runs/report
+          nextflow run "$GITHUB_WORKSPACE/tests/plotting/report_test.nf" -stub
+      - name: README workflow diagram is up to date
+        run: bash docs/make_dag.sh --check
+      - name: Upload Nextflow logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextflow-logs
+          path: ci_runs/**/.nextflow.log
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  plotting:
+    name: R report + plotting tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash -el {0}      # login shell so the micromamba environment is active
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: .github/ci/r-env.yml
+          cache-environment: true
+      - name: Plotting tests (S. pneumoniae regression fixture is not in git and is skipped)
+        run: bash tests/plotting/run_tests.sh
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plotting-reports
+          path: tests/plotting/out/
+          if-no-files-found: ignore
