@@ -1,0 +1,50 @@
+species	species_key	version	n_isolates	flavour	url	size_bytes	last_modified	external_clusters_url	external_clusters_note	status
+Acinetobacter baumannii	Acinetobacter_baumannii	v1	8263	refs	http://ftp.ebi.ac.uk/pub/databases/pp_dbs/Acinetobacter_baumannii_v1_refs.tar.bz2	110107172	Wed, 18 Jan 2023 15:49:47 GMT			200
+Acinetobacter baumannii	Acinetobacter_baumannii	v1	8263	full	http://ftp.ebi.ac.uk/pub/databases/pp_dbs/Acinetobacter_baumannii_v1_full.tar.bz2	872619938	Wed, 18 Jan 2023 15:50:09 GMT			200
+Bordetella pertussis	Bordetella_pertussis	v1	339	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Bordetella_pertussis_refs.tar.bz2	5608836	Mon, 16 Jan 2023 10:31:02 GMT			200
+Bordetella pertussis	Bordetella_pertussis	v1	339	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Bordetella_pertussis_full.tar.bz2	10603187	Mon, 16 Jan 2023 10:30:48 GMT			200
+Campylobacter jejuni	Campylobacter_jejuni	v1	40303	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Campylobacter_jejuni_v1_refs.tar.bz2	1728870573	Thu, 15 Jun 2023 18:26:54 GMT			200
+Campylobacter jejuni	Campylobacter_jejuni	v1	40303	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Campylobacter_jejuni_v1_full.tar.bz2	10239971561	Thu, 15 Jun 2023 18:26:05 GMT			200
+Enterococcus faecalis	Enterococcus_faecalis	v1	2026	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/enterococcus_faecalis_v1_refs.tar.bz2	31762459	Wed, 02 Nov 2022 15:11:08 GMT			200
+Enterococcus faecalis	Enterococcus_faecalis	v1	2026	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/enterococcus_faecalis_v1_full.tar.bz2	252903656	Wed, 02 Nov 2022 15:11:07 GMT			200
+Enterococcus faecium	Enterococcus_faecium	v2	1658	refs	http://ftp.ebi.ac.uk/pub/databases/pp_dbs/Enterococcus_faecium_v2_refs.tar.bz2	16070212	Tue, 17 Jan 2023 19:12:06 GMT			200
+Enterococcus faecium	Enterococcus_faecium	v2	1658	full	http://ftp.ebi.ac.uk/pub/databases/pp_dbs/Enterococcus_faecium_v2_full.tar.bz2	114945693	Tue, 17 Jan 2023 19:12:00 GMT			200
+Escherichia coli	Escherichia_coli	v2	30138	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/escherichia_coli_v2_refs.tar.bz2	450380522	Mon, 16 Jan 2023 13:42:18 GMT			200
+Escherichia coli	Escherichia_coli	v2	30138	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/escherichia_coli_v2_full.tar.bz2	88234229442	Mon, 16 Jan 2023 14:40:28 GMT			200
+Haemophilus influenzae	Haemophilus_influenzae	v2	2289	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Haemophilus_influenzae_v2_refs.tar.bz2	31062130	Mon, 19 Aug 2024 10:11:58 GMT			200
+Haemophilus influenzae	Haemophilus_influenzae	v2	2289	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Haemophilus_influenzae_v2_full.tar.bz2	231726169	Mon, 19 Aug 2024 10:11:45 GMT			200
+Helicobacter pylori	Helicobacter_pylori	v1	2201	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Helicobacter_pylori_v1_refs.tar.bz2	147153652	Mon, 16 Jan 2023 14:08:48 GMT			200
+Helicobacter pylori	Helicobacter_pylori	v1	2201	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Helicobacter_pylori_v1_full.tar.bz2	342066687	Mon, 16 Jan 2023 14:08:41 GMT			200
+Klebsiella pneumoniae	Klebsiella_pneumoniae	v3	1361	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Klebsiella_pneumoniae_v3_refs.tar.bz2	48136104	Tue, 17 Jan 2023 11:26:37 GMT			200
+Klebsiella pneumoniae	Klebsiella_pneumoniae	v3	1361	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Klebsiella_pneumoniae_v3_full.tar.bz2	141208832	Tue, 17 Jan 2023 11:26:29 GMT			200
+Legionella pneumophila	Legionella_pneumophila	v1	3116	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Legionella_pneumophila_v1_refs.tar.bz2	37149279	Thu, 19 Jan 2023 14:59:20 GMT			200
+Legionella pneumophila	Legionella_pneumophila	v1	3116	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Legionella_pneumophila_v1_full.tar.bz2	71128108	Thu, 19 Jan 2023 14:59:19 GMT			200
+Listeria monocytogenes	Listeria_monocytogenes	v2	40474	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/listeria_monocytogenes_v2_refs.tar.bz2	149849542	Mon, 26 Feb 2024 16:51:38 GMT			200
+Listeria monocytogenes	Listeria_monocytogenes	v2	40474	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/listeria_monocytogenes_v2_full.tar.bz2	9347859392	Fri, 04 Nov 2022 16:42:57 GMT			200
+Mycobacterium abscessus	Mycobacterium_abscessus	v1	861	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/mycobacterium_abscessus_v1_refs.tar.bz2	13778654	Wed, 02 Nov 2022 12:16:09 GMT		DCC (bundled in the database or not provided as a file)	200
+Mycobacterium abscessus	Mycobacterium_abscessus	v1	861	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/mycobacterium_abscessus_v1.tar.bz2	87391203	Wed, 02 Nov 2022 12:16:10 GMT		DCC (bundled in the database or not provided as a file)	200
+Mycobacterium tuberculosis	Mycobacterium_tuberculosis	v1	13170	refs	http://ftp.ebi.ac.uk/pub/databases/pp_dbs/Mycobacterium_tuberculosis_v1_refs.tar.bz2	1263808518	Tue, 17 Jan 2023 18:31:28 GMT		Lineage (bundled in the database or not provided as a file)	200
+Mycobacterium tuberculosis	Mycobacterium_tuberculosis	v1	13170	full	http://ftp.ebi.ac.uk/pub/databases/pp_dbs/Mycobacterium_tuberculosis_v1_full.tar.bz2	5143285620	Tue, 17 Jan 2023 18:33:09 GMT		Lineage (bundled in the database or not provided as a file)	200
+Neisseria gonorrhoeae	Neisseria_gonorrhoeae	v1	8801	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Neisseria_gonorrhoeae_v1_refs.tar.bz2	97045015	Mon, 16 Jan 2023 14:24:12 GMT			200
+Neisseria gonorrhoeae	Neisseria_gonorrhoeae	v1	8801	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Neisseria_gonorrhoeae_v1_full.tar.bz2	730021003	Mon, 16 Jan 2023 14:24:04 GMT			200
+Neisseria meningitidis	Neisseria_meningitidis	v1	33379	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Neisseria_meningitidis_v1_refs.tar.bz2	143459193	Mon, 26 Feb 2024 17:04:09 GMT			200
+Neisseria meningitidis	Neisseria_meningitidis	v1	33379	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Neisseria_meningitidis_v1_full.tar.bz2	7024211700	Mon, 26 Feb 2024 17:04:04 GMT			200
+Neisseria meningitidis	Neisseria_meningitidis	vCCDC	26801	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Neisseria_meningitidis_vCCDC.tar.bz2	25677673715	Fri, 10 Nov 2023 11:02:59 GMT			200
+Pseudomonas aeruginosa	Pseudomonas_aeruginosa	v1	6082	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Pseudomonas_aeruginosa_v1_refs.tar.bz2	486065902	Mon, 03 Nov 2025 12:00:47 GMT			200
+Pseudomonas aeruginosa	Pseudomonas_aeruginosa	v1	6082	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Pseudomonas_aeruginosa_v1_full.tar.bz2	7628501634	Mon, 03 Nov 2025 12:17:48 GMT			200
+Staphylococcus aureus	Staphylococcus_aureus	v1	42117	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/staphylococcus_aureus_v1_refs.tar.bz2	17298998	Wed, 09 Nov 2022 14:58:11 GMT			200
+Staphylococcus aureus	Staphylococcus_aureus	v1	42117	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/staphylococcus_aureus_v1_full.tar.bz2	8966994261	Wed, 09 Nov 2022 14:58:10 GMT			200
+Stenotrophomonas maltophilia	Stenotrophomonas_maltophilia	v1	1210	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Stenotrophomonas_maltophilia_v1_refs.tar.bz2	11132450	Mon, 16 Jan 2023 16:53:48 GMT			200
+Stenotrophomonas maltophilia	Stenotrophomonas_maltophilia	v1	1210	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Stenotrophomonas_maltophilia_v1_full.tar.bz2	146429179	Mon, 16 Jan 2023 16:53:48 GMT			200
+Streptococcus agalactiae	Streptococcus_agalactiae	v2	25183	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_agalactiae_v2_refs.tar.gz					404
+Streptococcus agalactiae	Streptococcus_agalactiae	v2	25183	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_agalactiae_v2_full.tar.gz					404
+Streptococcus canis	Streptococcus_canis	v1	820	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_canis_v1_refs.tar.bz2	6053716	Wed, 12 Nov 2025 16:49:09 GMT			200
+Streptococcus canis	Streptococcus_canis	v1	820	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_canis_v1_full.tar.bz2	119407056	Wed, 12 Nov 2025 16:48:59 GMT			200
+Streptococcus dysgalactiae subspecies equisimilis	Streptococcus_dysgalactiae_subspecies_equisimilis	v2	1602	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_dysgalactiae_subspecies_equisimilis_v2_refs.tar.bz2	11941938	Wed, 06 Nov 2024 18:23:40 GMT			200
+Streptococcus dysgalactiae subspecies equisimilis	Streptococcus_dysgalactiae_subspecies_equisimilis	v2	1602	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_dysgalactiae_subspecies_equisimilis_v2_full.tar.bz2	131239684	Wed, 06 Nov 2024 18:23:34 GMT			200
+Streptococcus mitis	Streptococcus_mitis	v1	322	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_mitis_v1_full.tar.gz	52353121	Tue, 17 May 2022 08:54:52 GMT			200
+Streptococcus pneumoniae	Streptococcus_pneumoniae	v11	45035	full	https://gps-project.cog.sanger.ac.uk/GPS_v11.tar.gz	4757172580	Tue, 28 Apr 2026 09:10:09 GMT	https://gps-project.cog.sanger.ac.uk/GPS_v11_external_clusters.csv		200
+Streptococcus pyogenes	Streptococcus_pyogenes	v1	2084	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_pyogenes_v1_refs.tar.bz2	34584898	Wed, 12 May 2021 14:23:04 GMT			200
+Streptococcus pyogenes	Streptococcus_pyogenes	v1	2084	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_pyogenes_v1_full.tar.bz2	216725345	Wed, 12 May 2021 14:24:01 GMT			200
+Streptococcus suis	Streptococcus_suis	v1	2424	refs	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_suis_v1_refs.tar.bz2	60861003	Fri, 14 Apr 2023 10:16:00 GMT			200
+Streptococcus suis	Streptococcus_suis	v1	2424	full	https://ftp.ebi.ac.uk/pub/databases/pp_dbs/Streptococcus_suis_v1_full.tar.bz2	192641078	Fri, 14 Apr 2023 10:16:02 GMT			200

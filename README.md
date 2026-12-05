@@ -44,92 +44,96 @@ flowchart TB
     p7(["GUBBINS"])
     p8(["MAKE_CLUSTERS"])
     p9(["POPPUNK_ASSIGN"])
-    p10(["POPPUNK_DENOVO"])
-    p11(["REPORT"])
-    p12(["SKA_ALIGN"])
+    p10(["POPPUNK_DB"])
+    p11(["POPPUNK_DENOVO"])
+    p12(["REPORT"])
+    p13(["SKA_ALIGN"])
     subgraph ANNOTATION
-    p13(["AMRFINDER_ORGANISM"])
-    p14(["AMRFINDER_UPDATE"])
-    p15(["AMR_LOCATIONS"])
-    p16(["CARD_DOWNLOAD"])
-    p17(["COLLATE_AMRFINDER"])
-    p18(["COLLATE_GENOMAD"])
-    p19(["COLLATE_RGI"])
-    p20(["COMPARE_TOOLS"])
-    p21(["GENOMAD"])
-    p22(["GENOMAD_DB"])
-    p23(["RGI_DB"])
-    p24(["RGI_MAIN"])
+    p14(["AMRFINDER_ORGANISM"])
+    p15(["AMRFINDER_UPDATE"])
+    p16(["AMR_LOCATIONS"])
+    p17(["CARD_DOWNLOAD"])
+    p18(["COLLATE_AMRFINDER"])
+    p19(["COLLATE_GENOMAD"])
+    p20(["COLLATE_RGI"])
+    p21(["COMPARE_TOOLS"])
+    p22(["GENOMAD"])
+    p23(["GENOMAD_DB"])
+    p24(["RGI_DB"])
+    p25(["RGI_MAIN"])
     end
     subgraph GENOME_QC
-    p25(["CHECKM2_DATABASE"])
-    p26(["CHECKM2_PREDICT"])
-    p27(["QC_CHECKM2_TODO"])
-    p28(["QC_SUMMARY"])
-    p29(["SEQKIT_STATS"])
+    p26(["CHECKM2_DATABASE"])
+    p27(["CHECKM2_PREDICT"])
+    p28(["QC_CHECKM2_TODO"])
+    p29(["QC_SUMMARY"])
+    p30(["SEQKIT_STATS"])
     end
-    p0 --> p11
-    p0 --> p27
+    p0 --> p12
     p0 --> p28
+    p0 --> p29
     p0 --> p5
     p1 --> p2
-    p10 --> p8
-    p12 --> p7
-    p13 --> p17
-    p14 --> p13
-    p15 --> p11
-    p16 --> p23
-    p17 --> p11
-    p17 --> p15
-    p17 --> p20
-    p18 --> p11
-    p18 --> p15
-    p19 --> p11
-    p19 --> p15
-    p19 --> p20
+    p10 --> p9
+    p11 --> p8
+    p13 --> p7
+    p14 --> p18
+    p15 --> p14
+    p16 --> p12
+    p17 --> p24
+    p18 --> p12
+    p18 --> p16
+    p18 --> p21
+    p19 --> p12
+    p19 --> p16
     p2 --> p10
-    p2 --> p12
+    p2 --> p11
     p2 --> p13
-    p2 --> p21
-    p2 --> p24
-    p2 --> p26
+    p2 --> p14
+    p2 --> p22
+    p2 --> p25
     p2 --> p27
     p2 --> p28
     p2 --> p29
+    p2 --> p30
     p2 --> p6
     p2 --> p9
-    p20 --> p11
-    p21 --> p18
-    p22 --> p21
-    p23 --> p19
-    p23 --> p24
-    p24 --> p19
-    p25 --> p26
-    p26 --> p28
-    p27 --> p25
-    p27 --> p26
-    p28 --> p10
-    p28 --> p11
-    p28 --> p12
-    p28 --> p13
-    p28 --> p17
-    p28 --> p18
-    p28 --> p19
-    p28 --> p21
-    p28 --> p24
-    p28 --> p6
-    p28 --> p8
-    p28 --> p9
-    p29 --> p28
-    p3 --> p11
-    p3 --> p27
+    p20 --> p12
+    p20 --> p16
+    p20 --> p21
+    p21 --> p12
+    p22 --> p19
+    p23 --> p22
+    p24 --> p20
+    p24 --> p25
+    p25 --> p20
+    p26 --> p27
+    p27 --> p29
+    p28 --> p26
+    p28 --> p27
+    p29 --> p10
+    p29 --> p11
+    p29 --> p12
+    p29 --> p13
+    p29 --> p14
+    p29 --> p18
+    p29 --> p19
+    p29 --> p20
+    p29 --> p22
+    p29 --> p25
+    p29 --> p6
+    p29 --> p8
+    p29 --> p9
+    p3 --> p12
     p3 --> p28
+    p3 --> p29
+    p30 --> p29
     p4 --> p1
     p4 --> p2
     p5 --> p2
     p5 --> p3
     p5 --> p4
-    p8 --> p12
+    p8 --> p13
     p9 --> p8
 ```
 <!-- dag:end -->
@@ -177,6 +181,11 @@ amrfinder_update -d ~/db/amrfinder                                   # needs the
 curl -LO https://card.mcmaster.ca/download/0/broadstreet-v4.0.2.tar.bz2 && mkdir -p card && mv broadstreet-v4.0.2.tar.bz2 card/
 genomad download-database ~/databases                                # ~1.4 GB -> ~/databases/genomad_db
 # skani reference: species type strain, e.g. S. pneumoniae NCTC 7465 = GCF_001457635.1 (tests/data/reference/)
+# PopPUNK database (only with run_poppunk: true; otherwise the pipeline downloads it on first use, see below)
+conda create -n ppdb -c conda-forge python aria2 lbzip2 pigz && conda activate ppdb
+python $PIPELINE_DIR/bin/provision_poppunk_db.py --list                            # species with a published DB
+python $PIPELINE_DIR/bin/provision_poppunk_db.py --species 'Streptococcus pneumoniae' --threads 8 \
+    --dest ~/databases/poppunk/Streptococcus_pneumoniae/poppunk_db                 # GPS v11 + GPSC CSV, ~4.8 GB
 
 # each run
 mkdir -p ~/amr_run/logs && cd ~/amr_run
@@ -190,6 +199,21 @@ sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
 - **Pilot first:** run with `max_genomes: 200`, then tune resources from `pipeline_info/trace.tsv` (`peak_rss`,
   `realtime`) in `conf/base.config`.
 - **Relaunch:** re-running the same `sbatch` command resumes the run.
+- **PopPUNK databases** (`run_poppunk: true`): species listed in `poppunk_db_sheet` use your own database paths.
+  For any other species with a published database on the [PopPUNK databases page](https://www.bacpop.org/poppunk-databases/),
+  `POPPUNK_DB` provisions it into `poppunk_db_store/<Species_key>/poppunk_db/` and later runs reuse it (Nextflow
+  `storeDir`; the task is skipped once the folder is complete). The catalogue is
+  `assets/poppunk_db_catalogue.tsv`: one row per species, version and flavour, with URL, size, the
+  external-cluster CSV and link status. Refresh it with `bin/poppunk_db_catalogue.py --check --out assets/poppunk_db_catalogue.tsv`.
+  - **Choice:** the reference-only database (`poppunk_db_flavour: refs`) is enough for assignment and much smaller.
+    S. pneumoniae is published only as the full GPS database (v11, 45,035 isolates, 4.8 GB), which is used together
+    with the GPSC external clusters CSV.
+  - **Transfer:** `aria2c` with 8 resumable connections (falls back to a resumable Python download) and a size check
+    against the server. Unpacking uses `lbzip2`/`pigz` in parallel. Archive layouts differ between species, so the
+    database folder is located and renamed to the name PopPUNK expects. The archive is deleted afterwards and
+    `poppunk_db.json` records the provenance. `poppunk_db_protocol: ftp` switches EBI links to FTP.
+  - **No internet in the head job:** run `provision_poppunk_db.py` on the login node (above) with
+    `--dest <poppunk_db_store>/<Species_key>/poppunk_db`, and the pipeline will reuse it.
 
 ## Key parameters (full list with defaults in `nextflow.config`)
 | group | params |
@@ -201,6 +225,7 @@ sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
 | RGI | `run_rgi`, `card_db`, `card_version`, `rgi_low_quality`, `rgi_include_loose`, `rgi_include_nudge`, `rgi_min_identity`, `rgi_min_coverage`, `rgi_variant_genus` |
 | geNomad | `run_genomad`, `genomad_db`, `genomad_splits`, `genomad_mode` |
 | report | `run_report`, `report_min_n`, `report_bin_years` |
+| PopPUNK | `run_poppunk`, `poppunk_db_sheet`, `poppunk_auto_db`, `poppunk_db_store`, `poppunk_db_flavour`, `poppunk_db_version`, `poppunk_db_protocol`, `poppunk_db_catalogue`, `poppunk_denovo`, `poppunk_denovo_min` |
 
 ## Outputs (`outdir/`; schemas in docs/CONTRACT.md)
 - `discover/`: `candidates.tsv` (every assembly with its tier and the reason), `discover_summary.txt`.

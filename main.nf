@@ -23,7 +23,7 @@ include { GENOME_QC }                                                           
 include { ANNOTATION }                                                                 from './modules/collate'
 include { REPORT }                                                                     from './modules/report'
 include { FUNCSCAN }                                                                   from './modules/funcscan'
-include { POPPUNK_ASSIGN; POPPUNK_DENOVO; MAKE_CLUSTERS }                              from './modules/poppunk'
+include { POPPUNK_DB; POPPUNK_ASSIGN; POPPUNK_DENOVO; MAKE_CLUSTERS }                              from './modules/poppunk'
 include { SKA_ALIGN; GUBBINS }                                                         from './modules/gubbins'
 
 // must match species_key() in bin/qc_summary.py
@@ -128,26 +128,43 @@ workflow {
             .flatMap()
             .map { sk, sp, _id, f -> tuple(sk, sp, f) }
             .groupTuple(by: [0, 1])
+        // reference DBs: poppunk_db_sheet rows (user-supplied paths) take precedence; otherwise, with
+        // poppunk_auto_db, the published database from assets/poppunk_db_catalogue.tsv is provisioned (POPPUNK_DB)
         def dbmap = [:]
         if (params.poppunk_db_sheet) {
             file(params.poppunk_db_sheet, checkIfExists: true).splitCsv(header: true).each { r ->
                 dbmap[speciesKey(r.species?.trim())] = r
             }
         }
+        def catalogue = file(params.poppunk_db_catalogue, checkIfExists: true)
+        def automap = [:]
+        if (params.poppunk_auto_db.toString() == 'true') {
+            catalogue.splitCsv(header: true, sep: '\t').each { r ->
+                def k = speciesKey(r.species)
+                if ((r.status ?: '200') == '200' && !dbmap.containsKey(k) && !automap.containsKey(k)) automap[k] = r.species
+            }
+        }
         ch_species = ch_by_species
             .map { sk, sp, fs -> tuple([skey: sk, species: sp, n: fs.size()], fs) }
             .branch { m, _fs ->
-                assign: dbmap.containsKey(m.skey)
+                sheet: dbmap.containsKey(m.skey)
+                auto: automap.containsKey(m.skey)
                 denovo: params.poppunk_denovo.toString() == 'true' && m.n >= (params.poppunk_denovo_min as Integer)
                 none: true
             }
-        ch_assign_in = ch_species.assign.map { m, fs ->
+        ch_sheet_in = ch_species.sheet.map { m, fs ->
             def r = dbmap[m.skey]
             def ext = r.external_clusters?.trim() ? file(r.external_clusters.trim(), checkIfExists: true) : []
             tuple(m, fs, file(r.db.trim(), checkIfExists: true), ext)
         }
+        POPPUNK_DB(ch_species.auto.map { m, _fs -> tuple([skey: m.skey, species: automap[m.skey]], catalogue) })
+        ch_auto_in = ch_species.auto
+            .map { m, fs -> tuple(m.skey, m, fs) }
+            .join(POPPUNK_DB.out.db.map { dm, db, ext -> tuple(dm.skey, db, ext.size() > 0 ? ext : []) })
+            .map { _sk, m, fs, db, ext -> tuple(m, fs, db, ext) }
+        ch_assign_in = ch_sheet_in.mix(ch_auto_in)
         ch_species.none.subscribe { m, _fs ->
-            log.info "[poppunk] ${m.species} (n=${m.n}): no reference DB in poppunk_db_sheet and de novo not enabled/too few genomes -> not clustered"
+            log.info "[poppunk] ${m.species} (n=${m.n}): no reference DB (poppunk_db_sheet or published catalogue) and de novo not enabled/too few genomes -> not clustered"
         }
         POPPUNK_ASSIGN(ch_assign_in)
         POPPUNK_DENOVO(ch_species.denovo)

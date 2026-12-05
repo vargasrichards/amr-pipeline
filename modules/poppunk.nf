@@ -1,10 +1,45 @@
 // ---------------------------------------------------------------------------------------------
 // PopPUNK lineage assignment, PER SPECIES.
-//  * species listed in params.poppunk_db_sheet (species,db,external_clusters) -> poppunk_assign
-//    against the published reference database (e.g. GPS for S. pneumoniae -> GPSCs)
+//  * species listed in params.poppunk_db_sheet (species,db,external_clusters) -> poppunk_assign against that DB
+//  * otherwise, with params.poppunk_auto_db, the published database for the species (POPPUNK_DB below; e.g. GPS
+//    for S. pneumoniae -> GPSCs) is downloaded once and reused
 //  * other species with >= params.poppunk_denovo_min genomes and params.poppunk_denovo = true
 //    -> de novo: --create-db, --fit-model dbscan, then refine (falls back to the dbscan fit)
 // ---------------------------------------------------------------------------------------------
+
+// Published reference database for one species (catalogue: assets/poppunk_db_catalogue.tsv, from
+// https://www.bacpop.org/poppunk-databases/).  storeDir: downloaded once into params.poppunk_db_store/<species_key>/
+// and reused by every later run (the task is skipped when the folder is complete).  Runs where the internet is.
+process POPPUNK_DB {
+    tag "${meta.species}"
+    label 'internet'
+    cpus 4
+    memory 4.GB
+    time { 6.h * task.attempt }
+    storeDir { "${params.poppunk_db_store}/${meta.skey}" }
+
+    input:
+    tuple val(meta), path(catalogue)
+
+    output:
+    tuple val(meta), path('poppunk_db/*', type: 'dir'), path('poppunk_db/external_clusters.csv'), emit: db
+    path 'poppunk_db/poppunk_db.json', emit: info
+
+    script:
+    def ver = params.poppunk_db_version ? "--version ${params.poppunk_db_version}" : ''
+    """
+    python3 "${projectDir}/bin/provision_poppunk_db.py" --species "${meta.species}" --dest poppunk_db --catalogue ${catalogue} \\
+        --flavour ${params.poppunk_db_flavour} ${ver} --protocol ${params.poppunk_db_protocol} --threads ${task.cpus}
+    rm -f poppunk_db/*.tar.gz poppunk_db/*.tar.bz2
+    """
+
+    stub:
+    """
+    mkdir -p poppunk_db/${meta.skey}_stub_refs
+    touch poppunk_db/${meta.skey}_stub_refs/${meta.skey}_stub_refs.h5 poppunk_db/external_clusters.csv
+    echo '{"species": "${meta.species}", "version": "stub", "db_dir": "${meta.skey}_stub_refs"}' > poppunk_db/poppunk_db.json
+    """
+}
 
 process POPPUNK_ASSIGN {
     tag "${meta.species} (${meta.n})"
