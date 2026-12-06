@@ -1,0 +1,31 @@
+# Weekly check that assets/poppunk_db_catalogue.tsv still matches https://www.bacpop.org/poppunk-databases/
+# (new database versions, moved or dead links).  Fails with a diff; refresh the catalogue with
+#   python bin/poppunk_db_catalogue.py --check --out assets/poppunk_db_catalogue.tsv
+name: PopPUNK catalogue
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"     # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rebuild catalogue from the live page
+        run: python bin/poppunk_db_catalogue.py --check --out new_catalogue.tsv
+      - name: Compare with the committed catalogue (species, version, flavour, URL, external clusters, status)
+        run: |
+          key() { cut -f1,3,5,6,9,11 "$1" | sort; }
+          if ! diff <(key assets/poppunk_db_catalogue.tsv) <(key new_catalogue.tsv); then
+            echo "::error::assets/poppunk_db_catalogue.tsv is out of date (see diff above)"
+            exit 1
+          fi

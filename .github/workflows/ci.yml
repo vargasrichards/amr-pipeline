@@ -106,9 +106,13 @@ jobs:
           nextflow run "$GITHUB_WORKSPACE/tests/retrieval/main.nf" -stub --outdir out
       - name: Annotation track workflow (-stub)
         run: |
-          mkdir -p ci_runs/annotation && cd ci_runs/annotation
+          mkdir -p ci_runs/annotation/genomes && cd ci_runs/annotation
+          # the real test genomes are not in git; under -stub any FASTA per listed sample will do
+          for s in $(tail -n +2 "$GITHUB_WORKSPACE/tests/annotation/qc_pass_test.tsv" | cut -f1); do
+            cp "$GITHUB_WORKSPACE/tests/stub_seed/GCF_900000001.1.fna.gz" "genomes/$s.fna.gz"
+          done
           nextflow run "$GITHUB_WORKSPACE/tests/annotation/test_annotation.nf" \
-            -c "$GITHUB_WORKSPACE/tests/annotation/test.config" -stub --outdir out
+            -c "$GITHUB_WORKSPACE/tests/annotation/test.config" -stub --outdir out --test_genome_dir "$PWD/genomes"
       - name: Report track workflow (-stub)
         run: |
           mkdir -p ci_runs/report && cd ci_runs/report

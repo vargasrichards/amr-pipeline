@@ -35,8 +35,9 @@ qc_batch_size: 250
 annot_batch_size: 50
 
 # ---- optional branches
-run_poppunk: false               # true + poppunk_db_sheet for GPSC lineages
-# poppunk_db_sheet: /home/lsh2503120/db/poppunk_db_sheet.csv
+run_poppunk: false               # true -> GPSC lineages (GPS database downloaded automatically, ~4.8 GB, once)
+poppunk_db_store: /home/lsh2503120/databases/poppunk   # persistent; one sub-folder per species
+# poppunk_db_sheet: /home/lsh2503120/db/poppunk_db_sheet.csv   # optional: your own DB paths override the download
 run_gubbins: false
 run_funcscan: false
 

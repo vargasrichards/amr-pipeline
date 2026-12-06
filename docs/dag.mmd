@@ -9,90 +9,94 @@ flowchart TB
     p7(["GUBBINS"])
     p8(["MAKE_CLUSTERS"])
     p9(["POPPUNK_ASSIGN"])
-    p10(["POPPUNK_DENOVO"])
-    p11(["REPORT"])
-    p12(["SKA_ALIGN"])
+    p10(["POPPUNK_DB"])
+    p11(["POPPUNK_DENOVO"])
+    p12(["REPORT"])
+    p13(["SKA_ALIGN"])
     subgraph ANNOTATION
-    p13(["AMRFINDER_ORGANISM"])
-    p14(["AMRFINDER_UPDATE"])
-    p15(["AMR_LOCATIONS"])
-    p16(["CARD_DOWNLOAD"])
-    p17(["COLLATE_AMRFINDER"])
-    p18(["COLLATE_GENOMAD"])
-    p19(["COLLATE_RGI"])
-    p20(["COMPARE_TOOLS"])
-    p21(["GENOMAD"])
-    p22(["GENOMAD_DB"])
-    p23(["RGI_DB"])
-    p24(["RGI_MAIN"])
+    p14(["AMRFINDER_ORGANISM"])
+    p15(["AMRFINDER_UPDATE"])
+    p16(["AMR_LOCATIONS"])
+    p17(["CARD_DOWNLOAD"])
+    p18(["COLLATE_AMRFINDER"])
+    p19(["COLLATE_GENOMAD"])
+    p20(["COLLATE_RGI"])
+    p21(["COMPARE_TOOLS"])
+    p22(["GENOMAD"])
+    p23(["GENOMAD_DB"])
+    p24(["RGI_DB"])
+    p25(["RGI_MAIN"])
     end
     subgraph GENOME_QC
-    p25(["CHECKM2_DATABASE"])
-    p26(["CHECKM2_PREDICT"])
-    p27(["QC_CHECKM2_TODO"])
-    p28(["QC_SUMMARY"])
-    p29(["SEQKIT_STATS"])
+    p26(["CHECKM2_DATABASE"])
+    p27(["CHECKM2_PREDICT"])
+    p28(["QC_CHECKM2_TODO"])
+    p29(["QC_SUMMARY"])
+    p30(["SEQKIT_STATS"])
     end
-    p0 --> p11
-    p0 --> p27
+    p0 --> p12
     p0 --> p28
+    p0 --> p29
     p0 --> p5
     p1 --> p2
-    p10 --> p8
-    p12 --> p7
-    p13 --> p17
-    p14 --> p13
-    p15 --> p11
-    p16 --> p23
-    p17 --> p11
-    p17 --> p15
-    p17 --> p20
-    p18 --> p11
-    p18 --> p15
-    p19 --> p11
-    p19 --> p15
-    p19 --> p20
+    p10 --> p9
+    p11 --> p8
+    p13 --> p7
+    p14 --> p18
+    p15 --> p14
+    p16 --> p12
+    p17 --> p24
+    p18 --> p12
+    p18 --> p16
+    p18 --> p21
+    p19 --> p12
+    p19 --> p16
     p2 --> p10
-    p2 --> p12
+    p2 --> p11
     p2 --> p13
-    p2 --> p21
-    p2 --> p24
-    p2 --> p26
+    p2 --> p14
+    p2 --> p22
+    p2 --> p25
     p2 --> p27
     p2 --> p28
     p2 --> p29
+    p2 --> p30
     p2 --> p6
     p2 --> p9
-    p20 --> p11
-    p21 --> p18
-    p22 --> p21
-    p23 --> p19
-    p23 --> p24
-    p24 --> p19
-    p25 --> p26
-    p26 --> p28
-    p27 --> p25
-    p27 --> p26
-    p28 --> p10
-    p28 --> p11
-    p28 --> p12
-    p28 --> p13
-    p28 --> p17
-    p28 --> p18
-    p28 --> p19
-    p28 --> p21
-    p28 --> p24
-    p28 --> p6
-    p28 --> p8
-    p28 --> p9
-    p29 --> p28
-    p3 --> p11
-    p3 --> p27
+    p20 --> p12
+    p20 --> p16
+    p20 --> p21
+    p21 --> p12
+    p22 --> p19
+    p23 --> p22
+    p24 --> p20
+    p24 --> p25
+    p25 --> p20
+    p26 --> p27
+    p27 --> p29
+    p28 --> p26
+    p28 --> p27
+    p29 --> p10
+    p29 --> p11
+    p29 --> p12
+    p29 --> p13
+    p29 --> p14
+    p29 --> p18
+    p29 --> p19
+    p29 --> p20
+    p29 --> p22
+    p29 --> p25
+    p29 --> p6
+    p29 --> p8
+    p29 --> p9
+    p3 --> p12
     p3 --> p28
+    p3 --> p29
+    p30 --> p29
     p4 --> p1
     p4 --> p2
     p5 --> p2
     p5 --> p3
     p5 --> p4
-    p8 --> p12
+    p8 --> p13
     p9 --> p8
