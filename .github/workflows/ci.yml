@@ -64,6 +64,11 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Byte-compile bin/ and tests/
         run: python -m compileall -q bin tests docs
+      - name: Conda specs contain no shell redirects (< or >)
+        run: |
+          if grep -nE "conda[[:space:]]*=?[[:space:]]*'[^']*[<>]" conf/*.config modules/*.nf; then
+            echo "::error::use exact pins (=) in conda directives: '<'/'>' are shell redirects in conda create"; exit 1
+          fi
       - name: Retrieval/QC unit tests
         run: python -m unittest discover -s tests/retrieval -p 'test_*.py' -v
       - name: Contract check of committed example outputs
