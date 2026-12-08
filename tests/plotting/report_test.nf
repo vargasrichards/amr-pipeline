@@ -18,6 +18,6 @@ workflow {
     tables = channel.fromPath("${params.fixture}/**.tsv")
         .filter { f -> !f.toString().contains('/per_genome/') }
         .collect()
-    REPORT(tables, file("${projectDir}/../../assets/amrplots"), file("${projectDir}/../../assets/marker_sets"))
+    REPORT(tables, file("${projectDir}/../../assets/amrplots"))
     REPORT.out.index.view { f -> "index: ${f}" }
 }

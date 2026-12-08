@@ -1,6 +1,6 @@
 # Plotting track
 
-Owns: `assets/amrplots/**`, `assets/marker_sets/`, `bin/make_report.R`, `modules/report.nf`, `tests/plotting/`,
+Owns: `assets/amrplots/**`, `bin/make_report.R`, `modules/report.nf`, `tests/plotting/`,
 `docs/tracks/plotting.md`.
 
 ## Files
@@ -9,7 +9,7 @@ Owns: `assets/amrplots/**`, `assets/marker_sets/`, `bin/make_report.R`, `modules
 | `bin/make_report.R` | CLI driver: `--outdir` (CONTRACT layout or flat staged tables) → `report/figures/*.png+pdf`, `report/tables/*.tsv`, `report/report_index.md`. `--help` lists all flags. |
 | `assets/amrplots/R/*.R` | Species-agnostic module (see `assets/amrplots/README.md`): readers, Wilson/kappa, marker states, QC, AMR, concordance, MGE, maps, phenotype comparisons, report runner. |
 | `assets/amrplots/antibiotics.tsv` | Antibiotic → label → harmonised drug class(es) (table, not code). |
-| `assets/marker_sets/Streptococcus_pneumoniae.tsv` (+ README) | Pneumococcal genotype states ported from the verified `CARD/amrplots/R/markers.R`. |
+| `assets/amrplots/antibiotic_aliases.tsv` | Lab antibiotic name -> CARD drug crosswalk for names CARD does not list (genotype states: `docs/MARKERS.md`). |
 | `modules/report.nf` | `REPORT` process. |
 | `tests/plotting/` | Fixture builder, unit/regression tests, runner, Nextflow harness (README there). |
 
@@ -24,7 +24,6 @@ process REPORT {
     input:
     path tables, stageAs: 'tables/*'       // flat list of CONTRACT tables (distinct basenames; no per_genome/ files)
     path amrplots                          // file("${projectDir}/assets/amrplots")
-    path marker_sets                       // file("${projectDir}/assets/marker_sets")
     output:
     path 'report/figures/*',       emit: figures, optional: true
     path 'report/tables/*',        emit: tables,  optional: true
@@ -42,13 +41,12 @@ if (params.run_report) {
              RGI_COLLATE.out.hits, ..., GENOMAD_COLLATE.out.elements, .summary,
              AMR_LOCATIONS.out.table, COMPARE_TOOLS.out.class_conc, .gene_conc, .discordant)
         .collect()
-    REPORT(report_tables, file("${projectDir}/assets/amrplots"), file("${projectDir}/assets/marker_sets"))
+    REPORT(report_tables, file("${projectDir}/assets/amrplots"))
 }
 ```
 Any subset works; absent inputs only skip figures (listed as `skipped` in `report_index.md`).
 
-**Params read:** `species` (selects `assets/marker_sets/<species_key>.tsv`; if null, the most common species in
-qc_summary is used), `report_min_n`, `report_bin_years`, `min_completeness`, `max_contamination` (lines drawn in
+**Params read:** `species` (shown in the index; if null, the most common species in qc_summary is used), `report_min_n`, `report_bin_years`, `min_completeness`, `max_contamination` (lines drawn in
 qc_overview), `outdir`, `publish_mode`. Other thresholds keep their `make_report.R` defaults (min_res 5,
 map min genomes 20, map min tested 10, top genes 30, `--fix-us-georgia false`).
 

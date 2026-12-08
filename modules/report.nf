@@ -8,8 +8,9 @@
 //                      amrfinder_{hits,presence,class_presence,genome_summary}.tsv rgi_*.tsv
 //                      genomad_elements.tsv genomad_genome_summary.tsv amr_locations.tsv
 //                      class_concordance.tsv gene_concordance.tsv discordant_calls.tsv
+//                      bvbrc_amr_phenotypes.tsv amrrules_markers.tsv amrrules_coverage.tsv card_drugs.tsv
+//                      spn_pbp_predictions.tsv spn_pbp_calls.tsv (genotype vs lab: docs/MARKERS.md)
 //        amrplots    : assets/amrplots (R module + antibiotics.tsv)
-//        marker_sets : assets/marker_sets (per-species genotype-state definitions)
 // output figures     : report/figures/<name>.png (300 dpi) + .pdf
 //        tables      : report/tables/<name>.tsv
 //        index       : report/report_index.md
@@ -26,7 +27,6 @@ process REPORT {
     input:
     path tables, stageAs: 'tables/*'
     path amrplots
-    path marker_sets
 
     output:
     path 'report/figures/*',        emit: figures, optional: true
@@ -43,7 +43,6 @@ process REPORT {
         --report-dir report \\
         ${species} \\
         --amrplots-dir ${amrplots} \\
-        --marker-sets ${marker_sets} \\
         --min-n ${params.report_min_n} \\
         --bin-years ${params.report_bin_years} \\
         --min-completeness ${params.min_completeness} \\

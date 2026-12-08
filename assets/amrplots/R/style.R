@@ -7,10 +7,14 @@
 # "skip <figure>: <reason>" when its inputs are absent or too small (see skip_figure()).
 
 #' Colours of the data sources compared across figures (tools and laboratory phenotype)
-SOURCE_COLOURS <- c(RGI = "#1f6f8b", AMRFinderPlus = "#c07a1e", `Lab resistant` = "grey20")
+SOURCE_COLOURS <- c(RGI = "#1f6f8b", AMRFinderPlus = "#c07a1e", `CDC PBP (meningitis)` = "#7a1f5c",
+                    `CDC PBP (non-meningitis)` = "#c45a9e", `Lab resistant` = "grey20")
 
 #' Tool display order
 TOOLS <- c("RGI", "AMRFinderPlus")
+
+#' Genotype sources compared with laboratory phenotypes (tools + CDC PBP predictor contexts)
+GENO_SOURCES <- c(TOOLS, "CDC PBP (meningitis)", "CDC PBP (non-meningitis)")
 
 #' Colours of mobile-element classes and AMR-gene locations
 MGE_COLOURS <- c(chromosome = "grey60", plasmid = "#1f6f8b", provirus = "#c07a1e", virus = "#6a4c93")

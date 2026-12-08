@@ -6,20 +6,21 @@
 #          discover/candidates.tsv, qc/qc_summary.tsv, metadata/metadata.tsv, metadata/phenotypes_collapsed.tsv,
 #          {amrfinder,rgi}/*_hits.tsv, *_presence.tsv, *_class_presence.tsv, genomad/genomad_elements.tsv,
 #          genomad/genomad_genome_summary.tsv, mge_amr/amr_locations.tsv, compare/*.tsv
-#          plus assets/amrplots/antibiotics.tsv and assets/marker_sets/<species_key>.tsv (optional).
+#          metadata/bvbrc_amr_phenotypes.tsv, amrrules/{amrrules_markers,amrrules_coverage,card_drugs}.tsv,
+#          spn_pbp/{spn_pbp_predictions,spn_pbp_calls}.tsv, plus assets/amrplots/antibiotics.tsv and
+#          assets/amrplots/antibiotic_aliases.tsv. Genotype states: docs/MARKERS.md.
 # Outputs: <report-dir>/figures/<name>.png (300 dpi) + .pdf (cairo), <report-dir>/tables/<name>.tsv,
 #          <report-dir>/report_index.md listing every figure (written or skipped) and table.
 # Usage  : make_report.R --outdir results [--report-dir results/report] [--species "Streptococcus pneumoniae"]
-#          [--amrplots-dir assets/amrplots] [--marker-sets assets/marker_sets] [--min-n 10] [--bin-years 5] ...
+#          [--amrplots-dir assets/amrplots] [--min-n 10] [--bin-years 5] ...
 #          make_report.R --help
 
 #' Option table: flag, default, help (defaults mirror report_defaults() in R/report.R)
 OPTIONS <- list(
   list("outdir", NULL, "pipeline output directory, or a directory of staged CONTRACT tables (required)"),
   list("report-dir", NULL, "output directory (default <outdir>/report)"),
-  list("species", NULL, "species name; selects assets/marker_sets/<species_key>.tsv (default: most common in qc_summary)"),
+  list("species", NULL, "species name shown in the report (default: most common in qc_summary)"),
   list("amrplots-dir", NULL, "amrplots module directory (default <script dir>/../assets/amrplots)"),
-  list("marker-sets", NULL, "marker-set directory (default <script dir>/../assets/marker_sets)"),
   list("min-n", 10, "minimum genomes or tested isolates per country x year-bin cell"),
   list("bin-years", 5, "width of collection-year bins"),
   list("min-year", 1990, "drop genomes collected before this year from time trends"),
@@ -28,7 +29,7 @@ OPTIONS <- list(
   list("min-tested-map", 10, "minimum tested isolates for a country on the phenotype map"),
   list("top-genes", 30, "genes shown per tool in amr_genes"),
   list("top-discordant", 20, "genes shown in the concordance gene panel"),
-  list("top-k-states", 5, "genes kept as separate states when no marker set exists"),
+  list("top-k-states", 5, "markers kept as separate genotype states per antibiotic"),
   list("max-countries", 12, "countries shown in trend_by_country and resistant_states"),
   list("map-classes", 6, "drug classes mapped per tool"),
   list("max-track-genomes", 3, "complete genomes drawn in mge_replicons"),
@@ -75,7 +76,6 @@ main <- function() {
   a <- parse_args(commandArgs(trailingOnly = TRUE))
   here <- script_dir()
   amrplots <- a$`amrplots-dir` %||% file.path(here, "..", "assets", "amrplots")
-  markers <- a$`marker-sets` %||% file.path(here, "..", "assets", "marker_sets")
   if (!dir.exists(amrplots)) stop("amrplots directory not found: ", amrplots)
   options(amrplots.dir = file.path(normalizePath(amrplots), "R"))
   source(file.path(getOption("amrplots.dir"), "load.R"))
@@ -89,7 +89,7 @@ main <- function() {
     max_track_genomes = num(a$`max-track-genomes`), min_completeness = num(a$`min-completeness`),
     max_contamination = num(a$`max-contamination`), fix_us_georgia = tolower(a$`fix-us-georgia`) %in% c("true", "1", "yes"))
   report_dir <- a$`report-dir` %||% file.path(a$outdir, "report")
-  ctx <- run_report(a$outdir, report_dir, amrplots, if (dir.exists(markers)) markers else NULL, opts)
+  ctx <- run_report(a$outdir, report_dir, amrplots, opts)
   w <- ctx$figures$status == "written"
   message(sprintf("report: %d figures written, %d skipped/failed, %d tables -> %s",
                   sum(w), sum(!w), nrow(ctx$tables), normalizePath(report_dir)))

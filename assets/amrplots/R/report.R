@@ -77,11 +77,10 @@ n_levels <- function(p, var) length(unique(p$data[[var]]))
 #'
 #' @param outdir pipeline output directory (CONTRACT layout) or a flat directory of staged tables
 #' @param report_dir output directory (figures/, tables/, report_index.md)
-#' @param amrplots_dir directory of this module (for antibiotics.tsv)
-#' @param marker_dir directory of per-species marker sets (or NULL)
+#' @param amrplots_dir directory of this module (antibiotics.tsv, antibiotic_aliases.tsv)
 #' @param opts list overriding report_defaults()
 #' @return invisible context (figures and tables tibbles)
-run_report <- function(outdir, report_dir, amrplots_dir, marker_dir = NULL, opts = list()) {
+run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
   o <- utils::modifyList(report_defaults(), opts)
   ctx <- new_report(report_dir)
   d <- load_outdir(outdir, fix_us_georgia = o$fix_us_georgia)
@@ -89,7 +88,7 @@ run_report <- function(outdir, report_dir, amrplots_dir, marker_dir = NULL, opts
   message("tables found: ", paste(found, collapse = ", "))
   species <- o$species %||% (if (has_rows(d$qc)) names(sort(table(d$qc$species), decreasing = TRUE))[1] else NULL)
   ab <- read_antibiotics(file.path(amrplots_dir, "antibiotics.tsv"))
-  ms <- read_marker_set(marker_dir, species)
+  aliases <- read_aliases(file.path(amrplots_dir, "antibiotic_aliases.tsv"))
   tools <- intersect(TOOLS, names(d$hits))
   analysed <- unique(unlist(lapply(tools, function(t) tool_universe(d, t))))
   meta <- if (has_rows(d$metadata)) dplyr::filter(d$metadata, sample %in% analysed | !length(analysed)) else NULL
@@ -149,11 +148,28 @@ run_report <- function(outdir, report_dir, amrplots_dir, marker_dir = NULL, opts
   }
 
   # ---- genotype vs laboratory phenotype -------------------------------------------------------
-  drugs <- choose_drugs(d$phenotypes, ab, ms, o$min_res)
-  states <- if (length(drugs) && length(tools)) genotype_states(d, drugs, ab, ms, o$top_k_states) else NULL
-  if (has_rows(states)) emit_table(ctx, "genotype_states", states, sprintf("Genotype state per tool x genome x antibiotic (%s).", if (is.null(ms)) "drug_class defaults" else paste("marker set", species_key(species))))
+  pbp_drugs <- if (has_rows(d$spn_pbp_calls)) unique(d$spn_pbp_calls$antibiotic) else character()
+  drugs <- choose_drugs(d$phenotypes, ab, d$card_drugs, aliases, pbp_drugs, o$min_res)
+  states <- if (length(drugs) && (length(tools) || length(pbp_drugs))) genotype_states(d, drugs, ab, aliases, o$top_k_states) else NULL
+  if (has_rows(states)) {
+    emit_table(ctx, "genotype_states", states, "Genotype state per source x genome x antibiotic, with its basis (AMRrules rule / AMRFinderPlus core without rule / CARD drug annotation / CDC PBP predictor); docs/MARKERS.md.")
+    dm <- attr(states, "drug_map")
+    if (has_rows(dm)) emit_table(ctx, "antibiotic_card_map", dm, "Laboratory antibiotic -> CARD drug used to match markers (how: name, synonym or alias; NA = not matched, no genotype state).")
+  }
+  if (has_rows(d$amrrules_coverage)) emit_table(ctx, "amrrules_coverage", d$amrrules_coverage, "AMRrules ruleset applied per species (none = drug mapping only, every call 'no rule').")
   summ <- resistant_marker_summary(states, d$phenotypes)
-  emit_table(ctx, "resistant_marker_summary", summ, "Lab-resistant isolates carrying a marker, per antibiotic and tool (Wilson 95%).")
+  emit_table(ctx, "resistant_marker_summary", summ, "Lab-resistant isolates carrying a marker, per antibiotic and source (Wilson 95%).")
+  perf <- genotype_lab_performance(states, d$phenotypes)
+  emit_table(ctx, "genotype_lab_performance", perf, "Per source x antibiotic: TP/FN/FP/TN against laboratory Resistant/Susceptible (I/NS counted, not reclassified); sensitivity, specificity, PPV, NPV with Wilson 95% intervals.")
+  emit_figure(ctx, "genotype_performance", genotype_performance_plot(perf, ab, o$min_n), 7.2,
+              function(p) 1.2 + 0.32 * dplyr::n_distinct(p$data$drug),
+              sprintf("Sensitivity and specificity of each genotype source against laboratory R/S per antibiotic (Wilson 95%%); antibiotics with >= %d lab R (or S) genomes.", o$min_n))
+  pairs <- pbp_mic_pairs(d$spn_pbp_calls, d$bvbrc_amr)
+  emit_table(ctx, "pbp_mic_agreement", pbp_mic_agreement(pairs), "CDC PBP predicted vs laboratory MIC: essential agreement (within one doubling dilution) per antibiotic, Wilson 95%.")
+  emit_table(ctx, "pbp_mic_pairs", pairs, "Every genome x antibiotic with a CDC PBP predicted MIC and one laboratory MIC.")
+  if (has_rows(pairs))
+    emit_figure(ctx, "pbp_mic_agreement", pbp_mic_plot(pairs, ab), 7.2, function(p) 1.0 + 2.2 * ceiling(dplyr::n_distinct(p$data$drug) / 3),
+                "CDC PBP predicted vs laboratory MIC (counts); blue = within one doubling dilution.")
   if (has_rows(d$phenotypes) && has_rows(meta) && length(drugs)) {
     if (!is.null(geo)) {
       ns <- country_nonsusceptible(d$phenotypes, meta, drugs, o$min_tested_map)
@@ -169,7 +185,7 @@ run_report <- function(outdir, report_dir, amrplots_dir, marker_dir = NULL, opts
                 sprintf("Genomes with a marker (per tool) and lab-resistant isolates per %d-year bin and country, Wilson 95%% ribbons; cells with >= %d genomes or tested isolates.", o$bin_years, o$min_n))
     emit_table(ctx, "frequency_by_country_bin", freq, "Marker and lab-resistance frequency per source x antibiotic x country x year bin.")
     shares <- if (has_rows(states)) resistant_state_shares(states, mb, d$phenotypes, o$min_res) else NULL
-    emit_figure(ctx, "resistant_states", plot_resistant_states(shares, state_colours(states, ms), ab, o$bin_years, o$max_countries, drugs = drugs),
+    emit_figure(ctx, "resistant_states", plot_resistant_states(shares, state_colours(states), ab, o$bin_years, o$max_countries, drugs = drugs),
                 function(p) max(7.2, 1.4 + 0.85 * dplyr::n_distinct(paste(p$data$drug, p$data$tool))),
                 function(p) 1.8 + 0.9 * n_levels(p, "country"),
                 sprintf("Genotype states among lab-resistant isolates per %d-year bin (shares sum to 1; numbers = resistant isolates), by country, antibiotic and tool.", o$bin_years))
@@ -181,7 +197,11 @@ run_report <- function(outdir, report_dir, amrplots_dir, marker_dir = NULL, opts
 
   write_report_index(ctx, c(
     `Input` = normalizePath(outdir), `Species` = species %||% "not given",
-    `Marker set` = if (is.null(ms)) "none (drug_class defaults)" else paste0(species_key(species), ".tsv"),
+    `Genotype states` = if (has_rows(d$amrrules_markers)) {
+      cov <- d$amrrules_coverage
+      paste0("AMRrules (", if (has_rows(cov)) paste(sprintf("%s: %s", cov$species, cov$ruleset), collapse = "; ") else "coverage unknown",
+             "); RGI: CARD drug annotation", if (length(pbp_drugs)) "; S. pneumoniae beta-lactams: CDC PBP predictor" else "")
+    } else "harmonised drug_class (AMRrules not run)",
     `Tools` = if (length(tools)) paste(tools, collapse = ", ") else "none",
     `Genomes analysed` = format(length(analysed), big.mark = ","),
     `Thresholds` = sprintf("min_n %d, min_res %d, bin_years %d, map min genomes %d, map min tested %d",

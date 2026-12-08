@@ -1,0 +1,7 @@
+# Laboratory antibiotic names (BV-BRC AST) that do not match a CARD drug name or CARD exact synonym.
+# Name crosswalk only: no genotype -> phenotype logic. Used after exact name, '/'/'_' -> '-', and CARD synonyms.
+lab_name	card_drug	note
+penicillin	benzylpenicillin	in susceptibility testing 'penicillin' is benzylpenicillin (penicillin G; CARD synonym 'Penicillin G')
+co_trimoxazole	trimethoprim-sulfamethoxazole	CARD synonym is 'cotrimoxazole'
+co-trimoxazole	trimethoprim-sulfamethoxazole	CARD synonym is 'cotrimoxazole'
+rifampicin	rifampin	international non-proprietary name; CARD uses the USAN 'rifampin'

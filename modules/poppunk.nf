@@ -16,7 +16,8 @@ process POPPUNK_DB {
     cpus 4
     memory 4.GB
     time { 6.h * task.attempt }
-    storeDir { "${params.poppunk_db_store}/${meta.skey}" }
+    // -stub runs (e.g. env pre-builds) store under stub/ so placeholders never reach a real run
+    storeDir { "${params.poppunk_db_store}/${workflow.stubRun ? 'stub/' : ''}${meta.skey}" }
 
     input:
     tuple val(meta), path(catalogue)
