@@ -29,7 +29,7 @@ frequency_by_country_time <- function(states, meta, pheno, min_n = 10) {
 plot_frequency_by_country <- function(freq, ab, min_bins = 2, max_countries = 12, dodge = 0.6, drugs = NULL) {
   fig <- "trend_by_country"
   if (!has_rows(freq)) return(skip_figure(fig, "no country x year cell reaches the minimum size"))
-  geno <- dplyr::filter(freq, source %in% TOOLS)
+  geno <- dplyr::filter(freq, source %in% GENO_SOURCES)
   ndrug <- dplyr::n_distinct(geno$drug)
   ref_tool <- intersect(TOOLS, unique(geno$source))[1]
   keep <- geno %>% dplyr::filter(source == ref_tool) %>% dplyr::count(country) %>%
@@ -43,7 +43,8 @@ plot_frequency_by_country <- function(freq, ab, min_bins = 2, max_countries = 12
     dplyr::mutate(country = factor(country, ord),
                   drug = factor(drug_labels(drug, ab), drug_labels(drugs, ab)),
                   source = factor(source, names(SOURCE_COLOURS)),
-                  x = mid + c(RGI = -dodge, AMRFinderPlus = dodge, `Lab resistant` = 0)[as.character(source)])
+                  x = mid + c(RGI = -dodge, AMRFinderPlus = dodge, `CDC PBP (meningitis)` = -dodge / 2,
+                              `CDC PBP (non-meningitis)` = dodge / 2, `Lab resistant` = 0)[as.character(source)])
   ggplot2::ggplot(d, ggplot2::aes(x, pct, colour = source, fill = source, group = source)) +
     ggplot2::geom_ribbon(ggplot2::aes(ymin = lo, ymax = hi), alpha = 0.18, colour = NA) +
     ggplot2::geom_line(linewidth = 0.45) + ggplot2::geom_point(size = 0.9) +
@@ -90,7 +91,7 @@ plot_resistant_states <- function(shares, colours, ab, bin_width = 5, max_countr
   d <- shares %>% dplyr::filter(country %in% ord) %>%
     dplyr::mutate(mid = bin + (bin_width - 1) / 2, state = factor(state, rev(names(colours))),
                   drug = factor(drug_labels(drug, ab), drug_labels(drugs, ab)),
-                  tool = factor(tool, TOOLS), country = factor(country, ord))
+                  tool = factor(tool, intersect(GENO_SOURCES, unique(tool))), country = factor(country, ord))
   ntot <- dplyr::distinct(d, drug, tool, country, mid, n_res)
   ggplot2::ggplot(d, ggplot2::aes(mid, prop, fill = state)) +
     ggplot2::geom_col(width = bin_width * 0.9, colour = "white", linewidth = 0.15) +

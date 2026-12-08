@@ -14,6 +14,15 @@
 include { AMRFINDER_UPDATE; AMRFINDER_ORGANISM } from './amrfinder'
 include { CARD_DOWNLOAD; RGI_DB; RGI_MAIN }      from './rgi'
 include { GENOMAD_DB; GENOMAD }                  from './genomad'
+include { AMRRULES_DB; AMRRULES }                from './amrrules'
+include { SPN_PBP_DB; SPN_PBP; COLLATE_SPN_PBP } from './spn_pbp'
+
+// AMRFinderPlus database version of a database directory (DIR or DIR/latest)
+def amrDbVersion(d) {
+    def f = file("${d}/latest/version.txt")
+    if (!f.exists()) { f = file("${d}/version.txt") }
+    return f.exists() ? f.text.trim() : 'unknown'
+}
 
 // consecutive batches of size n (strict syntax has no List.collate)
 def annotBatches(lst, n) {
@@ -35,6 +44,7 @@ process COLLATE_AMRFINDER {
     path class_map
     path aliases
     path intrinsic
+    path amrrules, stageAs: 'amrrules/*'   // [] or amrrules_interpreted.tsv + amrrules_coverage.tsv
 
     output:
     path 'amrfinder_hits.tsv',            emit: hits
@@ -45,19 +55,21 @@ process COLLATE_AMRFINDER {
     path 'amrfinder_version.txt',         emit: version
 
     script:
+    def ar = amrrules ? '--amrrules-interpreted amrrules/amrrules_interpreted.tsv --amrrules-coverage amrrules/amrrules_coverage.tsv' : ''
     """
     mkdir -p per_genome
     collate_amrfinder.py --per-genome per_genome --samples ${samples} --organism organism \\
         --version \$(ls versions/* | head -1) \\
-        --class-map ${class_map} --aliases ${aliases} --intrinsic ${intrinsic} --outdir .
+        --class-map ${class_map} --aliases ${aliases} --intrinsic ${intrinsic} ${ar} --outdir .
     """
 
     stub:
+    def ar = amrrules ? '--amrrules-interpreted amrrules/amrrules_interpreted.tsv --amrrules-coverage amrrules/amrrules_coverage.tsv' : ''
     """
     mkdir -p per_genome
     collate_amrfinder.py --per-genome per_genome --samples ${samples} --organism organism \\
         --version \$(ls versions/* | head -1) \\
-        --class-map ${class_map} --aliases ${aliases} --intrinsic ${intrinsic} --outdir .
+        --class-map ${class_map} --aliases ${aliases} --intrinsic ${intrinsic} ${ar} --outdir .
     """
 }
 
@@ -229,6 +241,8 @@ workflow ANNOTATION {
 
     ch_amr_hits = channel.empty(); ch_amr_presence = channel.empty(); ch_amr_class = channel.empty()
     ch_amr_summary = channel.empty()
+    ch_ar_summary = channel.empty(); ch_ar_markers = channel.empty(); ch_ar_coverage = channel.empty()
+    ch_card_drugs = channel.empty()
     if (params.run_amrfinder) {
         if (params.amrfinder_db) {
             ch_amr_db = channel.value(file(params.amrfinder_db, checkIfExists: true))
@@ -237,14 +251,38 @@ workflow ANNOTATION {
             ch_amr_db = AMRFINDER_UPDATE.out.db
         }
         AMRFINDER_ORGANISM(ch_batches, ch_amr_db)
-        COLLATE_AMRFINDER(AMRFINDER_ORGANISM.out.tsv.flatten().collect().ifEmpty([]),
+        ch_amr_tsvs = AMRFINDER_ORGANISM.out.tsv.flatten().collect().ifEmpty([])
+        ch_ar_files = channel.value([])
+        if (params.run_amrrules) {
+            // AMRrules (pinned) interprets every AMRFinderPlus call; its core/wildtype rules decide intrinsic calls
+            AMRRULES_DB(ch_amr_db.map { d -> tuple(amrDbVersion(d), d) })
+            AMRRULES(ch_amr_tsvs, AMRFINDER_ORGANISM.out.organism.collect(), AMRRULES_DB.out.pkg)
+            ch_ar_files = AMRRULES.out.interpreted.mix(AMRRULES.out.coverage).collect()
+            ch_ar_summary = AMRRULES.out.summary
+            ch_ar_markers = AMRRULES.out.markers
+            ch_ar_coverage = AMRRULES.out.coverage
+            ch_card_drugs = AMRRULES.out.card_drugs
+        }
+        COLLATE_AMRFINDER(ch_amr_tsvs,
                           AMRFINDER_ORGANISM.out.organism.collect(),
                           AMRFINDER_ORGANISM.out.version.collect(),
-                          ch_samples, ch_class_map, ch_aliases, ch_intrinsic)
+                          ch_samples, ch_class_map, ch_aliases, ch_intrinsic, ch_ar_files)
         ch_amr_hits = COLLATE_AMRFINDER.out.hits
         ch_amr_presence = COLLATE_AMRFINDER.out.presence
         ch_amr_class = COLLATE_AMRFINDER.out.class_presence
         ch_amr_summary = COLLATE_AMRFINDER.out.summary
+    }
+
+    // CDC PBP beta-lactam MIC predictor: S. pneumoniae genomes only (the predictor is species-specific)
+    ch_pbp_pred = channel.empty(); ch_pbp_calls = channel.empty()
+    if (params.run_spn_pbp) {
+        ch_spn_batches = ch_batches.filter { m, _fs -> m.species == 'Streptococcus pneumoniae' }
+        SPN_PBP_DB(ch_spn_batches.first().map { _m, _fs -> 'Streptococcus pneumoniae' })
+        ch_pbp_db = SPN_PBP_DB.out.db.first()
+        SPN_PBP(ch_spn_batches, ch_pbp_db)
+        COLLATE_SPN_PBP(SPN_PBP.out.json.flatten().collect().ifEmpty([]), SPN_PBP.out.status.collect(), ch_pbp_db)
+        ch_pbp_pred = COLLATE_SPN_PBP.out.predictions
+        ch_pbp_calls = COLLATE_SPN_PBP.out.calls
     }
 
     ch_rgi_hits = channel.empty(); ch_rgi_presence = channel.empty(); ch_rgi_class = channel.empty()
@@ -311,4 +349,10 @@ workflow ANNOTATION {
     gene_concordance         = ch_gene_conc
     class_concordance        = ch_class_conc
     discordant_calls         = ch_discordant
+    amrrules_summary         = ch_ar_summary
+    amrrules_markers         = ch_ar_markers
+    amrrules_coverage        = ch_ar_coverage
+    card_drugs               = ch_card_drugs
+    spn_pbp_predictions      = ch_pbp_pred
+    spn_pbp_calls            = ch_pbp_calls
 }

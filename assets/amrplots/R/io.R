@@ -22,7 +22,13 @@ CONTRACT_TABLES <- c(
   amr_locations = "mge_amr/amr_locations.tsv",
   class_concordance = "compare/class_concordance.tsv",
   gene_concordance = "compare/gene_concordance.tsv",
-  discordant_calls = "compare/discordant_calls.tsv")
+  discordant_calls = "compare/discordant_calls.tsv",
+  bvbrc_amr = "metadata/bvbrc_amr_phenotypes.tsv",
+  amrrules_markers = "amrrules/amrrules_markers.tsv",
+  amrrules_coverage = "amrrules/amrrules_coverage.tsv",
+  card_drugs = "amrrules/card_drugs.tsv",
+  spn_pbp_predictions = "spn_pbp/spn_pbp_predictions.tsv",
+  spn_pbp_calls = "spn_pbp/spn_pbp_calls.tsv")
 
 #' Find the CONTRACT tables below a directory
 #'
@@ -184,7 +190,13 @@ load_outdir <- function(outdir, fix_us_georgia = FALSE) {
     locations = read_amr_locations(p$amr_locations),
     class_conc = read_concordance(p$class_concordance),
     gene_conc = read_concordance(p$gene_concordance),
-    discordant = read_concordance(p$discordant_calls))
+    discordant = read_concordance(p$discordant_calls),
+    bvbrc_amr = read_tsv_chr(p$bvbrc_amr),
+    amrrules_markers = read_tsv_chr(p$amrrules_markers),
+    amrrules_coverage = read_tsv_chr(p$amrrules_coverage),
+    card_drugs = read_tsv_chr(p$card_drugs),
+    spn_pbp_predictions = read_tsv_chr(p$spn_pbp_predictions),
+    spn_pbp_calls = read_tsv_chr(p$spn_pbp_calls))
 }
 
 #' Genome universe of one tool: samples of its presence matrix, else of its hits

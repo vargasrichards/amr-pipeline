@@ -30,7 +30,8 @@ save_figure(p, "figs", "classes", 7.2, 3)
 | `R/stats.R` | `wilson_ci()`, `prevalence_by()`, `cohen_kappa()`. |
 | `R/metadata.R` | `clean_missing()`, optional `recode_us_georgia()`, `classify_site()`, `add_year_bins()`, `species_key()`. |
 | `R/io.R` | `locate_tables()` (CONTRACT layout or flat staged files), typed readers, `load_outdir()`, `tool_universe()`. |
-| `R/markers.R` | Genotype states: `read_marker_set()`, `states_from_marker_set()`, `states_from_drug_class()`, `genotype_states()`, `choose_drugs()`, `state_colours()`, `read_antibiotics()`. |
+| `R/markers.R` | Genotype states from AMRrules / CARD / CDC PBP: `resolve_card_drugs()`, `card_targets()`, `amrrules_marker_rows()`, `rgi_marker_rows()`, `pbp_states()`, `genotype_states()`, `choose_drugs()`, `state_colours()`, `read_antibiotics()`. |
+| `R/performance.R` | Genotype vs lab: `genotype_lab_performance()`, `genotype_performance_plot()`, `pbp_mic_pairs()`, `pbp_mic_agreement()`, `pbp_mic_plot()`. |
 | `R/qc.R` | `plot_qc_overview()`: candidates per source × tier, QC fail reasons, completeness vs contamination, length/GC. |
 | `R/amr.R` | `class_prevalence()`, `gene_prevalence()`, `count_classes()`, `multidrug_distribution()`, `plot_class_prevalence()`, `plot_gene_prevalence()`, `plot_multidrug()`. |
 | `R/concordance.R` | `class_concordance_from_presence()`, `gene_concordance_from_hits()`, `plot_concordance()`. |
@@ -58,15 +59,19 @@ inputs are absent or too small. `run_report()` records skipped figures in `repor
 | `map_phenotype` | phenotypes, metadata | % lab non-susceptible per antibiotic per country |
 | `trend_by_country` | hits, phenotypes, metadata | % with marker per tool and % lab resistant per year bin, country × antibiotic, Wilson ribbons |
 | `resistant_states` | hits, phenotypes, metadata | Genotype-state shares among lab-resistant isolates (sum to 1), country × antibiotic × tool |
+| `genotype_performance` | genotype states, phenotypes | Sensitivity and specificity per antibiotic × source (AMRFinderPlus/AMRrules, RGI, CDC PBP contexts) against lab R/S |
+| `pbp_mic_agreement` | spn_pbp_calls, bvbrc_amr_phenotypes | CDC PBP predicted vs laboratory MIC counts per antibiotic; within one doubling dilution highlighted |
 
 ## Definitions and caveats
 
-- **Genotype states.** With `assets/marker_sets/<species_key>.tsv` (see its README) states are the marker-set
-  rules. Without one, a hit is a marker for an antibiotic when its `drug_class` contains one of the antibiotic's
-  classes in `antibiotics.tsv`; the state is the genome's most prevalent marker gene among the top
-  `--top-k-states`, else "Other gene", else "No marker". Defaults therefore count intrinsic genes unless the
-  hit tables mark them `passes_filter = false` (`assets/intrinsic_genes.tsv`, Annotation track). Example: on the
-  pneumococcal fixture without a marker set, RGI erythromycin rises from 70.5% to 95.0% because RlmA(II) counts.
+- **Genotype states** (`R/markers.R`, `docs/MARKERS.md`). AMRFinderPlus: AMRrules markers (`amrrules_markers.tsv`:
+  expert-rule I/R, or no rule and AMRFinderPlus core scope). RGI: CARD drug classes of passing hits. *S. pneumoniae*
+  beta-lactams: the CDC PBP predictor's own S/I/R call, one source per breakpoint context. Lab antibiotics are matched
+  to CARD drugs (`card_drugs.tsv`, `antibiotic_aliases.tsv`); a marker row applies when it names that drug or a CARD
+  class the drug belongs to. The state is the genome's most prevalent marker among the top `--top-k-states`, else
+  "Other gene", else "No marker". Without AMRrules/CARD tables the older harmonised `drug_class` matching is used.
+- **Genotype vs lab performance** (`R/performance.R`): sensitivity/specificity/PPV/NPV per source x antibiotic
+  against lab Resistant/Susceptible (I/NS counted, not reclassified); CDC PBP MIC essential agreement (±1 dilution).
 - **Multidrug** = ≥ 3 classes after merging carbapenem/cephalosporin into beta-lactam and macrolide,
   lincosamide, streptogramin into one (MLS); `other` and `efflux-multidrug` are not counted.
 - **Lab resistance** = phenotype `Resistant`; conflicting calls are dropped. Maps' non-susceptible also counts

@@ -19,7 +19,9 @@ Filters (first failing rule is reported in filter_reason):
   partial_method  Method (without its X/P/N suffix) in --exclude-methods (default PARTIAL INTERNAL_STOP;
                   PARTIAL_CONTIG_END is kept because genes broken at draft-contig ends are usually real)
   identity / coverage   below --min-identity / --min-coverage (default 0: AMRFinderPlus curated cut-offs apply)
-  intrinsic       gene listed in assets/intrinsic_genes.tsv for the genome's species  (scope = intrinsic)
+  intrinsic       species with an AMRrules ruleset (--amrrules-coverage): every AMRrules rule the call matched says
+                  gene context 'core' and phenotype 'wildtype' (--amrrules-interpreted); other species: gene listed
+                  in assets/intrinsic_genes.tsv for the genome's species  (scope = intrinsic)
   plus_scope      Scope 'plus' (unless --keep-plus)
 """
 import argparse
@@ -50,8 +52,43 @@ def parse_args(argv=None):
     p.add_argument("--min-identity", type=float, default=0.0)
     p.add_argument("--min-coverage", type=float, default=0.0)
     p.add_argument("--keep-plus", action="store_true", help="let non-intrinsic 'plus' scope AMR hits pass")
+    p.add_argument("--amrrules-interpreted", help="amrrules_interpreted.tsv (modules/amrrules.nf)")
+    p.add_argument("--amrrules-coverage", help="amrrules_coverage.tsv: species with an AMRrules ruleset")
     p.add_argument("--outdir", default=".")
     return p.parse_args(argv)
+
+
+def hit_key(sample, r):
+    """Key joining an AMRFinderPlus row to its AMRrules-interpreted copies."""
+    return (sample, (r.get("Element symbol") or "").strip(), (r.get("Contig id") or "").strip(),
+            (r.get("Start") or "").strip(), (r.get("Stop") or "").strip())
+
+
+class AMRrulesIntrinsic:
+    """Intrinsic calls from AMRrules for species that have a ruleset (assets/intrinsic_genes.tsv is then not used
+    for AMRFinderPlus). A hit is intrinsic when it matched at least one rule and every matched rule says
+    gene context 'core' and phenotype 'wildtype' (expected in every wild-type genome of the species)."""
+
+    def __init__(self, interpreted=None, coverage=None):
+        self.species, self.rules = set(), {}
+        if coverage and os.path.exists(coverage):
+            for r in L.read_tsv(coverage):
+                if (r.get("ruleset") or "none") != "none":
+                    self.species.add(r["species"])
+        if interpreted and os.path.exists(interpreted):
+            for r in L.read_tsv(interpreted):
+                rid = (r.get("ruleID") or "-").strip()
+                if rid in ("", "-"):
+                    continue
+                self.rules.setdefault(hit_key(r.get("Name", ""), r), []).append(
+                    ((r.get("gene context") or "").strip(), (r.get("phenotype") or "").strip()))
+
+    def covers(self, species):
+        return species in self.species
+
+    def is_intrinsic(self, sample, r):
+        m = self.rules.get(hit_key(sample, r), [])
+        return bool(m) and all(ctx == "core" and ph == "wildtype" for ctx, ph in m)
 
 
 def method_base(method):
@@ -84,13 +121,17 @@ def filter_reason(r, mechanism, intrinsic, a):
     return ""
 
 
-def standardise(sample, species, r, keyer, mapper, intr, a):
-    """One raw AMRFinderPlus row -> one CONTRACT hits row."""
+def standardise(sample, species, r, keyer, mapper, intr, a, ar=None):
+    """One raw AMRFinderPlus row -> one CONTRACT hits row. `ar` (AMRrulesIntrinsic) decides intrinsic calls for
+    species with an AMRrules ruleset; assets/intrinsic_genes.tsv is used for the other species."""
     sym = (r.get("Element symbol") or "").strip()
     subtype = (r.get("Subtype") or "").strip()
     mechanism = "point" if subtype.upper().startswith("POINT") else "gene"
-    is_intr = intr.is_intrinsic(species, "AMRFinderPlus", sym) or (
-        mechanism == "point" and intr.is_intrinsic(species, "AMRFinderPlus", L.strip_point_suffix(sym)))
+    if ar is not None and ar.covers(species):
+        is_intr = ar.is_intrinsic(sample, r)
+    else:
+        is_intr = intr.is_intrinsic(species, "AMRFinderPlus", sym) or (
+            mechanism == "point" and intr.is_intrinsic(species, "AMRFinderPlus", L.strip_point_suffix(sym)))
     scope = "intrinsic" if is_intr else ("plus" if (r.get("Scope") or "").strip().lower() == "plus" else "core")
     classes = mapper.map("AMRFinderPlus", [("class", r.get("Class"), r"/"), ("subclass", r.get("Subclass"), r"/")]) \
         if (r.get("Type") or "").strip() == "AMR" else []
@@ -128,6 +169,7 @@ def main(argv=None):
     a = parse_args(argv)
     os.makedirs(a.outdir, exist_ok=True)
     keyer, mapper, intr = L.GeneKeyer(a.aliases), L.ClassMapper(a.class_map), L.IntrinsicMatcher(a.intrinsic)
+    ar = AMRrulesIntrinsic(a.amrrules_interpreted, a.amrrules_coverage) if a.amrrules_interpreted else None
     samples = L.load_samples(a.samples)
     org = merge_organism(a.organism, os.path.join(a.outdir, "organism_used.tsv"))
     files = {L.sample_from_path(f, SUFFIXES): f for f in L.list_files(a.per_genome, SUFFIXES)}
@@ -139,7 +181,7 @@ def main(argv=None):
         species = samples.get(s) or org.get(s, {}).get("species", "")
         for r in L.read_tsv(files[s]):
             r = {RENAME.get(k, k): v for k, v in r.items()}
-            hits.append(standardise(s, species, r, keyer, mapper, intr, a))
+            hits.append(standardise(s, species, r, keyer, mapper, intr, a, ar))
     missing = [s for s in univ if s not in files]
     n_pass, n_gen = L.write_hit_outputs(hits, univ, "amrfinder", a.outdir)
     L.copy_version([a.version], os.path.join(a.outdir, "amrfinder_version.txt"))

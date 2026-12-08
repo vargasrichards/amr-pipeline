@@ -4,6 +4,7 @@
 //   AMRFINDER_ORGANISM  batched per species (params.annot_batch_size genomes/task). The organism is mapped per
 //                       species from `amrfinder -l` (exact Genus_species, else genus, Shigella -> Escherichia);
 //                       species without a catalogue run without --organism. --plus when params.amrfinder_plus.
+//                       Always --print_node (adds 'Hierarchy node', required by AMRrules; modules/amrrules.nf).
 //                       Emits one <sample>.amrfinder.tsv per genome (header-only = no hits), organism_used.tsv
 //                       (sample, species, organism; organism empty = none), amrfinder_status.tsv and
 //                       amrfinder_version.txt. A failing genome is recorded in the status file and never fails
@@ -52,7 +53,7 @@ process AMRFINDER_ORGANISM {
     def plus = params.amrfinder_plus ? '--plus' : ''
     """
     D=${db}; [ -d "\$D/latest" ] && D="\$D/latest"
-    { echo "amrfinder \$(amrfinder --version 2>/dev/null)"; echo "database \$(cat "\$D/version.txt" 2>/dev/null)"; echo "options ${plus}"; } > amrfinder_version.txt
+    { echo "amrfinder \$(amrfinder --version 2>/dev/null)"; echo "database \$(cat "\$D/version.txt" 2>/dev/null)"; echo "options ${plus} --print_node"; } > amrfinder_version.txt
     amrfinder -l -d "\$D" 2>&1 | grep -oE '[A-Z][a-z]+(_[a-z]+)*' | sort -u > orgs.txt
     sp=\$(echo "${meta.species}" | tr ' ' '_'); genus=\${sp%%_*}
     [ "\$genus" = "Shigella" ] && genus=Escherichia
@@ -64,7 +65,7 @@ process AMRFINDER_ORGANISM {
     for f in genomes/*; do
         s=\$(basename "\$f"); s=\${s%.gz}; s=\${s%.fna}; s=\${s%.fasta}; s=\${s%.fa}
         case "\$f" in *.gz) gzip -cd "\$f" > "\$s.fna" ;; *) cp -L "\$f" "\$s.fna" ;; esac
-        if amrfinder --nucleotide "\$s.fna" \$ORGARG ${plus} --name "\$s" \\
+        if amrfinder --nucleotide "\$s.fna" \$ORGARG ${plus} --print_node --name "\$s" \\
             --threads ${task.cpus} -d "\$D" --output "\$s.amrfinder.tsv.tmp" --quiet 2> "\$s.log"; then
             mv "\$s.amrfinder.tsv.tmp" "\$s.amrfinder.tsv"
             printf '%s\\tok\\t\\n' "\$s" >> amrfinder_status.tsv
@@ -86,7 +87,7 @@ process AMRFINDER_ORGANISM {
     printf 'sample\\tstatus\\tmessage\\n' > amrfinder_status.tsv
     for f in genomes/*; do
         s=\$(basename "\$f"); s=\${s%.gz}; s=\${s%.fna}; s=\${s%.fasta}; s=\${s%.fa}
-        printf 'Name\\tProtein id\\tContig id\\tStart\\tStop\\tStrand\\tElement symbol\\tElement name\\tScope\\tType\\tSubtype\\tClass\\tSubclass\\tMethod\\tTarget length\\tReference sequence length\\t%% Coverage of reference\\t%% Identity to reference\\tAlignment length\\tClosest reference accession\\tClosest reference name\\tHMM accession\\tHMM description\\n' > "\$s.amrfinder.tsv"
+        printf 'Name\\tProtein id\\tContig id\\tStart\\tStop\\tStrand\\tElement symbol\\tElement name\\tScope\\tType\\tSubtype\\tClass\\tSubclass\\tMethod\\tTarget length\\tReference sequence length\\t%% Coverage of reference\\t%% Identity to reference\\tAlignment length\\tClosest reference accession\\tClosest reference name\\tHMM accession\\tHMM description\\tHierarchy node\\n' > "\$s.amrfinder.tsv"
         printf '%s\\tok\\t\\n' "\$s" >> amrfinder_status.tsv
         printf '%s\\t%s\\t\\n' "\$s" "${meta.species}" >> organism_used.tsv
     done

@@ -51,83 +51,101 @@ flowchart TB
     subgraph ANNOTATION
     p14(["AMRFINDER_ORGANISM"])
     p15(["AMRFINDER_UPDATE"])
-    p16(["AMR_LOCATIONS"])
-    p17(["CARD_DOWNLOAD"])
-    p18(["COLLATE_AMRFINDER"])
-    p19(["COLLATE_GENOMAD"])
-    p20(["COLLATE_RGI"])
-    p21(["COMPARE_TOOLS"])
-    p22(["GENOMAD"])
-    p23(["GENOMAD_DB"])
-    p24(["RGI_DB"])
-    p25(["RGI_MAIN"])
+    p16(["AMRRULES"])
+    p17(["AMRRULES_DB"])
+    p18(["AMR_LOCATIONS"])
+    p19(["CARD_DOWNLOAD"])
+    p20(["COLLATE_AMRFINDER"])
+    p21(["COLLATE_GENOMAD"])
+    p22(["COLLATE_RGI"])
+    p23(["COLLATE_SPN_PBP"])
+    p24(["COMPARE_TOOLS"])
+    p25(["GENOMAD"])
+    p26(["GENOMAD_DB"])
+    p27(["RGI_DB"])
+    p28(["RGI_MAIN"])
+    p29(["SPN_PBP"])
+    p30(["SPN_PBP_DB"])
     end
     subgraph GENOME_QC
-    p26(["CHECKM2_DATABASE"])
-    p27(["CHECKM2_PREDICT"])
-    p28(["QC_CHECKM2_TODO"])
-    p29(["QC_SUMMARY"])
-    p30(["SEQKIT_STATS"])
+    p31(["CHECKM2_DATABASE"])
+    p32(["CHECKM2_PREDICT"])
+    p33(["QC_CHECKM2_TODO"])
+    p34(["QC_SUMMARY"])
+    p35(["SEQKIT_STATS"])
     end
     p0 --> p12
-    p0 --> p28
-    p0 --> p29
+    p0 --> p33
+    p0 --> p34
     p0 --> p5
     p1 --> p2
     p10 --> p9
     p11 --> p8
     p13 --> p7
-    p14 --> p18
+    p14 --> p16
+    p14 --> p20
     p15 --> p14
+    p15 --> p17
     p16 --> p12
-    p17 --> p24
+    p16 --> p20
+    p17 --> p16
     p18 --> p12
-    p18 --> p16
-    p18 --> p21
-    p19 --> p12
-    p19 --> p16
+    p19 --> p27
     p2 --> p10
     p2 --> p11
     p2 --> p13
     p2 --> p14
-    p2 --> p22
     p2 --> p25
-    p2 --> p27
     p2 --> p28
     p2 --> p29
     p2 --> p30
+    p2 --> p32
+    p2 --> p33
+    p2 --> p34
+    p2 --> p35
     p2 --> p6
     p2 --> p9
     p20 --> p12
-    p20 --> p16
-    p20 --> p21
+    p20 --> p18
+    p20 --> p24
     p21 --> p12
-    p22 --> p19
-    p23 --> p22
-    p24 --> p20
-    p24 --> p25
-    p25 --> p20
-    p26 --> p27
-    p27 --> p29
-    p28 --> p26
-    p28 --> p27
-    p29 --> p10
-    p29 --> p11
-    p29 --> p12
-    p29 --> p13
-    p29 --> p14
-    p29 --> p18
-    p29 --> p19
-    p29 --> p20
-    p29 --> p22
-    p29 --> p25
-    p29 --> p6
-    p29 --> p8
-    p29 --> p9
+    p21 --> p18
+    p22 --> p12
+    p22 --> p18
+    p22 --> p24
+    p23 --> p12
+    p24 --> p12
+    p25 --> p21
+    p26 --> p25
+    p27 --> p22
+    p27 --> p28
+    p28 --> p22
+    p29 --> p23
     p3 --> p12
-    p3 --> p28
-    p3 --> p29
+    p3 --> p33
+    p3 --> p34
+    p30 --> p23
     p30 --> p29
+    p31 --> p32
+    p32 --> p34
+    p33 --> p31
+    p33 --> p32
+    p34 --> p10
+    p34 --> p11
+    p34 --> p12
+    p34 --> p13
+    p34 --> p14
+    p34 --> p20
+    p34 --> p21
+    p34 --> p22
+    p34 --> p25
+    p34 --> p28
+    p34 --> p29
+    p34 --> p30
+    p34 --> p6
+    p34 --> p8
+    p34 --> p9
+    p35 --> p34
     p4 --> p1
     p4 --> p2
     p5 --> p2
@@ -243,8 +261,9 @@ sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
 - **Plots:** `assets/amrplots/` is a documented R module (readers, statistics, marker states, QC, AMR, concordance, MGE,
   maps and phenotype figures). `bin/make_report.R` is its command-line driver and can be run on any finished `outdir`.
   See `assets/amrplots/README.md`.
-- **Species-specific genotype states:** add `assets/marker_sets/<Species_key>.tsv` (the pneumococcal set is included).
-  Without it, states come from the harmonised drug classes.
+- **Genotype states (genotype vs lab):** taken only from pinned published sources - AMRrules (ESGEM-AMR) for
+  AMRFinderPlus, CARD drug classes for RGI and the CDC PBP predictor for pneumococcal beta-lactams; no hand-written
+  rules. Provenance, matching and caveats: `docs/MARKERS.md`. Newer AMRrules rulesets: raise `amrrules_version`.
 - **New tool:** add a module that writes `<tool>_hits.tsv` in the CONTRACT schema. Presence matrices, comparisons and
   plots then work unchanged.
 - **Interface docs:** each component documents its interface and tests in `docs/tracks/*.md`.

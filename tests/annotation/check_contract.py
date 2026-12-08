@@ -25,7 +25,8 @@ CLASSES = ["aminoglycoside", "beta-lactam", "carbapenem", "cephalosporin", "coli
            "trimethoprim", "efflux-multidrug", "other"]
 ACCESSION = re.compile(r"^GC[AF]_\d{9}\.\d+$")
 BAD_CELLS = {"na", "none", "nan", "null"}
-ENUM_WORDS = {("checkm_source", "none")}   # (column, value) where the word is a documented level, not a missing value
+# (column, value) where the word is a documented level, not a missing value
+ENUM_WORDS = {("checkm_source", "none"), ("evidence_grade", "none"), ("ruleset", "none")}
 AMR_METHODS = re.compile(r"^(ALLELE|EXACT|BLAST|PARTIAL|PARTIAL_CONTIG_END|POINT|POINT_DISRUPT|INTERNAL_STOP)[XPN]?$|^HMM$")
 
 
@@ -124,6 +125,15 @@ SCHEMAS = {
                                      "skani_species", "ani_failed", "atypical", "species_filter", "no_checkm"},
                             optional=True)},
     "qc_pass.tsv": {"sample": ACC, "species": OPT, "species_key": OPT},
+    "amrrules_markers.tsv": {
+        "sample": ACC, "drug": S, "drug_class": S, "marker": S, "basis": chk("enum", {"rule non-S", "no rule", "rule S"}),
+        "amrfinder_scope": chk("enum", {"core", "plus"}, optional=True), "clinical_category": OPT, "phenotype": OPT,
+        "evidence_grade": OPT, "rule_ids": OPT, "combo_rules": OPT, "organism": S},
+    "amrrules_coverage.tsv": {"species": OPT, "amrrules_organism": S, "ruleset": S, "n_rules": INT, "n_genomes": INT},
+    "card_drugs.tsv": {"drug": S, "aro": OPT, "drug_class": S, "ancestors": OPT, "synonyms": OPT, "components": OPT},
+    "spn_pbp_calls.tsv": {"sample": ACC, "antibiotic": chk("enum", {"penicillin", "amoxicillin", "meropenem", "cefotaxime",
+                                                                   "ceftriaxone", "cefuroxime"}),
+                          "mic": OPT, "context": chk("enum", {"meningitis", "non-meningitis", "single"}), "category": OPT},
     "phenotypes_collapsed.tsv": {
         "sample": ACC, "antibiotic": S,
         "phenotype": chk("enum", {"Resistant", "Intermediate", "Susceptible", "Nonsusceptible", "conflict"}),

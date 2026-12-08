@@ -35,6 +35,9 @@ rgi/        per_genome/<sample>.rgi.txt.gz  rgi_hits.tsv  rgi_presence.tsv  rgi_
 genomad/    per_genome/<sample>/<sample>_summary/…  genomad_elements.tsv  genomad_genome_summary.tsv  genomad_version.txt
 mge_amr/    amr_locations.tsv
 compare/    gene_concordance.tsv  class_concordance.tsv  discordant_calls.tsv
+amrrules/   amrrules_interpreted.tsv  amrrules_genome_summary.tsv  amrrules_markers.tsv  amrrules_coverage.tsv
+            card_drugs.tsv  amrrules_version.txt
+spn_pbp/    per_genome/<sample>.pbp.json  spn_pbp_predictions.tsv  spn_pbp_calls.tsv  spn_pbp_version.txt
 report/     figures/*.png + *.pdf  tables/*.tsv  report_index.md
 pipeline_info/
 ```
@@ -110,8 +113,10 @@ coverage, evidence, passes_filter, filter_reason`
 - `tool_class` is the tool's raw class string.
 - `mechanism` is `gene`, `point` (AMRFinderPlus POINT, RGI protein variant model) or `rrna` (RGI rRNA model).
 - `scope`:
-  - `core`, `plus` (AMRFinderPlus plus) or `intrinsic`. A hit is `intrinsic` when it matches
-    `assets/intrinsic_genes.tsv` for that species.
+  - `core`, `plus` (AMRFinderPlus plus) or `intrinsic`. An AMRFinderPlus hit of a species with an AMRrules
+    ruleset is `intrinsic` when every AMRrules rule it matches says gene context `core` and phenotype
+    `wildtype` (amrrules/, docs/MARKERS.md); otherwise (other species, and all RGI hits) a hit is `intrinsic`
+    when it matches `assets/intrinsic_genes.tsv` for that species.
 - `identity` and `coverage` are percentages. For RGI, `coverage` = Percentage Length of Reference Sequence.
 - `evidence`: AMRFinderPlus `Method`, or RGI `Cut_Off` (`Perfect` / `Strict` / `Loose`).
 - `passes_filter` is `true` for hits that go into presence matrices and plots. `filter_reason` says why a hit
@@ -155,6 +160,27 @@ marker_enrichment, conjugation_genes, amr_genes, taxonomy, replicon`
   n_neither, kappa`
 - **discordant_calls.tsv**: `sample, gene_key, called_by, rgi_name, amrfinder_name, contig, start, end`
 
+### amrrules/ (run_amrrules; docs/MARKERS.md)
+- **amrrules_interpreted.tsv**, **amrrules_genome_summary.tsv**: the AMRrules engine's own outputs, unchanged
+  (AMRrules conventions: `-` = none).
+- **amrrules_markers.tsv**: `sample, drug, drug_class, marker, basis, amrfinder_scope, clinical_category,
+  phenotype, evidence_grade, rule_ids, combo_rules, organism`. Long form of the genome summary: one row per
+  sample x CARD drug (`(all)` = class-level row) x marker. `basis` is `rule non-S`, `no rule` or `rule S`;
+  `amrfinder_scope` is the AMRFinderPlus Scope of the call (`core` / `plus`).
+- **amrrules_coverage.tsv**: `species, amrrules_organism, ruleset, n_rules, n_genomes` (`ruleset` = `none` when
+  AMRrules has no rules for the species: drug mapping only).
+- **card_drugs.tsv**: `drug, aro, drug_class, ancestors, synonyms, components` (CARD ontology used by AMRrules;
+  `ancestors` = all is_a ancestors, `components` = has_part of mixtures).
+- **amrrules_version.txt**: `item, version, url, sha256` of the AMRrules release, RefGene hierarchy and CARD files.
+
+### spn_pbp/ (run_spn_pbp; S. pneumoniae only; docs/MARKERS.md)
+- **spn_pbp_predictions.tsv**: `sample, status, message`, then every field of the CDC predictor JSON verbatim
+  (`pbp1a, pbp2b, pbp2x, penMic, penMeningitis, penNonMeningitis, amxMic, amx, memMic, mem, ctxMic,
+  ctxMeningitis, ctxNonMeningitis, croMic, croMeningitis, croNonMeningitis, cxmMic, cxm`; `NF` = PBP not found).
+- **spn_pbp_calls.tsv**: `sample, antibiotic, mic, context, category` (long form; `context` = `meningitis`,
+  `non-meningitis` or `single`; MIC strings and S/I/R categories as the predictor reports them).
+- **spn_pbp_version.txt**: predictor release tag, URL and sha256.
+
 ## Quality tiers (applied in discover/ from reported metrics, re-checked in qc/ after download)
 1. `excluded` when any of these holds: `atypical == true` (unless `allow_atypical`), `is_mag == true`,
    `ani_status == Failed`, or species ≠ target species.
@@ -194,6 +220,8 @@ run_rgi = true;  card_db = null (card.json or CARD tarball);  card_version = '4.
 rgi_low_quality = true;  rgi_include_loose = false;  rgi_include_nudge = false
 rgi_min_identity = 90;  rgi_min_coverage = 80;  rgi_variant_genus = 'auto'   // auto = genus of params.species
 run_genomad = true;  genomad_db = null;  genomad_splits = 8;  genomad_mode = ''   // '' | --conservative | --relaxed
+run_amrrules = true;  amrrules_version = 'v1.0.1';  amrrules_card_version = '4.0.1';  amrrules_store
+run_spn_pbp = true;  spn_pbp_version = '20260916';  spn_pbp_store
 run_report = true;  report_min_n = 10;  report_bin_years = 5
 run_funcscan = false;  run_poppunk = false;  run_gubbins = false
 ```
@@ -204,8 +232,8 @@ Each track edits only the files it owns and records its process interface in `do
 | Track | Owns |
 |---|---|
 | Retrieval QC | `bin/discover_assemblies.py`, `bin/qc_summary.py`, `bin/fetch_genomes.py` (minimal edits), `modules/discover.nf`, `modules/fetch.nf`, `modules/qc.nf`, `tests/retrieval/`, `docs/tracks/retrieval_qc.md` |
-| Annotation | `modules/amrfinder.nf`, `modules/rgi.nf`, `modules/genomad.nf`, `modules/collate.nf`, `bin/collate_amrfinder.py`, `bin/collate_rgi.py`, `bin/collate_genomad.py`, `bin/amr_locations.py`, `bin/compare_tools.py`, `bin/amrlib.py`, `assets/drug_class_map.tsv`, `assets/gene_aliases.tsv`, `assets/intrinsic_genes.tsv`, `tests/annotation/`, `docs/tracks/annotation.md` |
-| Plotting | `assets/amrplots/**`, `bin/make_report.R`, `assets/marker_sets/`, `modules/report.nf`, `tests/plotting/`, `docs/tracks/plotting.md` |
+| Annotation | `modules/amrfinder.nf`, `modules/rgi.nf`, `modules/genomad.nf`, `modules/collate.nf`, `bin/collate_amrfinder.py`, `bin/collate_rgi.py`, `bin/collate_genomad.py`, `bin/amr_locations.py`, `bin/compare_tools.py`, `bin/amrlib.py`, `modules/amrrules.nf`, `modules/spn_pbp.nf`, `bin/provision_amrrules.py`, `bin/run_amrrules.py`, `bin/provision_spn_pbp.py`, `bin/run_spn_pbp.sh`, `bin/collate_spn_pbp.py`, `assets/drug_class_map.tsv`, `assets/gene_aliases.tsv`, `assets/intrinsic_genes.tsv`, `tests/annotation/`, `docs/tracks/annotation.md` |
+| Plotting | `assets/amrplots/**`, `bin/make_report.R`, `modules/report.nf`, `docs/MARKERS.md`, `tests/plotting/`, `docs/tracks/plotting.md` |
 | Integration | `main.nf`, `nextflow.config`, `conf/*.config`, `README.md`, `run_pipeline.sbatch`, `params.hpc.yaml` |
 
 Each `docs/tracks/<track>.md` lists the process names, their `input:` and `output:` declarations (with emit

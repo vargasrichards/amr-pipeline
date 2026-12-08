@@ -73,9 +73,11 @@ workflow {
         FETCH_METADATA(ch_res)                                   // runs alongside the downloads
         ch_meta  = FETCH_METADATA.out.metadata
         ch_pheno = FETCH_METADATA.out.phenotypes_collapsed
+        ch_ast   = FETCH_METADATA.out.phenotypes            // record-level BV-BRC AST incl. lab MICs
     } else {
         ch_meta  = channel.value([])
         ch_pheno = channel.empty()
+        ch_ast   = channel.empty()
     }
 
     ch_genomes = FETCH_MERGE.out.manifest
@@ -105,10 +107,11 @@ workflow {
                  ANNOTATION.out.rgi_class_presence, ANNOTATION.out.rgi_summary,
                  ANNOTATION.out.genomad_elements, ANNOTATION.out.genomad_summary,
                  ANNOTATION.out.amr_locations,
-                 ANNOTATION.out.gene_concordance, ANNOTATION.out.class_concordance, ANNOTATION.out.discordant_calls)
+                 ANNOTATION.out.gene_concordance, ANNOTATION.out.class_concordance, ANNOTATION.out.discordant_calls,
+                 ch_ast, ANNOTATION.out.amrrules_markers, ANNOTATION.out.amrrules_coverage, ANNOTATION.out.card_drugs,
+                 ANNOTATION.out.spn_pbp_predictions, ANNOTATION.out.spn_pbp_calls)
             .collect()
-        REPORT(ch_tables, file("${projectDir}/assets/amrplots", checkIfExists: true),
-               file("${projectDir}/assets/marker_sets", checkIfExists: true))
+        REPORT(ch_tables, file("${projectDir}/assets/amrplots", checkIfExists: true))
     }
 
     // ---------------------------------------------------------------- optional: nf-core/funcscan

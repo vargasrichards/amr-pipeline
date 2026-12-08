@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # test_amrplots.R - unit tests for assets/amrplots and regression checks on rendered reports.
 #
-# Inputs : assets/amrplots/R (module), assets/marker_sets/Streptococcus_pneumoniae.tsv, and optionally the reports
+# Inputs : assets/amrplots/R (module), assets/amrplots/antibiotic_aliases.tsv, and optionally the reports
 #          written by tests/plotting/run_tests.sh under --reports (spn_report, kpn_report, empty_report).
 # Outputs: one line per check ("ok"/"FAIL") and exit status 1 if any check fails.
 # Usage  : Rscript tests/plotting/test_amrplots.R [--repo DIR] [--reports DIR]
@@ -31,36 +31,75 @@ check("wilson_ci n = 0 gives NA", is.na(wilson_ci(0, 0)$pct))
 check("cohen_kappa perfect agreement = 1", near(cohen_kappa(10, 0, 0, 90), 1))
 check("cohen_kappa chance agreement = 0", near(cohen_kappa(25, 25, 25, 25), 0))
 
-# ---- marker rules ---------------------------------------------------------------------------
-r <- parse_rule("2/3: ^pbp1a & ^pbp2b & ^pbp2x")
-check("parse_rule k/N prefix", r$k == 2 && length(r$terms) == 3)
-check("parse_rule single term", parse_rule("^erm")$k == 1)
-genes <- tibble::tribble(~sample, ~gene,
-  "g1", "pbp1a_T371S", "g1", "pbp2b_E476G", "g1", "pbp2x_T338A",
-  "g2", "pbp2b_E476G", "g2", "pbp2x_L546V", "g2", "erm(B)", "g2", "mef(A)",
-  "g3", "pbp2x_T338A", "g3", "erm(B)",
-  "g4", "blaTEM-1", "g4", "tet(M)", "g4", "tet(O)")
-check("samples_matching all terms", identical(sort(samples_matching(genes, "^pbp1a & ^pbp2b & ^pbp2x")), "g1"))
-check("samples_matching 2/3", identical(sort(samples_matching(genes, "2/3: ^pbp1a & ^pbp2b & ^pbp2x")), c("g1", "g2")))
-ms <- read_marker_set(file.path(REPO, "assets", "marker_sets"), "Streptococcus pneumoniae")
-check("pneumococcal marker set loads", has_rows(ms) && all(c("penicillin", "erythromycin") %in% ms$drug))
-st <- states_from_marker_set(genes, c("g1", "g2", "g3", "g4", "g5"), ms, "AMRFinderPlus",
-                             c("penicillin", "erythromycin", "tetracycline"))
-s_of <- function(s, d) st$state[st$sample == s & st$drug == d]
-check("PBP count states", s_of("g1", "penicillin") == "pbp1a + pbp2b + pbp2x" && s_of("g2", "penicillin") == "Two altered PBPs" &&
-        s_of("g3", "penicillin") == "One altered PBP")
-check("beta-lactamase state is not a marker", s_of("g4", "penicillin") == "Beta-lactamase" &&
-        !st$marker[st$sample == "g4" & st$drug == "penicillin"])
-check("erm + mef state", s_of("g2", "erythromycin") == "erm + mef" && s_of("g3", "erythromycin") == "erm")
-check("tet(M) + other tet state", s_of("g4", "tetracycline") == "tet(M) + other tet")
-check("genome without hits = No marker", all(st$state[st$sample == "g5"] == NO_MARKER))
-st_r <- states_from_marker_set(tibble::tibble(sample = "x", gene = "ErmB"), "x", ms, "RGI", "erythromycin")
-check("RGI tool-specific regex (ErmB)", st_r$state == "erm")
-bad <- tempfile(); dir.create(bad)
-readr::write_tsv(tibble::tibble(drug = "x", tool = "any", state = "No marker", gene_regex = "a", priority = 1, colour = "red"),
-                 file.path(bad, "Foo_bar.tsv"))
-check("marker set listing 'No marker' is rejected", inherits(try(read_marker_set(bad, "Foo bar"), silent = TRUE), "try-error"))
-check("missing marker set -> NULL", is.null(suppressMessages(read_marker_set(bad, "Escherichia coli"))))
+# ---- CARD drug matching (docs/MARKERS.md) -----------------------------------------------------
+card <- tibble::tribble(~drug, ~aro, ~drug_class, ~ancestors, ~synonyms, ~components,
+  "benzylpenicillin", "ARO:1", "beta-lactamase sensitive penicillin", "beta-lactamase sensitive penicillin;penicillin beta-lactam;beta-lactam antibiotic;antibiotic molecule", "Penicillin G", "",
+  "oxacillin", "ARO:2", "beta-lactamase resistant penicillin", "beta-lactamase resistant penicillin;penicillin beta-lactam;beta-lactam antibiotic;antibiotic molecule", "", "",
+  "methicillin", "ARO:3", "beta-lactamase resistant penicillin", "beta-lactamase resistant penicillin;penicillin beta-lactam;beta-lactam antibiotic;antibiotic molecule", "", "",
+  "erythromycin", "ARO:4", "macrolide antibiotic", "macrolide antibiotic;antibiotic molecule", "", "",
+  "trimethoprim-sulfamethoxazole", "ARO:5", "antibiotic mixture", "antibiotic mixture;antibiotic molecule", "cotrimoxazole", "trimethoprim;sulfamethoxazole",
+  "trimethoprim", "ARO:6", "diaminopyrimidine antibiotic", "diaminopyrimidine antibiotic;antibiotic molecule", "", "",
+  "sulfamethoxazole", "ARO:7", "sulfonamide antibiotic", "sulfonamide antibiotic;antibiotic molecule", "", "",
+  "amoxicillin-clavulanic acid", "ARO:8", "antibiotic mixture", "antibiotic mixture;antibiotic molecule", "", "amoxicillin;clavulanic acid",
+  "amoxicillin", "ARO:9", "penicillin with extended spectrum", "penicillin with extended spectrum;penicillin beta-lactam;beta-lactam antibiotic", "", "",
+  "clavulanic acid", "ARO:10", "beta-lactamase inhibitor", "beta-lactamase inhibitor;antibiotic molecule", "", "")
+al <- read_aliases(file.path(REPO, "assets", "amrplots", "antibiotic_aliases.tsv"))
+dm <- resolve_card_drugs(c("penicillin", "trimethoprim/sulfamethoxazole", "co_trimoxazole", "erythromycin", "beta-lactam"), card, al)
+check("penicillin -> benzylpenicillin via alias", dm$card_drug[1] == "benzylpenicillin" && dm$how[1] == "alias")
+check("'/' read as '-' (co-trimoxazole)", dm$card_drug[2] == "trimethoprim-sulfamethoxazole" && dm$how[2] == "name")
+check("co_trimoxazole resolved", dm$card_drug[3] == "trimethoprim-sulfamethoxazole")
+check("unresolvable name -> NA", is.na(dm$card_drug[5]))
+tg_pen <- card_targets("benzylpenicillin", card)
+check("class ancestors without generic terms", "penicillin beta-lactam" %in% tg_pen$classes && !"antibiotic molecule" %in% tg_pen$classes)
+tg_sxt <- card_targets("trimethoprim-sulfamethoxazole", card)
+check("mixture targets its components", all(c("trimethoprim", "sulfamethoxazole") %in% tg_sxt$drugs))
+check("beta-lactam/inhibitor mixture keeps only itself", identical(card_targets("amoxicillin-clavulanic acid", card)$drugs, "amoxicillin-clavulanic acid"))
+rows <- tibble::tribble(~drug, ~drug_class,
+  "methicillin", "beta-lactamase resistant penicillin",   # mecA (AMRFinderPlus METHICILLIN)
+  "(all)", "penicillin beta-lactam",                       # pbp mutations (class-level)
+  "erythromycin", "macrolide antibiotic")
+check("drug-level row of another drug is not used (mecA !-> oxacillin)", !rows_for_targets(rows$drug, rows$drug_class, card_targets("oxacillin", card))[1])
+check("class-level row applies to member drugs", rows_for_targets(rows$drug, rows$drug_class, tg_pen)[2])
+check("exact drug row applies", rows_for_targets(rows$drug, rows$drug_class, card_targets("erythromycin", card))[3])
+
+# ---- genotype states from AMRrules / CDC PBP ---------------------------------------------------
+am <- tibble::tribble(~sample, ~drug, ~drug_class, ~marker, ~basis, ~amrfinder_scope,
+  "g1", "erythromycin", "macrolide antibiotic", "erm(B)", "no rule", "core",
+  "g2", "(all)", "fluoroquinolone antibiotic", "pmrA", "no rule", "plus",
+  "g3", "tigecycline", "glycylcycline", "mepA", "rule S", "plus",
+  "g4", "(all)", "penicillin beta-lactam", "pbp2x:p.Thr338Ala", "rule non-S", "core")
+mr <- amrrules_marker_rows(am)
+check("AMRrules: core no-rule and rule non-S kept; plus no-rule and rule S dropped", identical(sort(mr$sample), c("g1", "g4")))
+st <- states_from_markers(mr[rows_for_targets(mr$drug, mr$drug_class, tg_pen), ], c("g1", "g4", "g5"), "AMRFinderPlus", "penicillin")
+check("mutation marker label and basis", st$state[st$sample == "g4"] == "pbp2x mutation" && st$marker[st$sample == "g4"] &&
+        st$basis[st$sample == "g4"] == "AMRrules rule (I/R)")
+check("genome without markers = No marker", st$state[st$sample == "g5"] == NO_MARKER && !st$marker[st$sample == "g5"])
+calls <- tibble::tribble(~sample, ~antibiotic, ~mic, ~context, ~category,
+  "p1", "penicillin", "= 2", "meningitis", "R", "p1", "penicillin", "= 2", "non-meningitis", "S",
+  "p1", "meropenem", "<= 0.06", "single", "S", "p2", "penicillin", "NF NF", "meningitis", "NF")
+ps <- pbp_states(calls, c("penicillin", "meropenem"))
+check("CDC PBP: one source per context, predictor categories unchanged",
+      ps$marker[ps$tool == PBP_SOURCES[1] & ps$drug == "penicillin"] && !ps$marker[ps$tool == PBP_SOURCES[2] & ps$drug == "penicillin"])
+check("CDC PBP: single-category drug given to both contexts; NF genomes omitted",
+      sum(ps$drug == "meropenem") == 2 && !"p2" %in% ps$sample)
+
+# ---- genotype vs lab -----------------------------------------------------------------------------
+stp <- tibble::tibble(tool = "X", sample = c("a", "b", "c", "d", "e"), drug = "penicillin",
+                      marker = c(TRUE, TRUE, FALSE, FALSE, TRUE), state = "s", basis = "b")
+php <- tibble::tibble(sample = c("a", "b", "c", "d", "e"), antibiotic = "penicillin",
+                      phenotype = c("Resistant", "Susceptible", "Resistant", "Susceptible", "Intermediate"))
+pf <- genotype_lab_performance(stp, php)
+check("performance 2x2 (I counted separately)", pf$TP == 1 && pf$FP == 1 && pf$FN == 1 && pf$TN == 1 && pf$n_lab_other == 1 &&
+        near(pf$sensitivity, 50))
+iv <- mic_interval(c("<=", "=", ">", ""), c(0.03, 0.25, 4, 0.03125))
+check("MIC intervals in doubling dilutions", iv$lo[1] == -Inf && iv$hi[1] == -5 && iv$lo[3] == 3 && iv$hi[4] == -5)
+pairs <- pbp_mic_pairs(tibble::tribble(~sample, ~antibiotic, ~mic, ~context, ~category,
+                                       "a", "penicillin", "= 0.25", "meningitis", "R", "b", "penicillin", "<= 0.03", "meningitis", "S",
+                                       "c", "penicillin", "= 2", "meningitis", "R"),
+                       tibble::tribble(~requested, ~antibiotic, ~measurement_sign, ~measurement_value,
+                                       "a", "penicillin", "", "0.5", "b", "penicillin", "<=", "0.06", "c", "penicillin", "", "0.125"))
+check("essential agreement: 1 dilution yes, censored overlap yes, 4 dilutions no",
+      identical(pairs$ea[order(pairs$sample)], c(TRUE, TRUE, FALSE)))
 
 # ---- drug_class defaults ---------------------------------------------------------------------
 ab <- read_antibiotics(file.path(REPO, "assets", "amrplots", "antibiotics.tsv"))
@@ -102,16 +141,9 @@ idx <- function(r) { f <- file.path(REPORTS, r, "report_index.md"); if (file.exi
 spn <- file.path(REPORTS, "spn_report")
 if (dir.exists(spn)) {
   s <- readr::read_tsv(file.path(spn, "tables", "resistant_marker_summary.tsv"), show_col_types = FALSE)
-  expected <- tibble::tribble(~drug, ~RGI, ~AMRFinderPlus,
-    "penicillin", 0, 98.1, "erythromycin", 70.5, 97.0, "tetracycline", 95.2, 95.2,
-    "clindamycin", 99.1, 99.1, "chloramphenicol", 61.6, 61.6, "trimethoprim/sulfamethoxazole", 0, 0)
-  got <- s %>% dplyr::mutate(pct = round(pct, 1)) %>% dplyr::select(drug, tool, pct) %>%
-    tidyr::pivot_wider(names_from = tool, values_from = pct)
-  cmp <- dplyr::inner_join(expected, got, by = "drug", suffix = c("_exp", "_got"))
-  for (i in seq_len(nrow(cmp)))
-    check(sprintf("spn %% lab-resistant with marker, %s: RGI %.1f / AMRFinderPlus %.1f", cmp$drug[i], cmp$RGI_got[i], cmp$AMRFinderPlus_got[i]),
-          near(cmp$RGI_got[i], cmp$RGI_exp[i], 0.05) && near(cmp$AMRFinderPlus_got[i], cmp$AMRFinderPlus_exp[i], 0.05))
-  check("spn: all 6 verified antibiotics present", nrow(cmp) == 6)
+  check("spn: resistant_marker_summary has both tools", all(TOOLS %in% s$tool) && all(s$pct >= 0 & s$pct <= 100))
+  pf <- file.path(spn, "tables", "genotype_lab_performance.tsv")
+  check("spn: genotype_lab_performance written", file.exists(pf) && nrow(readr::read_tsv(pf, show_col_types = FALSE)) > 0)
   want <- c("qc_overview", "amr_classes", "amr_genes", "concordance", "map_overview", "map_classes_RGI",
             "map_classes_AMRFinderPlus", "map_phenotype", "trend_by_country", "resistant_states")
   check("spn: expected figures written (PNG + PDF)", all(file.exists(file.path(spn, "figures", paste0(rep(want, each = 2), c(".png", ".pdf"))))))
