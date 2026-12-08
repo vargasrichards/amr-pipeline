@@ -1,0 +1,29 @@
+##gff-version 3
+##sequence-region SEQUENCE 1 2100000
+SEQUENCE	GUBBINS	CDS	1592017	1604576	0.000	.	0	node="Node_0->GCA_900000026.1";neg_log_likelihood="14.552461";taxa="  GCA_900000026.1";snp_count="105";
+SEQUENCE	GUBBINS	CDS	1601461	1614663	0.000	.	0	node="Node_0->GCA_900000026.1";neg_log_likelihood="49.399170";taxa="  GCA_900000026.1";snp_count="36";
+SEQUENCE	GUBBINS	CDS	1600143	1613928	0.000	.	0	node="Node_0->GCA_900000029.1";neg_log_likelihood="25.284951";taxa="  GCA_900000029.1";snp_count="60";
+SEQUENCE	GUBBINS	CDS	1496428	1509812	0.000	.	0	node="Node_0->GCA_900000031.1";neg_log_likelihood="37.837480";taxa="  GCA_900000031.1";snp_count="42";
+SEQUENCE	GUBBINS	CDS	1487374	1497534	0.000	.	0	node="Node_0->GCA_900000032.1";neg_log_likelihood="35.129357";taxa="  GCA_900000032.1";snp_count="102";
+SEQUENCE	GUBBINS	CDS	1296510	1299815	0.000	.	0	node="Node_0->GCA_900000036.1";neg_log_likelihood="18.997817";taxa="  GCA_900000036.1";snp_count="87";
+SEQUENCE	GUBBINS	CDS	348122	358090	0.000	.	0	node="Node_0->GCA_900000036.1";neg_log_likelihood="19.232577";taxa="  GCA_900000036.1";snp_count="24";
+SEQUENCE	GUBBINS	CDS	1526237	1535425	0.000	.	0	node="Node_0->GCA_900000036.1";neg_log_likelihood="35.459576";taxa="  GCA_900000036.1";snp_count="105";
+SEQUENCE	GUBBINS	CDS	1605465	1620213	0.000	.	0	node="Node_0->GCA_900000038.1";neg_log_likelihood="47.521487";taxa="  GCA_900000038.1";snp_count="99";
+SEQUENCE	GUBBINS	CDS	1188701	1196171	0.000	.	0	node="Node_0->GCA_900000038.1";neg_log_likelihood="17.595820";taxa="  GCA_900000038.1";snp_count="69";
+SEQUENCE	GUBBINS	CDS	1365135	1378657	0.000	.	0	node="Node_0->GCA_900000038.1";neg_log_likelihood="44.130120";taxa="  GCA_900000038.1";snp_count="78";
+SEQUENCE	GUBBINS	CDS	1583820	1589852	0.000	.	0	node="Node_0->Node_1";neg_log_likelihood="32.080194";taxa="  GCA_900000036.1 GCA_900000032.1";snp_count="87";
+SEQUENCE	GUBBINS	CDS	1611719	1620641	0.000	.	0	node="Node_0->Node_2";neg_log_likelihood="44.934578";taxa="  GCA_900000040.1 GCA_900000039.1 GCA_900000038.1";snp_count="45";
+SEQUENCE	GUBBINS	CDS	1702369	1713739	0.000	.	0	node="Node_0->Node_3";neg_log_likelihood="41.316480";taxa="  GCA_900000039.1 GCA_900000038.1";snp_count="42";
+SEQUENCE	GUBBINS	CDS	1600124	1603517	0.000	.	0	node="Node_0->Node_4";neg_log_likelihood="14.019375";taxa="  GCA_900000033.1 GCA_900000038.1 GCA_900000032.1";snp_count="117";
+SEQUENCE	GUBBINS	CDS	490802	497872	0.000	.	0	node="Node_0->Node_5";neg_log_likelihood="14.296375";taxa="  GCA_900000032.1 GCA_900000033.1 GCA_900000037.1";snp_count="24";
+SEQUENCE	GUBBINS	CDS	1600189	1609721	0.000	.	0	node="Node_0->Node_5";neg_log_likelihood="41.295873";taxa="  GCA_900000034.1";snp_count="117";
+SEQUENCE	GUBBINS	CDS	488357	496880	0.000	.	0	node="Node_0->Node_5";neg_log_likelihood="28.483634";taxa="  GCA_900000040.1 GCA_900000039.1";snp_count="114";
+SEQUENCE	GUBBINS	CDS	1573432	1578531	0.000	.	0	node="Node_0->Node_6";neg_log_likelihood="13.131197";taxa="  GCA_900000027.1";snp_count="54";
+SEQUENCE	GUBBINS	CDS	760901	772368	0.000	.	0	node="Node_0->Node_6";neg_log_likelihood="43.562783";taxa="  GCA_900000038.1 GCA_900000034.1";snp_count="81";
+SEQUENCE	GUBBINS	CDS	779445	791811	0.000	.	0	node="Node_0->Node_8";neg_log_likelihood="19.210526";taxa="  GCA_900000028.1";snp_count="102";
+SEQUENCE	GUBBINS	CDS	1594786	1600138	0.000	.	0	node="Node_0->Node_9";neg_log_likelihood="46.647290";taxa="  GCA_900000035.1 GCA_900000029.1 GCA_900000030.1";snp_count="108";
+SEQUENCE	GUBBINS	CDS	1595842	1605163	0.000	.	0	node="Node_0->Node_10";neg_log_likelihood="20.247943";taxa="  GCA_900000039.1 GCA_900000026.1";snp_count="39";
+SEQUENCE	GUBBINS	CDS	1618176	1631736	0.000	.	0	node="Node_0->Node_11";neg_log_likelihood="43.833661";taxa="  GCA_900000039.1 GCA_900000027.1";snp_count="102";
+SEQUENCE	GUBBINS	CDS	1481379	1484852	0.000	.	0	node="Node_0->Node_12";neg_log_likelihood="33.828484";taxa="  GCA_900000035.1 GCA_900000029.1";snp_count="63";
+SEQUENCE	GUBBINS	CDS	1606032	1615377	0.000	.	0	node="Node_0->Node_13";neg_log_likelihood="14.977484";taxa="  GCA_900000029.1 GCA_900000037.1";snp_count="45";
+SEQUENCE	GUBBINS	CDS	1599485	1610542	0.000	.	0	node="Node_0->Node_13";neg_log_likelihood="40.386796";taxa="  GCA_900000030.1";snp_count="18";

@@ -97,23 +97,6 @@ workflow {
     // ---------------------------------------------------------------- 4. AMRFinderPlus + RGI + geNomad + collation
     ANNOTATION(ch_pass, GENOME_QC.out.pass)
 
-    // ---------------------------------------------------------------- 5. report
-    if (params.run_report) {
-        ch_tables = channel.empty()
-            .mix(ch_cand.filter { f -> f }, GENOME_QC.out.summary, ch_meta.filter { f -> f }, ch_pheno,
-                 ANNOTATION.out.amrfinder_hits, ANNOTATION.out.amrfinder_presence,
-                 ANNOTATION.out.amrfinder_class_presence, ANNOTATION.out.amrfinder_summary,
-                 ANNOTATION.out.rgi_hits, ANNOTATION.out.rgi_presence,
-                 ANNOTATION.out.rgi_class_presence, ANNOTATION.out.rgi_summary,
-                 ANNOTATION.out.genomad_elements, ANNOTATION.out.genomad_summary,
-                 ANNOTATION.out.amr_locations,
-                 ANNOTATION.out.gene_concordance, ANNOTATION.out.class_concordance, ANNOTATION.out.discordant_calls,
-                 ch_ast, ANNOTATION.out.amrrules_markers, ANNOTATION.out.amrrules_coverage, ANNOTATION.out.card_drugs,
-                 ANNOTATION.out.spn_pbp_predictions, ANNOTATION.out.spn_pbp_calls)
-            .collect()
-        REPORT(ch_tables, file("${projectDir}/assets/amrplots", checkIfExists: true))
-    }
-
     // ---------------------------------------------------------------- optional: nf-core/funcscan
     if (params.run_funcscan) {
         ch_sheet = ch_pass
@@ -122,6 +105,9 @@ workflow {
                          storeDir: "${params.outdir}/funcscan_run")
         FUNCSCAN(ch_sheet, file(params.funcscan_params, checkIfExists: true), file(params.funcscan_config, checkIfExists: true))
     }
+
+    ch_lineage_tables = channel.empty()   // lineages/{sample_lineages,cluster_summary}.tsv for REPORT
+    ch_gubbins_tables = channel.empty()   // gubbins/<cluster>/<cluster>.{per_branch_statistics.csv,recombination_predictions.gff}
 
     // ---------------------------------------------------------------- optional: PopPUNK per species -> SKA2 -> Gubbins per lineage
     if (params.run_poppunk) {
@@ -174,6 +160,7 @@ workflow {
 
         ch_lin = POPPUNK_ASSIGN.out.lineages.mix(POPPUNK_DENOVO.out.lineages).map { _m, f -> f }.collect(sort: true)
         MAKE_CLUSTERS(ch_lin, GENOME_QC.out.summary)
+        ch_lineage_tables = MAKE_CLUSTERS.out.samples.mix(MAKE_CLUSTERS.out.summary)
 
         if (params.run_gubbins) {
             ch_clusters = MAKE_CLUSTERS.out.membership
@@ -189,7 +176,26 @@ workflow {
                 }
             SKA_ALIGN(ch_clusters)
             GUBBINS(SKA_ALIGN.out.aln)
+            ch_gubbins_tables = GUBBINS.out.stats.mix(GUBBINS.out.gff).map { _m, f -> f }
         }
+    }
+
+    // ---------------------------------------------------------------- 5. report (after the optional PopPUNK / Gubbins branches, whose tables it plots)
+    if (params.run_report) {
+        ch_tables = channel.empty()
+            .mix(ch_cand.filter { f -> f }, GENOME_QC.out.summary, ch_meta.filter { f -> f }, ch_pheno,
+                 ANNOTATION.out.amrfinder_hits, ANNOTATION.out.amrfinder_presence,
+                 ANNOTATION.out.amrfinder_class_presence, ANNOTATION.out.amrfinder_summary,
+                 ANNOTATION.out.rgi_hits, ANNOTATION.out.rgi_presence,
+                 ANNOTATION.out.rgi_class_presence, ANNOTATION.out.rgi_summary,
+                 ANNOTATION.out.genomad_elements, ANNOTATION.out.genomad_summary,
+                 ANNOTATION.out.amr_locations,
+                 ANNOTATION.out.gene_concordance, ANNOTATION.out.class_concordance, ANNOTATION.out.discordant_calls,
+                 ch_ast, ANNOTATION.out.amrrules_markers, ANNOTATION.out.amrrules_coverage, ANNOTATION.out.card_drugs,
+                 ANNOTATION.out.spn_pbp_predictions, ANNOTATION.out.spn_pbp_calls,
+                 ch_lineage_tables, ch_gubbins_tables)
+            .collect()
+        REPORT(ch_tables, file("${projectDir}/assets/amrplots", checkIfExists: true))
     }
 
     onComplete:

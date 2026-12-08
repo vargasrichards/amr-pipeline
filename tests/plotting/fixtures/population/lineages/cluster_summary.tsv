@@ -1,0 +1,5 @@
+cluster	species	n_total	n_used	subsampled	reference	status
+Streptococcus_pneumoniae__GPSC1	Streptococcus pneumoniae	25	25	no	GCA_900000001.1	run
+Streptococcus_pneumoniae__GPSC2	Streptococcus pneumoniae	15	15	no	GCA_900000026.1	run
+Streptococcus_pneumoniae__GPSC3	Streptococcus pneumoniae	12	12	no	GCA_900000041.1	run
+Streptococcus_pneumoniae__PP7	Streptococcus pneumoniae	8	0	no		skipped_n<10

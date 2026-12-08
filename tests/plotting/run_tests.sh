@@ -30,6 +30,9 @@ else
 fi
 Rscript "$REPO/bin/make_report.R" --outdir "$HERE/fixtures/kpn" --report-dir "$OUT/kpn_report" 2>&1 \
   | tee "$OUT/kpn_report.log" | tail -n 1
+python3 "$HERE/make_population_fixture.py" --out "$HERE/fixtures/population" > /dev/null   # synthetic, deterministic
+Rscript "$REPO/bin/make_report.R" --outdir "$HERE/fixtures/population" --report-dir "$OUT/population_report" \
+  --species "Streptococcus pneumoniae" 2>&1 | tee "$OUT/population_report.log" | tail -n 1
 Rscript "$REPO/bin/make_report.R" --outdir "$OUT/empty_in" --report-dir "$OUT/empty_report" 2>&1 \
   | tee "$OUT/empty_report.log" | tail -n 1
 if [[ -d "$REPO/tests/data/qc" ]]; then   # Retrieval QC track example outputs (discover/, qc/, metadata/)

@@ -1,0 +1,49 @@
+# ESKAPE preset: Enterobacter hormaechei. Launch from its own run directory (Nextflow cache and lock are per launch dir):
+#   mkdir -p ~/amr_run/ent && cd ~/amr_run/ent
+#   cp $PIPELINE_DIR/conf/eskape/ent.yaml params.yaml      # edit paths if your layout differs
+#   python3 $PIPELINE_DIR/bin/fetch_reference.py GCF_019048245.1 ~/db/reference/GCF_019048245.1.fna.gz   # once
+#   PIPELINE_DIR=$PIPELINE_DIR sbatch $PIPELINE_DIR/run_pipeline.sbatch params.yaml
+# NCBI lists 21,931 Enterobacter hormaechei assemblies (GCA and GCF counted separately; 8 Dec 2026). Start with the pilot
+# (max_genomes: 200), check pipeline_info/trace.tsv, then set max_genomes: 0 and relaunch with -resume.
+# All options: nextflow.config; schemas: docs/CONTRACT.md; presets: conf/eskape/README.md
+
+species: 'Enterobacter hormaechei'
+outdir: /home/lsh2503120/amr_run/ent/results
+genome_store: /home/lsh2503120/amr_run/genome_store     # shared across species; resumable
+
+# ---- selection (docs/CONTRACT.md quality tiers)
+min_tier: medium_high
+include_unassessed: false
+max_genomes: 200                 # pilot; 0 = every selected assembly
+
+# ---- fast QC
+checkm2_mode: missing
+skani_reference: /home/lsh2503120/db/reference/GCF_019048245.1.fna.gz   # FDAARGOS 1433 (type material, complete; RefSeq reference)
+# 'E' of ESKAPE = Enterobacter spp.; E. hormaechei is the most common clinical member of the E. cloacae complex.
+# AMRFinderPlus has no E. hormaechei organism; NCBI's Enterobacter_cloacae organism covers the complex.
+amrfinder_organism: Enterobacter_cloacae
+# other complex members (E. cloacae GCF_000025565.1, E. roggenkampii GCF_001729805.1, E. kobei, E. asburiae ...)
+# need their own params file: species, skani_reference and (asburiae) amrfinder_organism: Enterobacter_asburiae.
+
+# ---- databases (pinned, shared by all species)
+amrfinder_db: /home/lsh2503120/db/amrfinder
+card_db: /home/lsh2503120/db/card/broadstreet-v4.0.2.tar.bz2
+genomad_db: /home/lsh2503120/databases/genomad_db
+genomad_splits: 8
+
+# ---- NCBI rate budget: total over ALL concurrently downloading runs (<=5 req/s, <=10 with NCBI_API_KEY).
+# Two species downloading at once -> 2 each.
+ncbi_rps: 4
+download_parallel: 3
+download_shards: 20
+internet_executor: local
+
+qc_batch_size: 250
+annot_batch_size: 50
+
+# ---- population structure: no published PopPUNK DB for Enterobacter -> de novo clustering (poppunk_denovo: true)
+run_poppunk: true
+poppunk_db_store: /home/lsh2503120/databases/poppunk
+poppunk_denovo: true                # needs >= poppunk_denovo_min (50) QC-pass genomes
+run_gubbins: false               # true: SKA2 + Gubbins per lineage with >= 10 genomes (days for large lineages; REPORT waits for it)
+run_funcscan: false

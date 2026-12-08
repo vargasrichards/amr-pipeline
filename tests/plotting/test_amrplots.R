@@ -135,6 +135,48 @@ ph <- read_phenotypes(p$phenotypes)
 check("read_phenotypes lower-cases antibiotics and drops conflicts", nrow(ph) == 1 && ph$antibiotic == "penicillin")
 check("figure functions skip on NULL input", is.null(suppressMessages(plot_qc_overview(NULL, NULL))) &&
         is.null(suppressMessages(plot_mge_overview(NULL, NULL, NULL))) && is.null(suppressMessages(plot_concordance(NULL, NULL))))
+check("new figure functions skip on NULL input", is.null(suppressMessages(plot_lineages(NULL))) &&
+        is.null(suppressMessages(plot_recombination(NULL))) && is.null(suppressMessages(plot_mge_genomes(NULL, NULL, NULL))) &&
+        is.null(suppressMessages(plot_isolates_resistance(list(), NULL))))
+
+# ---- S/R calls, lineages, Gubbins parsers, replicon-track choice -------------------------------
+st <- tibble::tibble(tool = "AMRFinderPlus", sample = c("a", "b", "c", "d"), drug = "erythromycin",
+                     state = c("erm", "No marker", "erm", "No marker"), marker = c(TRUE, FALSE, TRUE, FALSE))
+ph <- tibble::tibble(sample = c("a", "b", "c"), antibiotic = "erythromycin", phenotype = c("Susceptible", "Resistant", "Intermediate"))
+rc <- resistance_calls(st, ph)
+check("calls: lab call wins, else prediction", identical(rc$call, c("S", "R", "I/NS", "S")) &&
+        identical(rc$basis, c("lab", "lab", "lab", "predicted")) && identical(rc$predicted, c("R", "S", "R", "S")))
+check("calls: counts sum to isolates", sum(call_counts(rc)$n) == 4)
+check("representative drug per called class", identical(representative_drugs(
+  list(T = tibble::tibble(sample = "a", macrolide = 1L, other = 1L, phenicol = 0L)),
+  tibble::tibble(antibiotic = c("erythromycin", "azithromycin"), drug_class = c("macrolide", "macrolide"))), "erythromycin"))
+lt <- tempfile(fileext = ".tsv")
+writeLines(c("sample\tspecies\tpoppunk_cluster\texternal_scheme\texternal_cluster\tmode\tcluster",
+             "s1\tX\t3\tGPSC\t31\tassign\tX__GPSC31", "s2\tX\t9\t\t\tdenovo\tX__PP9", "s3\tX\t\t\t\tassign\t"), lt)
+ln <- read_sample_lineages(lt)
+check("lineage label: external, else PP<cluster>, else NA", identical(ln$lineage, c("GPSC31", "PP9", NA)))
+gd <- tempfile(); dir.create(file.path(gd, "gubbins", "X__GPSC31"), recursive = TRUE)
+writeLines(c(paste("Node", "Total SNPs", "Number of SNPs Inside Recombinations", "Number of SNPs Outside Recombinations",
+                   "Number of Recombination Blocks", "Bases in Recombinations Including Gaps",
+                   "Cumulative Bases in Recombinations Including Gaps", "Bases in Recombinations Excluding Gaps",
+                   "Cumulative Bases in Recombinations Excluding Gaps", "r/m", "rho/theta", "Genome Length",
+                   "Bases in Clonal Frame", sep = "\t"),
+             paste("s1", 30, 20, 10, 2, 5000, 5000, 4800, 4800, 2, 0.2, 100000, 95000, sep = "\t"),
+             paste("Node_1", 15, 0, 15, 0, 0, 0, 0, 0, 0, 0, 100000, 100000, sep = "\t")),
+           file.path(gd, "gubbins", "X__GPSC31", "X__GPSC31.per_branch_statistics.csv"))
+writeLines(c("##gff-version 3", "##sequence-region SEQUENCE 1 100000",
+             'SEQUENCE\tGUBBINS\tCDS\t1000\t3500\t0.000\t.\t0\tnode="Node_1->s1";neg_log_likelihood="12.5";taxa="  s1 s2";snp_count="20";'),
+           file.path(gd, "gubbins", "X__GPSC31", "X__GPSC31.recombination_predictions.gff"))
+g <- load_gubbins(gd); rs <- recombination_summary(g)
+check("gubbins: tab-separated stats parsed, r/m = inside / outside", rs$n_genomes == 1 && rs$snps_in == 20 &&
+        rs$snps_out == 25 && near(rs$r_m, 0.8))
+check("gubbins: GFF block, taxa count and alignment length", nrow(g$blocks) == 1 && g$blocks$n_taxa == 2 &&
+        g$blocks$aln_length == 1e5 && g$blocks$node == "Node_1->s1" && cluster_label("X__GPSC31") == "GPSC31")
+dn <- recombination_density(g$blocks, 10)
+check("gubbins: density counts the block in its bin only", sum(dn$blocks) == 1 && dn$blocks[1] == 1)
+el <- tibble::tibble(sample = c("c1", "c1", "d1"), contig = c("chr", "p1", "x"), element_class = c("provirus", "plasmid", "plasmid"))
+check("tracks: one non-MGE contig qualifies, drafts do not",
+      identical(complete_genomes(el, NULL, tibble::tibble(sample = c("c1", "d1"), n_contigs = c(2, 40))), "c1"))
 
 # ---- rendered reports ------------------------------------------------------------------------
 idx <- function(r) { f <- file.path(REPORTS, r, "report_index.md"); if (file.exists(f)) readLines(f) else NULL }
@@ -155,6 +197,19 @@ if (dir.exists(kpn)) {
   check("kpn: concordance skipped (one tool)", any(grepl("^\\| concordance \\| skipped", idx("kpn_report"))))
   loc <- readr::read_tsv(file.path(REPO, "tests", "plotting", "fixtures", "kpn", "mge_amr", "amr_locations.tsv"), show_col_types = FALSE)
   check("kpn: blaKPC-14 located on a plasmid", loc$location[loc$gene == "blaKPC-14"] == "plasmid")
+}
+pop <- file.path(REPORTS, "population_report")
+if (dir.exists(pop)) {
+  want <- c("mge_genomes", "isolates_resistance", "lineages", "recombination", "mge_replicons")
+  check("population: new figures written (PNG + PDF)",
+        all(file.exists(file.path(pop, "figures", paste0(rep(want, each = 2), c(".png", ".pdf"))))))
+  stg <- readr::read_tsv(file.path(pop, "tables", "isolate_stages.tsv"), show_col_types = FALSE)
+  check("population: stages (60 QC pass, 60 with a lineage, 40 in Gubbins clusters)",
+        stg$n[stg$stage == "QC pass"] == 60 && stg$n[stg$stage == "PopPUNK lineage"] == 60 && stg$n[stg$stage == "Gubbins"] == 40)
+  rsum <- readr::read_tsv(file.path(pop, "tables", "recombination_summary.tsv"), show_col_types = FALSE)
+  check("population: two Gubbins clusters summarised", nrow(rsum) == 2 && identical(as.numeric(rsum$n_genomes), c(25, 15)))
+  fl <- readr::read_tsv(file.path(pop, "tables", "mge_genome_flags.tsv"), show_col_types = FALSE)
+  check("population: mge_genomes covers every genome", nrow(fl) == 60)
 }
 emp <- file.path(REPORTS, "empty_report")
 if (dir.exists(emp)) check("empty input: index written, no figures", file.exists(file.path(emp, "report_index.md")) &&

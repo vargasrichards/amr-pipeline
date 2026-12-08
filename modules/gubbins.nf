@@ -52,6 +52,7 @@ process GUBBINS {
     output:
     tuple val(meta), path("${meta.id}.final_tree.tre"),               emit: tree
     tuple val(meta), path("${meta.id}.recombination_predictions.gff"), emit: gff
+    tuple val(meta), path("${meta.id}.per_branch_statistics.csv"),    emit: stats
     path "${meta.id}.*",                                              emit: all
 
     script:
@@ -64,5 +65,6 @@ process GUBBINS {
     """
     echo '(a,b);' > ${meta.id}.final_tree.tre
     echo '##gff-version 3' > ${meta.id}.recombination_predictions.gff
+    printf 'Node\\tTotal SNPs\\tNumber of SNPs Inside Recombinations\\tNumber of SNPs Outside Recombinations\\tNumber of Recombination Blocks\\tr/m\\n' > ${meta.id}.per_branch_statistics.csv
     """
 }

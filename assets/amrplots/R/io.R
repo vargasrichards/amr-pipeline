@@ -28,7 +28,9 @@ CONTRACT_TABLES <- c(
   amrrules_coverage = "amrrules/amrrules_coverage.tsv",
   card_drugs = "amrrules/card_drugs.tsv",
   spn_pbp_predictions = "spn_pbp/spn_pbp_predictions.tsv",
-  spn_pbp_calls = "spn_pbp/spn_pbp_calls.tsv")
+  spn_pbp_calls = "spn_pbp/spn_pbp_calls.tsv",
+  sample_lineages = "lineages/sample_lineages.tsv",
+  cluster_summary = "lineages/cluster_summary.tsv")
 
 #' Find the CONTRACT tables below a directory
 #'
@@ -170,7 +172,8 @@ read_concordance <- function(path) {
 #' @param outdir pipeline output directory (or a flat directory of staged tables)
 #' @param fix_us_georgia apply the optional "Georgia" (US state) metadata cleaner
 #' @return named list: paths, metadata, phenotypes, candidates, qc, hits (list by tool), presence and
-#'   class_presence (lists by tool), elements, genomad_summary, locations, class_conc, gene_conc, discordant.
+#'   class_presence (lists by tool), elements, genomad_summary, locations, class_conc, gene_conc, discordant,
+#'   AMRrules / CDC PBP tables, lineages (PopPUNK), cluster_summary and gubbins (load_gubbins(); optional).
 #'   Absent tables are NULL (absent tools are missing from the per-tool lists).
 load_outdir <- function(outdir, fix_us_georgia = FALSE) {
   p <- locate_tables(outdir)
@@ -196,7 +199,10 @@ load_outdir <- function(outdir, fix_us_georgia = FALSE) {
     amrrules_coverage = read_tsv_chr(p$amrrules_coverage),
     card_drugs = read_tsv_chr(p$card_drugs),
     spn_pbp_predictions = read_tsv_chr(p$spn_pbp_predictions),
-    spn_pbp_calls = read_tsv_chr(p$spn_pbp_calls))
+    spn_pbp_calls = read_tsv_chr(p$spn_pbp_calls),
+    lineages = read_sample_lineages(p$sample_lineages),
+    cluster_summary = read_cluster_summary(p$cluster_summary),
+    gubbins = load_gubbins(outdir))
 }
 
 #' Genome universe of one tool: samples of its presence matrix, else of its hits

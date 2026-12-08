@@ -41,7 +41,11 @@ spn_pbp/    per_genome/<sample>.pbp.json  spn_pbp_predictions.tsv  spn_pbp_calls
 report/     figures/*.png + *.pdf  tables/*.tsv  report_index.md
 pipeline_info/
 ```
-(funcscan/, poppunk/, lineages/ and gubbins/ keep their current layout; they are optional.)
+(funcscan/, poppunk/, lineages/ and gubbins/ keep their current layout; they are optional. REPORT reads
+`lineages/sample_lineages.tsv` (`sample, species, poppunk_cluster, external_scheme, external_cluster, mode, cluster`),
+`lineages/cluster_summary.tsv` and, per Gubbins cluster, `gubbins/<cluster>/<cluster>.per_branch_statistics.csv`
+(tab-separated, Gubbins 3.x columns) and `<cluster>.recombination_predictions.gff`; with `run_gubbins` REPORT waits for
+every Gubbins job.)
 
 ## Schemas
 

@@ -1,0 +1,44 @@
+# ESKAPE preset: Acinetobacter baumannii. Launch from its own run directory (Nextflow cache and lock are per launch dir):
+#   mkdir -p ~/amr_run/aba && cd ~/amr_run/aba
+#   cp $PIPELINE_DIR/conf/eskape/aba.yaml params.yaml      # edit paths if your layout differs
+#   python3 $PIPELINE_DIR/bin/fetch_reference.py GCF_009035845.1 ~/db/reference/GCF_009035845.1.fna.gz   # once
+#   PIPELINE_DIR=$PIPELINE_DIR sbatch $PIPELINE_DIR/run_pipeline.sbatch params.yaml
+# NCBI lists 77,139 Acinetobacter baumannii assemblies (GCA and GCF counted separately; 8 Dec 2026). Start with the pilot
+# (max_genomes: 200), check pipeline_info/trace.tsv, then set max_genomes: 0 and relaunch with -resume.
+# All options: nextflow.config; schemas: docs/CONTRACT.md; presets: conf/eskape/README.md
+
+species: 'Acinetobacter baumannii'
+outdir: /home/lsh2503120/amr_run/aba/results
+genome_store: /home/lsh2503120/amr_run/genome_store     # shared across species; resumable
+
+# ---- selection (docs/CONTRACT.md quality tiers)
+min_tier: medium_high
+include_unassessed: false
+max_genomes: 200                 # pilot; 0 = every selected assembly
+
+# ---- fast QC
+checkm2_mode: missing
+skani_reference: /home/lsh2503120/db/reference/GCF_009035845.1.fna.gz   # ATCC 19606 (type strain, complete; NCBI type material and RefSeq reference)
+
+# ---- databases (pinned, shared by all species)
+amrfinder_db: /home/lsh2503120/db/amrfinder
+card_db: /home/lsh2503120/db/card/broadstreet-v4.0.2.tar.bz2
+genomad_db: /home/lsh2503120/databases/genomad_db
+genomad_splits: 8
+
+# ---- NCBI rate budget: total over ALL concurrently downloading runs (<=5 req/s, <=10 with NCBI_API_KEY).
+# Two species downloading at once -> 2 each.
+ncbi_rps: 4
+download_parallel: 3
+download_shards: 20
+internet_executor: local
+
+qc_batch_size: 250
+annot_batch_size: 50
+
+# ---- population structure: published PopPUNK DB Acinetobacter_baumannii v1 (8,263 isolates)
+run_poppunk: true
+poppunk_db_store: /home/lsh2503120/databases/poppunk
+poppunk_denovo: false
+run_gubbins: false               # true: SKA2 + Gubbins per lineage with >= 10 genomes (days for large lineages; REPORT waits for it)
+run_funcscan: false

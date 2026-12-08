@@ -7,7 +7,7 @@
 report_defaults <- function() list(
   species = NULL, min_n = 10, bin_years = 5, min_year = 1990, min_res = 5, min_genomes_map = 20,
   min_tested_map = 10, top_genes = 30, top_discordant = 20, top_k_states = 5, max_countries = 12,
-  map_classes = 6, max_track_genomes = 3, fix_us_georgia = FALSE,
+  map_classes = 6, max_track_genomes = 6, top_lineages = 20, max_call_drugs = 12, fix_us_georgia = FALSE,
   min_completeness = 90, max_contamination = 5)
 
 #' New report context (records written figures and tables for the index)
@@ -125,9 +125,18 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
   # ---- mobile elements -----------------------------------------------------------------------
   emit_figure(ctx, "mge_overview", plot_mge_overview(d$elements, d$genomad_summary, d$locations), 7.2, 5,
               "geNomad elements per genome by class; plasmid length distribution; AMRFinderPlus genes by drug class and location.")
+  trk <- if (has_rows(d$elements)) complete_genomes(d$elements, d$metadata, d$qc, o$max_track_genomes, d$locations) else character()
   emit_figure(ctx, "mge_replicons", plot_replicon_tracks(d$elements, d$locations, d$qc, d$metadata, o$max_track_genomes), 7.2,
-              function(p) 1.6 + 1.0 * o$max_track_genomes + 0.3 * sum(d$elements$element_class != "provirus" & d$elements$sample %in% complete_genomes(d$elements, d$metadata, d$qc, o$max_track_genomes)),
-              "Complete genomes: chromosome with proviruses and AMR genes; plasmid and virus contigs with AMR genes.")
+              function(p) 1.6 + 1.0 * length(trk) + 0.3 * sum(d$elements$element_class != "provirus" & d$elements$sample %in% trk),
+              sprintf("Up to %d single-chromosome assemblies (complete, or one non-MGE contig), those with AMR genes on MGEs first: chromosome with proviruses and AMR genes; plasmid and virus contigs with AMR genes. Every genome is summarised in mge_genomes.", o$max_track_genomes))
+  flags <- if (has_rows(d$elements) || has_rows(d$genomad_summary)) mge_genome_flags(d$elements, d$genomad_summary, d$locations) else NULL
+  n_gl <- if (has_rows(d$locations) && has_rows(flags)) min(25, dplyr::n_distinct(d$locations$gene[d$locations$sample %in% flags$sample])) else 0
+  n_ll <- if (has_rows(d$lineages) && has_rows(flags)) min(15, dplyr::n_distinct(d$lineages$lineage[d$lineages$sample %in% flags$sample & !is.na(d$lineages$lineage)])) else 0
+  emit_figure(ctx, "mge_genomes", plot_mge_genomes(d$elements, d$genomad_summary, d$locations, d$lineages), 7.2,
+              function(p) max(2.4, (if (n_ll) max(1.8, 0.6 + 0.2 * n_ll) else 1.8) + (if (n_gl) 0.9 + 0.15 * n_gl else 0)),
+              "All genomes analysed by geNomad: % carrying >= 1 plasmid, provirus or virus and % with an AMR gene on an MGE (Wilson 95%); the same by PopPUNK lineage (with lineages); share of each common AMR gene's copies by location (gene (genomes carrying it); AMRFinderPlus when present).")
+  emit_table(ctx, "mge_genome_flags", flags, "Per genome: >= 1 plasmid / provirus / virus, AMR genes on MGEs vs chromosome (location tool).")
+  emit_table(ctx, "amr_gene_locations", if (has_rows(flags)) amr_gene_locations(d$locations, flags$sample, Inf) else NULL, "Per AMR gene: copies by location and genomes carrying it, over all genomes analysed by geNomad.")
   if (has_rows(d$locations)) emit_table(ctx, "amr_location_counts", dplyr::count(d$locations, tool, location, drug_class), "AMR hits per tool x location x drug class.")
 
   # ---- maps ----------------------------------------------------------------------------------
@@ -170,6 +179,34 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
   if (has_rows(pairs))
     emit_figure(ctx, "pbp_mic_agreement", pbp_mic_plot(pairs, ab), 7.2, function(p) 1.0 + 2.2 * ceiling(dplyr::n_distinct(p$data$drug) / 3),
                 "CDC PBP predicted vs laboratory MIC (counts); blue = within one doubling dilution.")
+  # ---- isolates processed and S/R calls (lab where known, else genotype prediction) ----------------
+  cdrugs <- call_drugs(d, ab, drugs, pbp_drugs, o$min_n, o$max_call_drugs)
+  cstates <- if (length(cdrugs) && (length(tools) || length(pbp_drugs))) {
+    if (setequal(cdrugs, drugs) && has_rows(states)) states else genotype_states(d, cdrugs, ab, aliases, o$top_k_states)
+  } else NULL
+  calls <- resistance_calls(cstates, d$phenotypes)
+  cnt <- call_counts(calls)
+  emit_figure(ctx, "isolates_resistance", plot_isolates_resistance(d, cnt, ab), 7.2,
+              function(p) max(2.6, 1.1 + 0.28 * (if (has_rows(cnt)) dplyr::n_distinct(cnt$drug) else 6)),
+              "Isolates reaching each pipeline stage (discovered = one per BioSample); per antibiotic and genotype source, isolates called R / I-NS / S: the laboratory phenotype where one exists, otherwise the genotype prediction (marker present = R; docs/MARKERS.md).")
+  emit_table(ctx, "isolate_stages", isolate_funnel(d), "Isolates per pipeline stage.")
+  emit_table(ctx, "resistance_calls", calls, "Per source x isolate x antibiotic: lab call, genotype prediction, call used (lab if known) and its basis.")
+  emit_table(ctx, "resistance_call_counts", cnt, "Isolates per source x antibiotic x call (lab or predicted).")
+
+  # ---- population structure: PopPUNK lineages and Gubbins recombination -----------------------------
+  lin_cp <- d$class_presence[[intersect(c("AMRFinderPlus", "RGI"), names(d$class_presence))[1] %||% ""]]
+  n_lin <- if (has_rows(d$lineages)) min(o$top_lineages, dplyr::n_distinct(stats::na.omit(d$lineages$lineage))) else 0
+  emit_figure(ctx, "lineages", plot_lineages(d$lineages, calls, lin_cp, ab, o$top_lineages), 7.2,
+              function(p) 1.6 + 0.17 * n_lin,
+              sprintf("PopPUNK lineages (external designation, else PP<cluster>), %d largest: genomes; %% isolates R or I per antibiotic (lab call where known, else %s prediction); %% genomes with each drug class.",
+                      o$top_lineages, intersect(c("AMRFinderPlus", "RGI"), unique(calls$source))[1] %||% "genotype"))
+  emit_table(ctx, "lineage_summary", lineage_summary(d$lineages, calls, lin_cp), "Per lineage: genomes, % R or I per antibiotic, % with each drug class.")
+  rs <- recombination_summary(d$gubbins, d$cluster_summary)
+  emit_figure(ctx, "recombination", plot_recombination(d$gubbins, d$cluster_summary), 7.2,
+              function(p) 0.9 + 0.22 * min(25, if (has_rows(rs)) nrow(rs) else 1),
+              "Gubbins per lineage cluster (genomes in brackets): r/m = SNPs inside / outside recombination over all branches; recombination blocks overlapping each position of the cluster's reference-mapped alignment.")
+  emit_table(ctx, "recombination_summary", rs, "Per Gubbins cluster: genomes, branches, SNPs inside/outside recombination, r/m, blocks, bases in recombination.")
+
   if (has_rows(d$phenotypes) && has_rows(meta) && length(drugs)) {
     if (!is.null(geo)) {
       ns <- country_nonsusceptible(d$phenotypes, meta, drugs, o$min_tested_map)
@@ -204,6 +241,8 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
     } else "harmonised drug_class (AMRrules not run)",
     `Tools` = if (length(tools)) paste(tools, collapse = ", ") else "none",
     `Genomes analysed` = format(length(analysed), big.mark = ","),
+    `Lineages` = if (has_rows(d$lineages)) sprintf("%d PopPUNK lineages", dplyr::n_distinct(stats::na.omit(d$lineages$lineage))) else "not run",
+    `Gubbins clusters` = if (has_rows(rs)) as.character(nrow(rs)) else "not run",
     `Thresholds` = sprintf("min_n %d, min_res %d, bin_years %d, map min genomes %d, map min tested %d",
                            o$min_n, o$min_res, o$bin_years, o$min_genomes_map, o$min_tested_map),
     `Tables found` = paste(found, collapse = ", ")))

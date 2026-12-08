@@ -80,19 +80,32 @@ plot_mge_overview <- function(el, gs, loc) {
   p
 }
 
-#' Complete genomes to draw as replicon tracks
+#' Genomes to draw as replicon tracks: assemblies whose chromosome is one sequence
+#'
+#' A genome qualifies when NCBI calls it Complete Genome / Chromosome (metadata), or when every contig except one
+#' is a whole-contig geNomad element (qc_summary n_contigs), so gene coordinates on the chromosome track are
+#' unambiguous. Draft genomes cannot be drawn this way; plot_mge_genomes() summarises every genome instead.
+#' Genomes with AMR genes on mobile elements come first, then those with most elements.
 #' @param el elements; @param meta metadata (ncbi_assembly_level) or NULL; @param qc QC summary or NULL
-#' @param max_genomes cap (genomes with most elements first)
+#' @param max_genomes cap; @param loc AMR locations or NULL
 #' @return character vector of samples
-complete_genomes <- function(el, meta, qc, max_genomes = 3) {
-  cand <- unique(el$sample)
-  if (has_rows(meta) && "ncbi_assembly_level" %in% names(meta)) {
-    cg <- meta$sample[meta$ncbi_assembly_level %in% c("Complete Genome", "Chromosome")]
-    cand <- intersect(cand, cg)
-  } else if (has_rows(qc)) {
-    cand <- intersect(cand, qc$sample[!is.na(qc$n_contigs) & qc$n_contigs <= 15])
+complete_genomes <- function(el, meta, qc, max_genomes = 6, loc = NULL) {
+  cand <- character()
+  if (has_rows(meta) && "ncbi_assembly_level" %in% names(meta))
+    cand <- meta$sample[meta$ncbi_assembly_level %in% c("Complete Genome", "Chromosome")]
+  if (has_rows(qc)) {
+    whole <- el %>% dplyr::filter(element_class != "provirus") %>% dplyr::distinct(sample, contig) %>% dplyr::count(sample, name = "n_mge")
+    q <- dplyr::left_join(dplyr::select(qc, sample, n_contigs), whole, by = "sample") %>%
+      dplyr::mutate(n_mge = tidyr::replace_na(n_mge, 0L))
+    cand <- union(cand, q$sample[!is.na(q$n_contigs) & q$n_contigs - q$n_mge == 1])
   }
-  el %>% dplyr::filter(sample %in% cand) %>% dplyr::count(sample, sort = TRUE) %>%
+  cand <- intersect(unique(el$sample), cand)
+  if (!length(cand)) return(character())
+  mob <- if (has_rows(loc)) loc %>% dplyr::filter(location != "chromosome") %>% dplyr::count(sample, name = "n_amr_mge") else
+    tibble::tibble(sample = character(), n_amr_mge = integer())
+  el %>% dplyr::filter(sample %in% cand) %>% dplyr::count(sample, name = "n_el") %>%
+    dplyr::left_join(mob, by = "sample") %>% dplyr::mutate(n_amr_mge = tidyr::replace_na(n_amr_mge, 0L)) %>%
+    dplyr::arrange(dplyr::desc(n_amr_mge > 0), dplyr::desc(n_el), sample) %>%
     utils::head(max_genomes) %>% dplyr::pull(sample)
 }
 
@@ -126,11 +139,11 @@ replicon_layout <- function(el, loc, qc, samples) {
 #' @param el elements; @param loc AMR locations; @param qc QC summary; @param meta metadata
 #' @param max_genomes number of complete genomes drawn
 #' @return patchwork or NULL (skip)
-plot_replicon_tracks <- function(el, loc, qc, meta, max_genomes = 3) {
+plot_replicon_tracks <- function(el, loc, qc, meta, max_genomes = 6) {
   fig <- "mge_replicons"
   if (!has_rows(el)) return(skip_figure(fig, "no geNomad elements"))
-  s <- complete_genomes(el, meta, qc, max_genomes)
-  if (!length(s)) return(skip_figure(fig, "no complete genome with mobile elements"))
+  s <- complete_genomes(el, meta, qc, max_genomes, loc)
+  if (!length(s)) return(skip_figure(fig, "no single-chromosome assembly with mobile elements"))
   L <- replicon_layout(el, loc, qc, s)
   chr_g <- dplyr::filter(L$genes, location %in% c("chromosome", "provirus"))
   pA <- ggplot2::ggplot() +

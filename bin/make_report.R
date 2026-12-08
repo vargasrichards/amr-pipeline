@@ -9,6 +9,8 @@
 #          metadata/bvbrc_amr_phenotypes.tsv, amrrules/{amrrules_markers,amrrules_coverage,card_drugs}.tsv,
 #          spn_pbp/{spn_pbp_predictions,spn_pbp_calls}.tsv, plus assets/amrplots/antibiotics.tsv and
 #          assets/amrplots/antibiotic_aliases.tsv. Genotype states: docs/MARKERS.md.
+#          Optional population tables: lineages/{sample_lineages,cluster_summary}.tsv (PopPUNK) and
+#          gubbins/<cluster>/<cluster>.{per_branch_statistics.csv,recombination_predictions.gff} (Gubbins).
 # Outputs: <report-dir>/figures/<name>.png (300 dpi) + .pdf (cairo), <report-dir>/tables/<name>.tsv,
 #          <report-dir>/report_index.md listing every figure (written or skipped) and table.
 # Usage  : make_report.R --outdir results [--report-dir results/report] [--species "Streptococcus pneumoniae"]
@@ -32,7 +34,9 @@ OPTIONS <- list(
   list("top-k-states", 5, "markers kept as separate genotype states per antibiotic"),
   list("max-countries", 12, "countries shown in trend_by_country and resistant_states"),
   list("map-classes", 6, "drug classes mapped per tool"),
-  list("max-track-genomes", 3, "complete genomes drawn in mge_replicons"),
+  list("max-track-genomes", 6, "single-chromosome genomes drawn in mge_replicons"),
+  list("top-lineages", 20, "PopPUNK lineages shown in the lineages figure"),
+  list("max-call-drugs", 12, "antibiotics shown in isolates_resistance"),
   list("min-completeness", 90, "completeness threshold drawn in qc_overview"),
   list("max-contamination", 5, "contamination threshold drawn in qc_overview"),
   list("fix-us-georgia", "false", "recode BV-BRC 'Georgia' that means the US state to USA (true/false)"))
@@ -86,7 +90,8 @@ main <- function() {
     min_res = num(a$`min-res`), min_genomes_map = num(a$`min-genomes-map`), min_tested_map = num(a$`min-tested-map`),
     top_genes = num(a$`top-genes`), top_discordant = num(a$`top-discordant`), top_k_states = num(a$`top-k-states`),
     max_countries = num(a$`max-countries`), map_classes = num(a$`map-classes`),
-    max_track_genomes = num(a$`max-track-genomes`), min_completeness = num(a$`min-completeness`),
+    max_track_genomes = num(a$`max-track-genomes`), top_lineages = num(a$`top-lineages`),
+    max_call_drugs = num(a$`max-call-drugs`), min_completeness = num(a$`min-completeness`),
     max_contamination = num(a$`max-contamination`), fix_us_georgia = tolower(a$`fix-us-georgia`) %in% c("true", "1", "yes"))
   report_dir <- a$`report-dir` %||% file.path(a$outdir, "report")
   ctx <- run_report(a$outdir, report_dir, amrplots, opts)

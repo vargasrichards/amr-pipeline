@@ -151,6 +151,8 @@ flowchart TB
     p5 --> p2
     p5 --> p3
     p5 --> p4
+    p7 --> p12
+    p8 --> p12
     p8 --> p13
     p9 --> p8
 ```
@@ -210,6 +212,8 @@ mkdir -p ~/amr_run/logs && cd ~/amr_run
 cp $PIPELINE_DIR/params.hpc.yaml .            # edit species, outdir, database paths
 sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
 ```
+- **ESKAPE presets:** `conf/eskape/{efm,sau,kpn,aba,pae,ent}.yaml`, one per species, with type-strain skani references
+  (download with `bin/fetch_reference.py`), PopPUNK settings and a 200-genome pilot default; see `conf/eskape/README.md`.
 - **Profiles:** `slurm` combined with one of `conda`, `mamba`, `singularity` or `apptainer`; `local`; `test` (6 genomes,
   species mode).
 - **Head job:** runs discovery and the rate-limited downloads (`internet_executor = local`). Keep `ncbi_rps` ≤ 4
@@ -254,13 +258,17 @@ sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
 - `genomad/`: `genomad_elements.tsv`, `genomad_genome_summary.tsv`, per-genome summaries.
 - `mge_amr/amr_locations.tsv`: each AMR gene located on the chromosome, a plasmid, a provirus or a virus.
 - `compare/`: RGI vs AMRFinderPlus gene- and class-level concordance (Cohen's kappa) and the discordant calls.
-- `report/`: `figures/*.png|pdf`, `tables/*.tsv`, `report_index.md`.
+- `report/`: `figures/*.png|pdf`, `tables/*.tsv`, `report_index.md`. Includes isolates per stage and S/R calls
+  (`isolates_resistance`), MGEs across all genomes (`mge_genomes`) and, when run, PopPUNK lineages (`lineages`) and
+  Gubbins recombination (`recombination`); the full list is in `assets/amrplots/README.md`.
 - `pipeline_info/`: trace, timeline, report and DAG.
 
 ## Extending
 - **Plots:** `assets/amrplots/` is a documented R module (readers, statistics, marker states, QC, AMR, concordance, MGE,
-  maps and phenotype figures). `bin/make_report.R` is its command-line driver and can be run on any finished `outdir`.
-  See `assets/amrplots/README.md`.
+  maps, phenotype, lineage and recombination figures). `bin/make_report.R` is its command-line driver and can be run on
+  any finished `outdir`. A new figure is a function returning a ggplot (or NULL to skip) registered in `run_report()`
+  with `emit_figure()`; new files go in `AMRPLOTS_FILES` (`R/load.R`), new input tables in `R/io.R` and in the REPORT
+  inputs in `main.nf`. See `assets/amrplots/README.md`.
 - **Genotype states (genotype vs lab):** taken only from pinned published sources - AMRrules (ESGEM-AMR) for
   AMRFinderPlus, CARD drug classes for RGI and the CDC PBP predictor for pneumococcal beta-lactams; no hand-written
   rules. Provenance, matching and caveats: `docs/MARKERS.md`. Newer AMRrules rulesets: raise `amrrules_version`.

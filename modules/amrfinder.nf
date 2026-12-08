@@ -57,7 +57,9 @@ process AMRFINDER_ORGANISM {
     amrfinder -l -d "\$D" 2>&1 | grep -oE '[A-Z][a-z]+(_[a-z]+)*' | sort -u > orgs.txt
     sp=\$(echo "${meta.species}" | tr ' ' '_'); genus=\${sp%%_*}
     [ "\$genus" = "Shigella" ] && genus=Escherichia
-    if grep -qx "\$sp" orgs.txt; then ORG="\$sp"; elif grep -qx "\$genus" orgs.txt; then ORG="\$genus"; else ORG=""; fi
+    ORG="${params.amrfinder_organism ?: ''}"   # override (e.g. Enterobacter_cloacae for E. hormaechei); else species, genus
+    if [ -n "\$ORG" ]; then grep -qx "\$ORG" orgs.txt || { echo "amrfinder_organism \$ORG is not an AMRFinderPlus organism (amrfinder -l)" >&2; exit 1; }
+    elif grep -qx "\$sp" orgs.txt; then ORG="\$sp"; elif grep -qx "\$genus" orgs.txt; then ORG="\$genus"; else ORG=""; fi
     ORGARG=""; [ -n "\$ORG" ] && ORGARG="--organism \$ORG"
 
     printf 'sample\\tspecies\\torganism\\n' > organism_used.tsv
