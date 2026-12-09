@@ -35,22 +35,25 @@ flowchart TB
     p32(["COMPARE_TOOLS"])
     p33(["GENOMAD"])
     p34(["GENOMAD_DB"])
-    p35(["RGI_DB"])
-    p36(["RGI_MAIN"])
-    p37(["SPN_PBP"])
-    p38(["SPN_PBP_DB"])
+    p35(["MGE_CLUSTER_SUMMARY"])
+    p36(["MGE_SEQUENCES"])
+    p37(["RGI_DB"])
+    p38(["RGI_MAIN"])
+    p39(["SPN_PBP"])
+    p40(["SPN_PBP_DB"])
+    p41(["VCLUST"])
     end
     subgraph GENOME_QC
-    p39(["CHECKM2_DATABASE"])
-    p40(["CHECKM2_PREDICT"])
-    p41(["QC_CHECKM2_TODO"])
-    p42(["QC_SUMMARY"])
-    p43(["SEQKIT_STATS"])
+    p42(["CHECKM2_DATABASE"])
+    p43(["CHECKM2_PREDICT"])
+    p44(["QC_CHECKM2_TODO"])
+    p45(["QC_SUMMARY"])
+    p46(["SEQKIT_STATS"])
     end
     p0 --> p8
     p1 --> p18
-    p1 --> p41
-    p1 --> p42
+    p1 --> p44
+    p1 --> p45
     p1 --> p6
     p10 --> p14
     p10 --> p18
@@ -75,12 +78,15 @@ flowchart TB
     p24 --> p28
     p25 --> p24
     p26 --> p18
-    p27 --> p35
+    p26 --> p35
+    p27 --> p37
     p28 --> p18
     p28 --> p26
     p28 --> p32
     p29 --> p18
     p29 --> p26
+    p29 --> p35
+    p29 --> p36
     p3 --> p0
     p3 --> p15
     p3 --> p16
@@ -88,13 +94,13 @@ flowchart TB
     p3 --> p19
     p3 --> p22
     p3 --> p33
-    p3 --> p36
-    p3 --> p37
     p3 --> p38
+    p3 --> p39
     p3 --> p40
-    p3 --> p41
-    p3 --> p42
     p3 --> p43
+    p3 --> p44
+    p3 --> p45
+    p3 --> p46
     p3 --> p7
     p30 --> p18
     p30 --> p26
@@ -102,37 +108,42 @@ flowchart TB
     p31 --> p18
     p32 --> p18
     p33 --> p29
+    p33 --> p36
     p34 --> p33
-    p35 --> p30
-    p35 --> p36
-    p36 --> p30
-    p37 --> p31
-    p38 --> p31
-    p38 --> p37
-    p39 --> p40
+    p35 --> p18
+    p36 --> p35
+    p36 --> p41
+    p37 --> p30
+    p37 --> p38
+    p38 --> p30
+    p39 --> p31
     p4 --> p18
-    p4 --> p41
-    p4 --> p42
-    p40 --> p42
-    p41 --> p39
-    p41 --> p40
-    p42 --> p0
-    p42 --> p10
-    p42 --> p15
-    p42 --> p16
-    p42 --> p17
-    p42 --> p18
-    p42 --> p19
-    p42 --> p22
-    p42 --> p28
-    p42 --> p29
-    p42 --> p30
-    p42 --> p33
-    p42 --> p36
-    p42 --> p37
-    p42 --> p38
-    p42 --> p7
-    p43 --> p42
+    p4 --> p44
+    p4 --> p45
+    p40 --> p31
+    p40 --> p39
+    p41 --> p35
+    p42 --> p43
+    p43 --> p45
+    p44 --> p42
+    p44 --> p43
+    p45 --> p0
+    p45 --> p10
+    p45 --> p15
+    p45 --> p16
+    p45 --> p17
+    p45 --> p18
+    p45 --> p19
+    p45 --> p22
+    p45 --> p28
+    p45 --> p29
+    p45 --> p30
+    p45 --> p33
+    p45 --> p38
+    p45 --> p39
+    p45 --> p40
+    p45 --> p7
+    p46 --> p45
     p5 --> p2
     p5 --> p3
     p6 --> p3

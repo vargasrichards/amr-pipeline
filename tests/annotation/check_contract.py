@@ -150,6 +150,21 @@ SCHEMAS = {
         "bvbrc_genome_quality": OPT, "tier": chk("enum", {"high", "medium_high", "low", "excluded", "unassessed"}),
         "tier_reason": chk("list", None, optional=True), "selected": BOOL,
         "duplicate_of": chk("accession", optional=True)},
+    # MGE clusters + length bins (run_mge_clusters): mge_clusters/
+    "mge_clusters.tsv": {
+        "sample": ACC, "element_id": S, "element_class": chk("enum", {"plasmid", "provirus", "virus"}),
+        "group": chk("enum", {"plasmid", "virus"}), "length": INT_O, "length_bin": OPT, "cluster": OPT,
+        "representative": OPT, "cluster_size": INT_O, "cluster_genomes": INT_O, "conjugative": BOOL, "amr_genes": OPT},
+    "mge_cluster_summary.tsv": {
+        "cluster": S, "group": chk("enum", {"plasmid", "virus"}), "n_elements": INT, "n_genomes": INT,
+        "pct_genomes": NUM_O, "representative": S, "representative_length": INT_O, "length_bin": OPT,
+        "median_length": INT_O, "min_length": INT_O, "max_length": INT_O, "element_classes": S, "n_elements_amr": INT,
+        "pct_elements_amr": NUM_O, "amr_genes": OPT, "n_conjugative": INT},
+    "mge_length_bins.tsv": {
+        "element_class": chk("enum", {"plasmid", "provirus", "virus"}), "length_bin": S, "bin_min": INT,
+        "bin_max": INT_O, "n_elements": INT, "n_genomes": INT, "pct_genomes": NUM_O, "median_length": INT_O,
+        "n_clusters": INT_O, "n_singleton_clusters": INT_O, "n_elements_amr": INT, "pct_elements_amr": NUM_O,
+        "top_amr_genes": OPT, "n_conjugative": INT_O},
     # PAN-GWES (run_pangwes): pangwes/<species_key>/<species_key>_k<k>.*
     "pangwes_samples": {"sgg_index": INT, "reference_index": INT, "sample": ACC, "record": S},
     "pangwes_sample_weights": {"sample": ACC, "lineage": OPT, "lineage_size": INT, "weight": chk("num")},

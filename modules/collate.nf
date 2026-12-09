@@ -14,6 +14,7 @@
 include { AMRFINDER_UPDATE; AMRFINDER_ORGANISM } from './amrfinder'
 include { CARD_DOWNLOAD; RGI_DB; RGI_MAIN }      from './rgi'
 include { GENOMAD_DB; GENOMAD }                  from './genomad'
+include { MGE_SEQUENCES; VCLUST; MGE_CLUSTER_SUMMARY } from './mge_clusters'
 include { AMRRULES_DB; AMRRULES }                from './amrrules'
 include { SPN_PBP_DB; SPN_PBP; COLLATE_SPN_PBP } from './spn_pbp'
 
@@ -306,6 +307,7 @@ workflow ANNOTATION {
     }
 
     ch_elements = channel.empty(); ch_gsummary = channel.empty(); ch_locations = channel.empty()
+    ch_mge_clusters = channel.empty(); ch_mge_csummary = channel.empty(); ch_mge_bins = channel.empty()
     if (params.run_genomad) {
         if (params.genomad_db) {
             ch_gdb = channel.value(file(params.genomad_db, checkIfExists: true))
@@ -323,6 +325,17 @@ workflow ANNOTATION {
         if (params.run_amrfinder) {
             AMR_LOCATIONS(ch_amr_hits, params.run_rgi ? ch_rgi_hits : channel.value([]), ch_elements, ch_gsummary)
             ch_locations = AMR_LOCATIONS.out.locations
+        }
+        if (params.run_mge_clusters) {
+            // MGE clusters (vclust PTUs / vOTUs) and length-bin analysis (modules/mge_clusters.nf)
+            MGE_SEQUENCES(GENOMAD.out.results.flatten().collect().ifEmpty([]), ch_elements)
+            VCLUST(MGE_SEQUENCES.out.plasmid.mix(MGE_SEQUENCES.out.virus))
+            MGE_CLUSTER_SUMMARY(ch_elements, ch_gsummary, MGE_SEQUENCES.out.ids,
+                                VCLUST.out.clusters.map { _g, f -> f }.collect().ifEmpty([]),
+                                params.run_amrfinder ? ch_locations : channel.value([]))
+            ch_mge_clusters = MGE_CLUSTER_SUMMARY.out.clusters
+            ch_mge_csummary = MGE_CLUSTER_SUMMARY.out.summary
+            ch_mge_bins = MGE_CLUSTER_SUMMARY.out.length_bins
         }
     }
 
@@ -355,4 +368,7 @@ workflow ANNOTATION {
     card_drugs               = ch_card_drugs
     spn_pbp_predictions      = ch_pbp_pred
     spn_pbp_calls            = ch_pbp_calls
+    mge_clusters             = ch_mge_clusters
+    mge_cluster_summary      = ch_mge_csummary
+    mge_length_bins          = ch_mge_bins
 }

@@ -24,6 +24,7 @@ Every published table is defined in [`docs/CONTRACT.md`](docs/CONTRACT.md).
   GENOME_QC   seqkit | species-relative length/GC | skani species check | CheckM2 only where needed
   ANNOTATION  AMRFINDER_ORGANISM | RGI_MAIN | GENOMAD   (batches of annot_batch_size genomes)
               -> COLLATE_* (CONTRACT tables) -> AMR_LOCATIONS (AMR on plasmid/provirus) -> COMPARE_TOOLS
+              -> MGE_SEQUENCES -> VCLUST (plasmid PTUs, virus/provirus vOTUs) -> MGE_CLUSTER_SUMMARY (+ length bins)
   REPORT      assets/amrplots (R): QC, AMR prevalence, RGI vs AMRFinderPlus, MGE, maps, trends, phenotypes
   optional    nf-core/funcscan | PopPUNK -> SKA2 -> Gubbins   (off by default)
               PAN-GWES per species: Cuttlefish -> gfa_parser -> SpydrPick -> unitig_distance -> GWES plot
@@ -73,22 +74,25 @@ flowchart TB
     p32(["COMPARE_TOOLS"])
     p33(["GENOMAD"])
     p34(["GENOMAD_DB"])
-    p35(["RGI_DB"])
-    p36(["RGI_MAIN"])
-    p37(["SPN_PBP"])
-    p38(["SPN_PBP_DB"])
+    p35(["MGE_CLUSTER_SUMMARY"])
+    p36(["MGE_SEQUENCES"])
+    p37(["RGI_DB"])
+    p38(["RGI_MAIN"])
+    p39(["SPN_PBP"])
+    p40(["SPN_PBP_DB"])
+    p41(["VCLUST"])
     end
     subgraph GENOME_QC
-    p39(["CHECKM2_DATABASE"])
-    p40(["CHECKM2_PREDICT"])
-    p41(["QC_CHECKM2_TODO"])
-    p42(["QC_SUMMARY"])
-    p43(["SEQKIT_STATS"])
+    p42(["CHECKM2_DATABASE"])
+    p43(["CHECKM2_PREDICT"])
+    p44(["QC_CHECKM2_TODO"])
+    p45(["QC_SUMMARY"])
+    p46(["SEQKIT_STATS"])
     end
     p0 --> p8
     p1 --> p18
-    p1 --> p41
-    p1 --> p42
+    p1 --> p44
+    p1 --> p45
     p1 --> p6
     p10 --> p14
     p10 --> p18
@@ -113,12 +117,15 @@ flowchart TB
     p24 --> p28
     p25 --> p24
     p26 --> p18
-    p27 --> p35
+    p26 --> p35
+    p27 --> p37
     p28 --> p18
     p28 --> p26
     p28 --> p32
     p29 --> p18
     p29 --> p26
+    p29 --> p35
+    p29 --> p36
     p3 --> p0
     p3 --> p15
     p3 --> p16
@@ -126,13 +133,13 @@ flowchart TB
     p3 --> p19
     p3 --> p22
     p3 --> p33
-    p3 --> p36
-    p3 --> p37
     p3 --> p38
+    p3 --> p39
     p3 --> p40
-    p3 --> p41
-    p3 --> p42
     p3 --> p43
+    p3 --> p44
+    p3 --> p45
+    p3 --> p46
     p3 --> p7
     p30 --> p18
     p30 --> p26
@@ -140,37 +147,42 @@ flowchart TB
     p31 --> p18
     p32 --> p18
     p33 --> p29
+    p33 --> p36
     p34 --> p33
-    p35 --> p30
-    p35 --> p36
-    p36 --> p30
-    p37 --> p31
-    p38 --> p31
-    p38 --> p37
-    p39 --> p40
+    p35 --> p18
+    p36 --> p35
+    p36 --> p41
+    p37 --> p30
+    p37 --> p38
+    p38 --> p30
+    p39 --> p31
     p4 --> p18
-    p4 --> p41
-    p4 --> p42
-    p40 --> p42
-    p41 --> p39
-    p41 --> p40
-    p42 --> p0
-    p42 --> p10
-    p42 --> p15
-    p42 --> p16
-    p42 --> p17
-    p42 --> p18
-    p42 --> p19
-    p42 --> p22
-    p42 --> p28
-    p42 --> p29
-    p42 --> p30
-    p42 --> p33
-    p42 --> p36
-    p42 --> p37
-    p42 --> p38
-    p42 --> p7
-    p43 --> p42
+    p4 --> p44
+    p4 --> p45
+    p40 --> p31
+    p40 --> p39
+    p41 --> p35
+    p42 --> p43
+    p43 --> p45
+    p44 --> p42
+    p44 --> p43
+    p45 --> p0
+    p45 --> p10
+    p45 --> p15
+    p45 --> p16
+    p45 --> p17
+    p45 --> p18
+    p45 --> p19
+    p45 --> p22
+    p45 --> p28
+    p45 --> p29
+    p45 --> p30
+    p45 --> p33
+    p45 --> p38
+    p45 --> p39
+    p45 --> p40
+    p45 --> p7
+    p46 --> p45
     p5 --> p2
     p5 --> p3
     p6 --> p3
@@ -316,6 +328,7 @@ are mostly linkage.
 | AMRFinderPlus | `run_amrfinder`, `amrfinder_db`, `amrfinder_plus` |
 | RGI | `run_rgi`, `card_db`, `card_version`, `rgi_low_quality`, `rgi_include_loose`, `rgi_include_nudge`, `rgi_min_identity`, `rgi_min_coverage`, `rgi_variant_genus` |
 | geNomad | `run_genomad`, `genomad_db`, `genomad_splits`, `genomad_mode` |
+| MGE clusters | `run_mge_clusters`, `mge_cluster_min_length`, `mge_length_bins`, `mge_plasmid_min_kmers`, `mge_plasmid_min_ident`, `mge_plasmid_ani`, `mge_plasmid_qcov`, `mge_plasmid_gani`, `mge_plasmid_resolution`, `mge_virus_ani`, `mge_virus_qcov` |
 | report | `run_report`, `report_min_n`, `report_bin_years` |
 | PopPUNK | `run_poppunk`, `poppunk_db_sheet`, `poppunk_auto_db`, `poppunk_db_store`, `poppunk_db_flavour`, `poppunk_db_version`, `poppunk_db_protocol`, `poppunk_db_catalogue`, `poppunk_denovo`, `poppunk_denovo_min` |
 | PAN-GWES | `run_pangwes`, `pangwes_version`, `pangwes_store`, `pangwes_min_genomes`, `pangwes_k`, `pangwes_keep_gfa`, `pangwes_weights`, `pangwes_maf`, `pangwes_mi_values`, `pangwes_spydrpick_args`, `pangwes_median`, `pangwes_min_sgg_frac`, `pangwes_rsd_max`, `pangwes_ld_distance`, `pangwes_max_pairs` |
@@ -328,6 +341,13 @@ are mostly linkage.
   output.
 - `genomad/`: `genomad_elements.tsv`, `genomad_genome_summary.tsv`, per-genome summaries.
 - `mge_amr/amr_locations.tsv`: each AMR gene located on the chromosome, a plasmid, a provirus or a virus.
+- `mge_clusters/` (`run_mge_clusters`, on by default): geNomad elements clustered with
+  [vclust](https://github.com/refresh-bio/vclust) into plasmid taxonomic units (`PTU_*`, IMG/PR settings) and
+  virus/provirus vOTUs (`vOTU_*`, MIUViG 95% ANI / 85% coverage). `mge_clusters.tsv` (per element),
+  `mge_cluster_summary.tsv` (per cluster: genome prevalence, lengths, AMR genes, conjugative plasmids) and
+  `mge_length_bins.tsv` (per element class × length bin: elements, genomes, clusters, % carrying AMR genes).
+  Report figures `mge_length_bins` and `mge_clusters` (the latter with a cluster × PopPUNK lineage heatmap when
+  lineages exist).
 - `compare/`: RGI vs AMRFinderPlus gene- and class-level concordance (Cohen's kappa) and the discordant calls.
 - `report/`: `figures/*.png|pdf`, `tables/*.tsv`, `report_index.md`. Includes isolates per stage and S/R calls
   (`isolates_resistance`), MGEs across all genomes (`mge_genomes`) and, when run, PopPUNK lineages (`lineages`) and

@@ -11,6 +11,7 @@
  *                  CheckM2 only where no CheckM is reported (checkm2_mode)
  *   ANNOTATION   : AMRFinderPlus (--organism auto) | RGI (CARD, adapted filters) | geNomad (MGEs)
  *                  -> collated CONTRACT tables, AMR-on-MGE locations, RGI vs AMRFinderPlus concordance
+ *                  -> MGE clusters (vclust: plasmid PTUs, MIUViG vOTUs) + length-bin analysis
  *   REPORT       : figures + tables from the CONTRACT tables (assets/amrplots, R)
  *   optional     : nf-core/funcscan, PopPUNK -> SKA2 -> Gubbins,
  *                  PAN-GWES per species (Cuttlefish -> gfa_parser -> SpydrPick -> unitig_distance -> GWES plot)
@@ -253,6 +254,7 @@ workflow {
                  ANNOTATION.out.gene_concordance, ANNOTATION.out.class_concordance, ANNOTATION.out.discordant_calls,
                  ch_ast, ANNOTATION.out.amrrules_markers, ANNOTATION.out.amrrules_coverage, ANNOTATION.out.card_drugs,
                  ANNOTATION.out.spn_pbp_predictions, ANNOTATION.out.spn_pbp_calls,
+                 ANNOTATION.out.mge_clusters, ANNOTATION.out.mge_cluster_summary, ANNOTATION.out.mge_length_bins,
                  ch_lineage_tables, ch_gubbins_tables)
             .collect()
         REPORT(ch_tables, file("${projectDir}/assets/amrplots", checkIfExists: true))
@@ -265,7 +267,7 @@ workflow {
         results  : ${file(params.outdir).toAbsolutePath()}   (schemas: docs/CONTRACT.md)
           discover/candidates.tsv, discover_summary.txt   fetch/fetch_summary.txt
           qc/qc_summary.tsv, qc_report.txt                metadata/metadata.tsv, phenotypes_collapsed.tsv
-          amrfinder/ rgi/ genomad/ mge_amr/ compare/      report/report_index.md, report/figures/
+          amrfinder/ rgi/ genomad/ mge_amr/ mge_clusters/ compare/      report/report_index.md, report/figures/
           (optional) poppunk/ lineages/ gubbins/ pangwes/<species_key>/
         ---------------------------------------------------------------
         """.stripIndent()

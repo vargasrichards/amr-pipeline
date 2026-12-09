@@ -36,6 +36,7 @@ OPTIONS <- list(
   list("map-classes", 6, "drug classes mapped per tool"),
   list("max-track-genomes", 6, "single-chromosome genomes drawn in mge_replicons"),
   list("top-lineages", 20, "PopPUNK lineages shown in the lineages figure"),
+  list("top-mge-clusters", 25, "MGE clusters (PTUs / vOTUs) shown in the mge_clusters figure"),
   list("max-call-drugs", 12, "antibiotics shown in isolates_resistance"),
   list("min-completeness", 90, "completeness threshold drawn in qc_overview"),
   list("max-contamination", 5, "contamination threshold drawn in qc_overview"),
@@ -90,7 +91,7 @@ main <- function() {
     min_res = num(a$`min-res`), min_genomes_map = num(a$`min-genomes-map`), min_tested_map = num(a$`min-tested-map`),
     top_genes = num(a$`top-genes`), top_discordant = num(a$`top-discordant`), top_k_states = num(a$`top-k-states`),
     max_countries = num(a$`max-countries`), map_classes = num(a$`map-classes`),
-    max_track_genomes = num(a$`max-track-genomes`), top_lineages = num(a$`top-lineages`),
+    max_track_genomes = num(a$`max-track-genomes`), top_lineages = num(a$`top-lineages`), top_mge_clusters = num(a$`top-mge-clusters`),
     max_call_drugs = num(a$`max-call-drugs`), min_completeness = num(a$`min-completeness`),
     max_contamination = num(a$`max-contamination`), fix_us_georgia = tolower(a$`fix-us-georgia`) %in% c("true", "1", "yes"))
   report_dir <- a$`report-dir` %||% file.path(a$outdir, "report")

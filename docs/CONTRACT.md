@@ -164,6 +164,30 @@ marker_enrichment, conjugation_genes, amr_genes, taxonomy, replicon`
 - A hit on a contig that geNomad did not call is `chromosome` (meaning: not on a detected MGE).
 - A hit overlapping a provirus interval is `provirus`.
 
+### mge_clusters/ (run_mge_clusters; vclust clusters and length bins of geNomad elements)
+Elements are clustered in two groups: **plasmid** (plasmid taxonomic units `PTU_<n>`, IMG/PR settings: ANI ≥ 70%,
+coverage ≥ 50%, Leiden on gANI ≥ 0.35, resolution 0.9) and **virus** (viruses and proviruses together, vOTUs
+`vOTU_<n>`, MIUViG: ANI ≥ 95%, coverage ≥ 85%, Leiden). Thresholds: `mge_plasmid_*`, `mge_virus_*`. Clusters are
+numbered by decreasing genome prevalence. Elements shorter than `mge_cluster_min_length` (1 kb) are not clustered
+but are counted in the length bins. Length bins come from `mge_length_bins` (breakpoints in bp; labels such as
+`<5 kb`, `5-10 kb`, `>=200 kb`). AMR genes are AMRFinderPlus rows of `mge_amr/amr_locations.tsv` on the element.
+`vclust/<group>_clusters.tsv` and `<group>_vclust_version.txt` keep vclust's own output and settings.
+- **mge_clusters.tsv**: `sample, element_id, element_class, group, length, length_bin, cluster, representative,
+  cluster_size, cluster_genomes, conjugative, amr_genes`. One row per geNomad element. `representative` =
+  `<sample>|<element_id>` of the cluster's representative (vclust: the longest sequence); `cluster` and the cluster
+  columns are empty for unclustered elements. `conjugative` uses the rule of `n_conjugative_plasmids`.
+  `amr_genes` is `;`-separated.
+- **mge_cluster_summary.tsv**: `cluster, group, n_elements, n_genomes, pct_genomes, representative,
+  representative_length, length_bin, median_length, min_length, max_length, element_classes, n_elements_amr,
+  pct_elements_amr, amr_genes, n_conjugative`. `pct_genomes` is over genomes with geNomad status `ok`;
+  `length_bin` is the representative's; `element_classes` = `class:count;...`; `amr_genes` = `gene:elements;...`
+  (top 10).
+- **mge_length_bins.tsv**: `element_class, length_bin, bin_min, bin_max, n_elements, n_genomes, pct_genomes,
+  median_length, n_clusters, n_singleton_clusters, n_elements_amr, pct_elements_amr, top_amr_genes, n_conjugative`.
+  One row per class × bin (zero rows included). `bin_max` is empty for the last bin. `n_clusters` counts clusters
+  with an element in the bin, and is empty when the class's group was not clustered. `n_conjugative` is for
+  plasmids only.
+
 ### compare/
 - **class_concordance.tsv**: `drug_class, n_both, n_rgi_only, n_amrfinder_only, n_neither, n_genomes,
   agreement_pct, kappa`
@@ -250,6 +274,9 @@ run_amrrules = true;  amrrules_version = 'v1.0.1';  amrrules_card_version = '4.0
 run_spn_pbp = true;  spn_pbp_version = '20260916';  spn_pbp_store
 run_report = true;  report_min_n = 10;  report_bin_years = 5
 run_funcscan = false;  run_poppunk = false;  run_gubbins = false
+run_mge_clusters = true;  mge_cluster_min_length = 1000;  mge_length_bins = '5000,10000,20000,50000,100000,200000'
+mge_plasmid_min_kmers = 20;  mge_plasmid_min_ident = 0.5;  mge_plasmid_ani = 0.70;  mge_plasmid_qcov = 0.50
+mge_plasmid_gani = 0.35;  mge_plasmid_resolution = 0.9;  mge_virus_ani = 0.95;  mge_virus_qcov = 0.85
 run_pangwes = false;  pangwes_version = '1.0.0';  pangwes_store;  pangwes_min_genomes = 50;  pangwes_k = 61
 pangwes_keep_gfa = false;  pangwes_weights = 'auto'   // auto | poppunk | spydrpick | none
 pangwes_maf = 0.05;  pangwes_mi_values = 50000000;  pangwes_spydrpick_args = '';  pangwes_median = true

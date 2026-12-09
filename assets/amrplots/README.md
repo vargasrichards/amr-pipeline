@@ -37,6 +37,7 @@ save_figure(p, "figs", "classes", 7.2, 3)
 | `R/concordance.R` | `class_concordance_from_presence()`, `gene_concordance_from_hits()`, `plot_concordance()`. |
 | `R/mge.R` | `plot_mge_overview()` (elements per genome, plasmid sizes, AMR genes by location), `complete_genomes()` (single-chromosome assemblies), `plot_replicon_tracks()`. |
 | `R/mge_population.R` | All genomes: `mge_genome_flags()`, `amr_gene_locations()`, `plot_mge_genomes()` (carriage, carriage by lineage, AMR-gene locations). |
+| `R/mge_clusters.R` | vclust clusters and length bins: `read_mge_clusters()`, `read_mge_cluster_summary()`, `read_mge_length_bins()`, `plot_mge_length_bins()`, `cluster_lineage_carriage()`, `plot_mge_clusters()`. |
 | `R/calls.R` | `isolate_funnel()` (isolates per pipeline stage), `resistance_calls()` (lab call if known, else genotype prediction), `call_counts()`, `call_drugs()`, `plot_isolates_resistance()`. |
 | `R/lineage.R` | PopPUNK: `read_sample_lineages()`, `read_cluster_summary()`, `lineage_tables()`, `plot_lineages()`, `lineage_summary()`. |
 | `R/recombination.R` | Gubbins 3.x: `locate_gubbins()`, `read_gubbins_stats()`, `read_gubbins_gff()`, `load_gubbins()`, `recombination_summary()`, `recombination_density()`, `plot_recombination()`. |
@@ -66,6 +67,8 @@ inputs are absent or too small. `run_report()` records skipped figures in `repor
 | `genotype_performance` | genotype states, phenotypes | Sensitivity and specificity per antibiotic × source (AMRFinderPlus/AMRrules, RGI, CDC PBP contexts) against lab R/S |
 | `pbp_mic_agreement` | spn_pbp_calls, bvbrc_amr_phenotypes | CDC PBP predicted vs laboratory MIC counts per antibiotic; within one doubling dilution highlighted |
 | `mge_genomes` | genomad_elements / summary, amr_locations (+ lineages) | Every geNomad genome: A % with >= 1 plasmid / provirus / virus and with an AMR gene on an MGE; B the same per lineage (with PopPUNK); C share of each common AMR gene's copies by location |
+| `mge_length_bins` | mge_clusters/mge_length_bins.tsv, mge_clusters.tsv | A element lengths per class (log axis, bin edges dashed); B % of elements with an AMRFinderPlus gene per length bin x class (Wilson 95%); C PTUs / vOTUs per bin, shared vs singleton |
+| `mge_clusters` | mge_clusters/mge_cluster_summary.tsv, mge_clusters.tsv (+ lineages, genomad summary) | A up to `--top-mge-clusters` (25) clusters shared by >= 2 genomes, % of genomes (label: representative length, top AMR genes); B with PopPUNK lineages, % of each large lineage's genomes carrying each cluster |
 | `isolates_resistance` | candidates, qc_summary, tool matrices, genomad, lineages, gubbins; genotype states, phenotypes | A isolates per pipeline stage (log axis when counts span > 20-fold); B per antibiotic x genotype source, isolates R / I-NS / S: lab call where known, else genotype prediction |
 | `lineages` | lineages/sample_lineages.tsv (+ calls, class presence) | Largest PopPUNK lineages: genomes; % R or I per antibiotic; % with each drug class |
 | `recombination` | gubbins/<cluster>/*.per_branch_statistics.csv + *.recombination_predictions.gff (+ lineages/cluster_summary.tsv) | r/m per Gubbins cluster; recombination-block density along each cluster's reference-mapped alignment |

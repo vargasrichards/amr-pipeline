@@ -7,7 +7,7 @@
 report_defaults <- function() list(
   species = NULL, min_n = 10, bin_years = 5, min_year = 1990, min_res = 5, min_genomes_map = 20,
   min_tested_map = 10, top_genes = 30, top_discordant = 20, top_k_states = 5, max_countries = 12,
-  map_classes = 6, max_track_genomes = 6, top_lineages = 20, max_call_drugs = 12, fix_us_georgia = FALSE,
+  map_classes = 6, max_track_genomes = 6, top_lineages = 20, top_mge_clusters = 25, max_call_drugs = 12, fix_us_georgia = FALSE,
   min_completeness = 90, max_contamination = 5)
 
 #' New report context (records written figures and tables for the index)
@@ -138,6 +138,15 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
   emit_table(ctx, "mge_genome_flags", flags, "Per genome: >= 1 plasmid / provirus / virus, AMR genes on MGEs vs chromosome (location tool).")
   emit_table(ctx, "amr_gene_locations", if (has_rows(flags)) amr_gene_locations(d$locations, flags$sample, Inf) else NULL, "Per AMR gene: copies by location and genomes carrying it, over all genomes analysed by geNomad.")
   if (has_rows(d$locations)) emit_table(ctx, "amr_location_counts", dplyr::count(d$locations, tool, location, drug_class), "AMR hits per tool x location x drug class.")
+
+  # ---- MGE clusters (vclust PTUs / vOTUs) and length bins -----------------------------------------
+  emit_figure(ctx, "mge_length_bins", plot_mge_length_bins(d$mge_length_bins, d$mge_clusters), 7.2, 5.2,
+              "geNomad elements by length bin (mge_length_bins): length distribution per class with the bin edges; % of elements carrying an AMRFinderPlus gene per bin and class (Wilson 95%; label = elements); plasmid PTUs and virus/provirus vOTUs per bin, shared vs singleton.")
+  n_top <- if (has_rows(d$mge_cluster_summary)) min(o$top_mge_clusters, sum(d$mge_cluster_summary$n_genomes >= 2, na.rm = TRUE)) else 0
+  emit_figure(ctx, "mge_clusters", plot_mge_clusters(d$mge_cluster_summary, d$mge_clusters, d$lineages, d$genomad_summary, o$top_mge_clusters), 7.2,
+              function(p) 1.2 + 0.16 * max(1, n_top),
+              sprintf("Up to %d MGE clusters shared by >= 2 genomes, by genome prevalence (vclust: plasmid PTUs, IMG/PR settings; virus/provirus vOTUs, MIUViG 95%% ANI / 85%% coverage); label = representative length and most frequent AMRFinderPlus genes; with PopPUNK lineages, %% of each large lineage's genomes carrying each cluster.", o$top_mge_clusters))
+  emit_table(ctx, "mge_length_bins", d$mge_length_bins, "Copy of mge_clusters/mge_length_bins.tsv.")
 
   # ---- maps ----------------------------------------------------------------------------------
   geo <- NULL
