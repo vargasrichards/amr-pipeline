@@ -195,6 +195,68 @@ def write_markers(interpreted, summary, out):
     return n, unmatched
 
 
+SUBCLASS_MAP = "amrfp_to_card_drugs_classes.txt"
+
+
+def amr_subclasses(allin):
+    """AMRFinderPlus Subclass values of AMR rows, split on '/' exactly as the AMRrules engine does."""
+    out = set()
+    with open(allin, newline="") as fh:
+        for r in csv.DictReader(fh, delimiter="\t"):
+            if (r.get("Element type") or r.get("Type")) == "AMR":
+                out.update((r.get("Subclass") or "").split("/"))
+    return out
+
+
+def card_for_subclass(subclass, drug_class_map):
+    """(drug, class, how) for an AMRFinderPlus Subclass from AMRrules' own CARD vocabulary: an exact CARD drug
+    name, else an exact CARD drug class name ('<x>' or '<x> antibiotic'), else the one CARD class starting with
+    '<x> ' (e.g. 'penicillin beta-lactam'); otherwise ('-', '-'), which AMRrules reports as an unassigned marker."""
+    s = subclass.strip().lower().replace("_", " ")
+    if not s:
+        return "-", "-", "empty Subclass"
+    drugs = {d.lower(): (d, c) for d, c in drug_class_map.items()}
+    if s in drugs:
+        return drugs[s][0], drugs[s][1], "CARD drug name"
+    classes = sorted(set(drug_class_map.values()))
+    for c in classes:
+        if c.lower() in (s, s + " antibiotic"):
+            return "-", c, "CARD drug class name"
+    pref = [c for c in classes if c.lower().startswith(s + " ")]
+    if len(pref) == 1:
+        return "-", pref[0], "unique CARD drug class starting with the Subclass"
+    return "-", "-", "no CARD match: unassigned marker"
+
+
+def complete_subclass_map(local, allin):
+    """AMRrules v1.0.1 crashes (None.get) on an AMR call whose Subclass is missing from its AMRFinderPlus -> CARD
+    map when no rule matches it, e.g. Subclasses added in newer AMRFinderPlus databases. Add every missing Subclass
+    to the run's private copy of the map (the engine itself is unchanged) and return what was added."""
+    sys.path.insert(0, local)
+    from amrrules.resources import ResourceManager                # noqa: E402
+    rm = ResourceManager()
+    path = os.path.join(str(rm.dir), SUBCLASS_MAP)
+    with open(path, newline="") as fh:
+        known = {r["AFP_Subclass"] for r in csv.DictReader(fh, delimiter="\t")}
+    missing = sorted(amr_subclasses(allin) - known)
+    added = []
+    if missing:
+        dmap = rm.get_card_drug_class_map()
+        with open(path, "rb") as fh:     # upstream's file has no final newline: do not glue a row onto the last one
+            fh.seek(0, os.SEEK_END)
+            ends_nl = fh.tell() == 0 or (fh.seek(-1, os.SEEK_END) or fh.read(1)) == b"\n"
+        with open(path, "a") as fh:
+            if not ends_nl:
+                fh.write("\n")
+            for sub in missing:
+                drug, dclass, how = card_for_subclass(sub, dmap)
+                fh.write(f"{sub}\t{drug}\t-\t{dclass}\n")
+                added.append((sub, drug, dclass, how))
+                print(f"[run_amrrules] AMRFinderPlus Subclass {sub!r} not in AMRrules' map: drug {drug!r}, "
+                      f"class {dclass!r} ({how})", file=sys.stderr)
+    return added
+
+
 def main(argv=None):
     a = parse_args(argv)
     os.makedirs(a.outdir, exist_ok=True)
@@ -212,6 +274,7 @@ def main(argv=None):
     species_of = read_organisms(a.organism)
     allin = os.path.abspath("amrfinder_all.tsv")
     header, samples = concat_inputs(a.per_genome, allin)
+    added = complete_subclass_map(local, allin) if samples else []
 
     org_of, coverage, empty = {}, {}, {}
     for s in samples:
@@ -288,6 +351,8 @@ def main(argv=None):
                 next(pf)
                 fh.writelines(ln.rstrip("\r\n") + "\n" for ln in pf)
         fh.write(f"AMRFinderPlus database used by AMRrules\t{rm.get_amrfp_db_version()}\t\t\n")
+        for sub, drug, dclass, how in added:    # Subclasses added to the run's copy of the AMRrules map
+            fh.write(f"AMRFinderPlus Subclass added to AMRrules map\t{sub} -> drug {drug}, class {dclass} ({how})\t\t\n")
     print(f"[run_amrrules] {len(samples)} genomes; species with rules: "
           f"{sum(c['ruleset'] != 'none' for c in coverage.values())}/{len(coverage)}; CARD drugs {n}", file=sys.stderr)
 
