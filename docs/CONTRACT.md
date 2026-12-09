@@ -47,6 +47,13 @@ pipeline_info/
 (tab-separated, Gubbins 3.x columns) and `<cluster>.recombination_predictions.gff`; with `run_gubbins` REPORT waits for
 every Gubbins job.)
 
+With `run_pangwes`, `pangwes/<species_key>/` holds one PAN-GWES run per species (`STEM` = `<species_key>_k<pangwes_k>`):
+`STEM.samples.tsv`, `STEM.sample_weights.tsv` (PopPUNK weights only), `STEM.*.spydrpick_couplings.1-based.*edges`
+(SpydrPick format: `pos1 pos2 genome_distance aracne mi`, 1-based, no header), `STEM.ud_0_based` (unitig_distance
+format: `unitig1 unitig2 mean_distance aracne mi count sample_variance min_distance max_distance median_distance`,
+0-based, no header, `-1` = undefined), `STEM_gwes_{mean,median}_distance.png`, `STEM.gwes_pairs.tsv` and, with
+`pangwes_keep_gfa`, `STEM.gfa1`. The two upstream formats are kept unchanged so the upstream plotting scripts work on them.
+
 ## Schemas
 
 ### discover/candidates.tsv: one row per unique assembly (GCA/GCF pair collapsed)
@@ -185,6 +192,21 @@ marker_enrichment, conjugation_genes, amr_genes, taxonomy, replicon`
   `non-meningitis` or `single`; MIC strings and S/I/R categories as the predictor reports them).
 - **spn_pbp_version.txt**: predictor release tag, URL and sha256.
 
+### pangwes/ (run_pangwes; PAN-GWES, one directory per species)
+- **STEM.samples.tsv**: `sgg_index, reference_index, sample, record`. `sgg_index` is the 0-based row of the SpydrPick
+  pseudo-alignment and of the genome graph (SGG) list; `reference_index` is gfa_parser's 1-based reference number;
+  `record` is the pseudo-alignment record name after the index.
+- **STEM.sample_weights.tsv**: `sample, lineage, lineage_size, weight` (pseudo-alignment order). `lineage` is the
+  `cluster` of `lineages/sample_lineages.tsv`, empty if the sample has none (then `lineage_size` = 1);
+  `weight` = 1 / `lineage_size`.
+- **STEM.gwes_pairs.tsv**: `species, unitig1, unitig2, mi, aracne, connected_sgg, connected_frac, mean_distance,
+  median_distance, min_distance, max_distance, rsd, beyond_ld, unitig1_seq, unitig2_seq`. Pairs whose distance is
+  defined, connected in ≥ `pangwes_min_sgg_frac` of the genome graphs and with `rsd` (SD / mean distance) ≤
+  `pangwes_rsd_max`; the top `pangwes_max_pairs` by `mi`, sorted by `mi` descending. Unitig ids are 0-based rows of
+  gfa_parser's `.unitigs`. Distances are graph distances in bp; `median_distance` is empty with
+  `pangwes_median = false`. `aracne` = SpydrPick's ARACNE flag (`true` = kept as a direct coupling). `beyond_ld` =
+  distance (median when computed, else mean) ≥ `pangwes_ld_distance`.
+
 ## Quality tiers (applied in discover/ from reported metrics, re-checked in qc/ after download)
 1. `excluded` when any of these holds: `atypical == true` (unless `allow_atypical`), `is_mag == true`,
    `ani_status == Failed`, or species ≠ target species.
@@ -228,6 +250,10 @@ run_amrrules = true;  amrrules_version = 'v1.0.1';  amrrules_card_version = '4.0
 run_spn_pbp = true;  spn_pbp_version = '20260916';  spn_pbp_store
 run_report = true;  report_min_n = 10;  report_bin_years = 5
 run_funcscan = false;  run_poppunk = false;  run_gubbins = false
+run_pangwes = false;  pangwes_version = '1.0.0';  pangwes_store;  pangwes_min_genomes = 50;  pangwes_k = 61
+pangwes_keep_gfa = false;  pangwes_weights = 'auto'   // auto | poppunk | spydrpick | none
+pangwes_maf = 0.05;  pangwes_mi_values = 50000000;  pangwes_spydrpick_args = '';  pangwes_median = true
+pangwes_min_sgg_frac = 0.05;  pangwes_rsd_max = 1;  pangwes_ld_distance = 20000;  pangwes_max_pairs = 100000
 ```
 
 ## Track ownership
@@ -237,6 +263,7 @@ Each track edits only the files it owns and records its process interface in `do
 |---|---|
 | Retrieval QC | `bin/discover_assemblies.py`, `bin/qc_summary.py`, `bin/fetch_genomes.py` (minimal edits), `modules/discover.nf`, `modules/fetch.nf`, `modules/qc.nf`, `tests/retrieval/`, `docs/tracks/retrieval_qc.md` |
 | Annotation | `modules/amrfinder.nf`, `modules/rgi.nf`, `modules/genomad.nf`, `modules/collate.nf`, `bin/collate_amrfinder.py`, `bin/collate_rgi.py`, `bin/collate_genomad.py`, `bin/amr_locations.py`, `bin/compare_tools.py`, `bin/amrlib.py`, `modules/amrrules.nf`, `modules/spn_pbp.nf`, `bin/provision_amrrules.py`, `bin/run_amrrules.py`, `bin/provision_spn_pbp.py`, `bin/run_spn_pbp.sh`, `bin/collate_spn_pbp.py`, `assets/drug_class_map.tsv`, `assets/gene_aliases.tsv`, `assets/intrinsic_genes.tsv`, `tests/annotation/`, `docs/tracks/annotation.md` |
+| PAN-GWES | `modules/pangwes.nf`, `bin/pangwes_samples.py`, `bin/pangwes_pairs.py`, `tests/retrieval/test_pangwes.py`, `docs/tracks/pangwes.md` |
 | Plotting | `assets/amrplots/**`, `bin/make_report.R`, `modules/report.nf`, `docs/MARKERS.md`, `tests/plotting/`, `docs/tracks/plotting.md` |
 | Integration | `main.nf`, `nextflow.config`, `conf/*.config`, `README.md`, `run_pipeline.sbatch`, `params.hpc.yaml` |
 

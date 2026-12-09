@@ -103,7 +103,8 @@ jobs:
           mkdir -p ci_runs/all && cd ci_runs/all
           nextflow run "$GITHUB_WORKSPACE/main.nf" -stub -profile local \
             --species "$SPECIES" --max_genomes 5 --outdir out \
-            --run_poppunk true --poppunk_denovo true --run_gubbins true --run_funcscan true
+            --run_poppunk true --poppunk_denovo true --run_gubbins true --run_funcscan true \
+            --run_pangwes true --pangwes_min_genomes 3
           python "$GITHUB_WORKSPACE/tests/annotation/check_contract.py" out
       - name: Retrieval/QC track workflow (-stub)
         run: |

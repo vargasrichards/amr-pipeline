@@ -12,7 +12,8 @@
  *   ANNOTATION   : AMRFinderPlus (--organism auto) | RGI (CARD, adapted filters) | geNomad (MGEs)
  *                  -> collated CONTRACT tables, AMR-on-MGE locations, RGI vs AMRFinderPlus concordance
  *   REPORT       : figures + tables from the CONTRACT tables (assets/amrplots, R)
- *   optional     : nf-core/funcscan, PopPUNK -> SKA2 -> Gubbins
+ *   optional     : nf-core/funcscan, PopPUNK -> SKA2 -> Gubbins,
+ *                  PAN-GWES per species (Cuttlefish -> gfa_parser -> SpydrPick -> unitig_distance -> GWES plot)
  *
  * Every table this workflow publishes is defined in docs/CONTRACT.md.
  */
@@ -25,6 +26,7 @@ include { REPORT }                                                              
 include { FUNCSCAN }                                                                   from './modules/funcscan'
 include { POPPUNK_DB; POPPUNK_ASSIGN; POPPUNK_DENOVO; MAKE_CLUSTERS }                              from './modules/poppunk'
 include { SKA_ALIGN; GUBBINS }                                                         from './modules/gubbins'
+include { PANGWES_BUILD; CUTTLEFISH; GFA_PARSER; PANGWES_WEIGHTS; SPYDRPICK; UNITIG_DISTANCE; PANGWES_PLOT; PANGWES_PAIRS } from './modules/pangwes'
 
 // must match species_key() in bin/qc_summary.py
 def speciesKey(s) {
@@ -40,6 +42,15 @@ workflow {
     }
     if (!(params.checkm2_mode in ['missing', 'all', 'none'])) {
         error "--checkm2_mode must be missing, all or none (got '${params.checkm2_mode}')"
+    }
+    if (!(params.pangwes_weights in ['auto', 'poppunk', 'spydrpick', 'none'])) {
+        error "--pangwes_weights must be auto, poppunk, spydrpick or none (got '${params.pangwes_weights}')"
+    }
+    if (params.run_pangwes && params.pangwes_weights == 'poppunk' && !params.run_poppunk) {
+        error "--pangwes_weights poppunk needs --run_poppunk true (lineages are the weights)"
+    }
+    if (params.run_pangwes && ((params.pangwes_k as Integer) % 2 == 0 || (params.pangwes_k as Integer) > 127)) {
+        error "--pangwes_k must be odd and <= 127 (got ${params.pangwes_k})"
     }
     def store     = file(params.genome_store ?: "${params.outdir}/genome_store").toAbsolutePath().toString()
     def seed_dirs = (params.seed_genome_dirs ?: '').toString().tokenize(',').collect { d -> file(d.trim()).toAbsolutePath().toString() }.join(',')
@@ -108,6 +119,7 @@ workflow {
 
     ch_lineage_tables = channel.empty()   // lineages/{sample_lineages,cluster_summary}.tsv for REPORT
     ch_gubbins_tables = channel.empty()   // gubbins/<cluster>/<cluster>.{per_branch_statistics.csv,recombination_predictions.gff}
+    ch_lineage_samples = channel.empty()  // lineages/sample_lineages.tsv alone (PAN-GWES sample weights)
 
     // ---------------------------------------------------------------- optional: PopPUNK per species -> SKA2 -> Gubbins per lineage
     if (params.run_poppunk) {
@@ -161,6 +173,7 @@ workflow {
         ch_lin = POPPUNK_ASSIGN.out.lineages.mix(POPPUNK_DENOVO.out.lineages).map { _m, f -> f }.collect(sort: true)
         MAKE_CLUSTERS(ch_lin, GENOME_QC.out.summary)
         ch_lineage_tables = MAKE_CLUSTERS.out.samples.mix(MAKE_CLUSTERS.out.summary)
+        ch_lineage_samples = MAKE_CLUSTERS.out.samples
 
         if (params.run_gubbins) {
             ch_clusters = MAKE_CLUSTERS.out.membership
@@ -178,6 +191,53 @@ workflow {
             GUBBINS(SKA_ALIGN.out.aln)
             ch_gubbins_tables = GUBBINS.out.stats.mix(GUBBINS.out.gff).map { _m, f -> f }
         }
+    }
+
+    // ---------------------------------------------------------------- optional: PAN-GWES per species (modules/pangwes.nf)
+    if (params.run_pangwes) {
+        def k = params.pangwes_k as Integer
+        ch_pg = ch_pass
+            .map { m, f -> tuple(m.skey, m.species, m.id, f) }
+            .toSortedList { a, b -> a[2] <=> b[2] }
+            .flatMap()
+            .map { sk, sp, _id, f -> tuple(sk, sp, f) }
+            .groupTuple(by: [0, 1])
+            .map { sk, sp, fs -> tuple([skey: sk, species: sp, n: fs.size(), stem: "${sk}_k${k}".toString()], fs) }
+            .branch { m, _fs ->
+                run: m.n >= (params.pangwes_min_genomes as Integer)
+                skip: true
+            }
+        ch_pg.skip.subscribe { m, _fs ->
+            log.info "[pangwes] ${m.species} (n=${m.n}): fewer than pangwes_min_genomes=${params.pangwes_min_genomes} QC-pass genomes -> not run"
+        }
+        PANGWES_BUILD(params.pangwes_version)
+        CUTTLEFISH(ch_pg.run)
+        GFA_PARSER(CUTTLEFISH.out.gfa.combine(PANGWES_BUILD.out.tools))
+
+        // SpydrPick sample weights: 1 / PopPUNK lineage size, or SpydrPick's own reweighting ([] = no file)
+        def wmode = params.pangwes_weights == 'auto' ? (params.run_poppunk ? 'poppunk' : 'spydrpick') : params.pangwes_weights
+        if (wmode == 'poppunk') {
+            PANGWES_WEIGHTS(GFA_PARSER.out.samples.combine(ch_lineage_samples))
+            ch_weights = PANGWES_WEIGHTS.out.weights
+        } else {
+            ch_weights = GFA_PARSER.out.samples.map { m, _s -> tuple(m, []) }
+        }
+        SPYDRPICK(GFA_PARSER.out.fasta
+            .map { m, fa -> tuple(m.skey, m, fa) }
+            .join(ch_weights.map { m, w -> tuple(m.skey, w) })
+            .map { _sk, m, fa, w -> tuple(m, fa, w) })
+
+        UNITIG_DISTANCE(GFA_PARSER.out.graph
+            .map { m, u, p, pd -> tuple(m.skey, m, u, p, pd) }
+            .join(SPYDRPICK.out.couplings.map { m, c -> tuple(m.skey, c) })
+            .map { _sk, m, u, p, pd, c -> tuple(m, u, p, pd, c) }
+            .combine(PANGWES_BUILD.out.tools))
+
+        PANGWES_PLOT(UNITIG_DISTANCE.out.distances.combine(PANGWES_BUILD.out.tools))
+        PANGWES_PAIRS(UNITIG_DISTANCE.out.distances
+            .map { m, ud -> tuple(m.skey, m, ud) }
+            .join(GFA_PARSER.out.graph.map { m, u, _p, _pd -> tuple(m.skey, u) })
+            .map { _sk, m, ud, u -> tuple(m, ud, u) })
     }
 
     // ---------------------------------------------------------------- 5. report (after the optional PopPUNK / Gubbins branches, whose tables it plots)
@@ -206,6 +266,7 @@ workflow {
           discover/candidates.tsv, discover_summary.txt   fetch/fetch_summary.txt
           qc/qc_summary.tsv, qc_report.txt                metadata/metadata.tsv, phenotypes_collapsed.tsv
           amrfinder/ rgi/ genomad/ mge_amr/ compare/      report/report_index.md, report/figures/
+          (optional) poppunk/ lineages/ gubbins/ pangwes/<species_key>/
         ---------------------------------------------------------------
         """.stripIndent()
 }

@@ -9,7 +9,9 @@ For one bacterial species, this pipeline:
 4. annotates each passing genome with **AMRFinderPlus** (`--organism`, point mutations), **RGI** (CARD, filters adapted to
    assemblies) and **geNomad** (plasmids, proviruses, viruses);
 5. finds which AMR genes sit on mobile elements, compares RGI with AMRFinderPlus, and draws report figures with a
-   modular R library.
+   modular R library;
+6. optionally places genomes in lineages (PopPUNK), finds recombination within lineages (SKA2 + Gubbins) and scans the
+   pangenome for co-selected and epistatic loci with **PAN-GWES**.
 
 Every published table is defined in [`docs/CONTRACT.md`](docs/CONTRACT.md).
 
@@ -24,137 +26,161 @@ Every published table is defined in [`docs/CONTRACT.md`](docs/CONTRACT.md).
               -> COLLATE_* (CONTRACT tables) -> AMR_LOCATIONS (AMR on plasmid/provirus) -> COMPARE_TOOLS
   REPORT      assets/amrplots (R): QC, AMR prevalence, RGI vs AMRFinderPlus, MGE, maps, trends, phenotypes
   optional    nf-core/funcscan | PopPUNK -> SKA2 -> Gubbins   (off by default)
+              PAN-GWES per species: Cuttlefish -> gfa_parser -> SpydrPick -> unitig_distance -> GWES plot
 ```
 
 ## Workflow diagram
 Process-level DAG generated from the code (`bash docs/make_dag.sh`). It comes from Nextflow's
 `-preview -with-dag` output and is checked in CI, so it always matches `main.nf`.
-Optional branches (funcscan, PopPUNK, Gubbins) are shown but are off by default.
+Optional branches (funcscan, PopPUNK, Gubbins, PAN-GWES) are shown but are off by default.
 
 <!-- dag:start -->
 ```mermaid
 flowchart TB
-    p0(["DISCOVER"])
-    p1(["FETCH_DOWNLOAD"])
-    p2(["FETCH_MERGE"])
-    p3(["FETCH_METADATA"])
-    p4(["FETCH_PREPARE"])
-    p5(["FETCH_RESOLVE"])
-    p6(["FUNCSCAN"])
-    p7(["GUBBINS"])
-    p8(["MAKE_CLUSTERS"])
-    p9(["POPPUNK_ASSIGN"])
-    p10(["POPPUNK_DB"])
-    p11(["POPPUNK_DENOVO"])
-    p12(["REPORT"])
-    p13(["SKA_ALIGN"])
+    p0(["CUTTLEFISH"])
+    p1(["DISCOVER"])
+    p2(["FETCH_DOWNLOAD"])
+    p3(["FETCH_MERGE"])
+    p4(["FETCH_METADATA"])
+    p5(["FETCH_PREPARE"])
+    p6(["FETCH_RESOLVE"])
+    p7(["FUNCSCAN"])
+    p8(["GFA_PARSER"])
+    p9(["GUBBINS"])
+    p10(["MAKE_CLUSTERS"])
+    p11(["PANGWES_BUILD"])
+    p12(["PANGWES_PAIRS"])
+    p13(["PANGWES_PLOT"])
+    p14(["PANGWES_WEIGHTS"])
+    p15(["POPPUNK_ASSIGN"])
+    p16(["POPPUNK_DB"])
+    p17(["POPPUNK_DENOVO"])
+    p18(["REPORT"])
+    p19(["SKA_ALIGN"])
+    p20(["SPYDRPICK"])
+    p21(["UNITIG_DISTANCE"])
     subgraph ANNOTATION
-    p14(["AMRFINDER_ORGANISM"])
-    p15(["AMRFINDER_UPDATE"])
-    p16(["AMRRULES"])
-    p17(["AMRRULES_DB"])
-    p18(["AMR_LOCATIONS"])
-    p19(["CARD_DOWNLOAD"])
-    p20(["COLLATE_AMRFINDER"])
-    p21(["COLLATE_GENOMAD"])
-    p22(["COLLATE_RGI"])
-    p23(["COLLATE_SPN_PBP"])
-    p24(["COMPARE_TOOLS"])
-    p25(["GENOMAD"])
-    p26(["GENOMAD_DB"])
-    p27(["RGI_DB"])
-    p28(["RGI_MAIN"])
-    p29(["SPN_PBP"])
-    p30(["SPN_PBP_DB"])
+    p22(["AMRFINDER_ORGANISM"])
+    p23(["AMRFINDER_UPDATE"])
+    p24(["AMRRULES"])
+    p25(["AMRRULES_DB"])
+    p26(["AMR_LOCATIONS"])
+    p27(["CARD_DOWNLOAD"])
+    p28(["COLLATE_AMRFINDER"])
+    p29(["COLLATE_GENOMAD"])
+    p30(["COLLATE_RGI"])
+    p31(["COLLATE_SPN_PBP"])
+    p32(["COMPARE_TOOLS"])
+    p33(["GENOMAD"])
+    p34(["GENOMAD_DB"])
+    p35(["RGI_DB"])
+    p36(["RGI_MAIN"])
+    p37(["SPN_PBP"])
+    p38(["SPN_PBP_DB"])
     end
     subgraph GENOME_QC
-    p31(["CHECKM2_DATABASE"])
-    p32(["CHECKM2_PREDICT"])
-    p33(["QC_CHECKM2_TODO"])
-    p34(["QC_SUMMARY"])
-    p35(["SEQKIT_STATS"])
+    p39(["CHECKM2_DATABASE"])
+    p40(["CHECKM2_PREDICT"])
+    p41(["QC_CHECKM2_TODO"])
+    p42(["QC_SUMMARY"])
+    p43(["SEQKIT_STATS"])
     end
-    p0 --> p12
-    p0 --> p33
-    p0 --> p34
-    p0 --> p5
-    p1 --> p2
-    p10 --> p9
+    p0 --> p8
+    p1 --> p18
+    p1 --> p41
+    p1 --> p42
+    p1 --> p6
+    p10 --> p14
+    p10 --> p18
+    p10 --> p19
+    p11 --> p13
+    p11 --> p21
     p11 --> p8
-    p13 --> p7
-    p14 --> p16
     p14 --> p20
-    p15 --> p14
-    p15 --> p17
-    p16 --> p12
-    p16 --> p20
-    p17 --> p16
-    p18 --> p12
-    p19 --> p27
-    p2 --> p10
-    p2 --> p11
-    p2 --> p13
-    p2 --> p14
-    p2 --> p25
-    p2 --> p28
-    p2 --> p29
-    p2 --> p30
-    p2 --> p32
-    p2 --> p33
-    p2 --> p34
-    p2 --> p35
-    p2 --> p6
-    p2 --> p9
-    p20 --> p12
-    p20 --> p18
-    p20 --> p24
+    p15 --> p10
+    p16 --> p15
+    p17 --> p10
+    p19 --> p9
+    p2 --> p3
+    p20 --> p21
     p21 --> p12
-    p21 --> p18
-    p22 --> p12
-    p22 --> p18
+    p21 --> p13
     p22 --> p24
-    p23 --> p12
-    p24 --> p12
-    p25 --> p21
-    p26 --> p25
-    p27 --> p22
-    p27 --> p28
-    p28 --> p22
-    p29 --> p23
-    p3 --> p12
+    p22 --> p28
+    p23 --> p22
+    p23 --> p25
+    p24 --> p18
+    p24 --> p28
+    p25 --> p24
+    p26 --> p18
+    p27 --> p35
+    p28 --> p18
+    p28 --> p26
+    p28 --> p32
+    p29 --> p18
+    p29 --> p26
+    p3 --> p0
+    p3 --> p15
+    p3 --> p16
+    p3 --> p17
+    p3 --> p19
+    p3 --> p22
     p3 --> p33
-    p3 --> p34
-    p30 --> p23
-    p30 --> p29
-    p31 --> p32
-    p32 --> p34
-    p33 --> p31
-    p33 --> p32
-    p34 --> p10
-    p34 --> p11
-    p34 --> p12
-    p34 --> p13
-    p34 --> p14
-    p34 --> p20
-    p34 --> p21
-    p34 --> p22
-    p34 --> p25
-    p34 --> p28
-    p34 --> p29
-    p34 --> p30
-    p34 --> p6
-    p34 --> p8
-    p34 --> p9
-    p35 --> p34
-    p4 --> p1
-    p4 --> p2
+    p3 --> p36
+    p3 --> p37
+    p3 --> p38
+    p3 --> p40
+    p3 --> p41
+    p3 --> p42
+    p3 --> p43
+    p3 --> p7
+    p30 --> p18
+    p30 --> p26
+    p30 --> p32
+    p31 --> p18
+    p32 --> p18
+    p33 --> p29
+    p34 --> p33
+    p35 --> p30
+    p35 --> p36
+    p36 --> p30
+    p37 --> p31
+    p38 --> p31
+    p38 --> p37
+    p39 --> p40
+    p4 --> p18
+    p4 --> p41
+    p4 --> p42
+    p40 --> p42
+    p41 --> p39
+    p41 --> p40
+    p42 --> p0
+    p42 --> p10
+    p42 --> p15
+    p42 --> p16
+    p42 --> p17
+    p42 --> p18
+    p42 --> p19
+    p42 --> p22
+    p42 --> p28
+    p42 --> p29
+    p42 --> p30
+    p42 --> p33
+    p42 --> p36
+    p42 --> p37
+    p42 --> p38
+    p42 --> p7
+    p43 --> p42
     p5 --> p2
     p5 --> p3
-    p5 --> p4
-    p7 --> p12
+    p6 --> p3
+    p6 --> p4
+    p6 --> p5
     p8 --> p12
-    p8 --> p13
-    p9 --> p8
+    p8 --> p14
+    p8 --> p20
+    p8 --> p21
+    p9 --> p18
 ```
 <!-- dag:end -->
 
@@ -186,6 +212,9 @@ flowchart TB
 - **Harmonised drug classes** (`assets/drug_class_map.tsv`) and **gene aliases** (`assets/gene_aliases.tsv`) let the two AMR
   tools be compared at class and gene level. Real disagreements stay visible in `compare/`. For example, in
   pneumococci RGI's *mef(E)* and AMRFinderPlus's *mef(A)*/*msr(D)* are called in largely different genomes.
+- **PAN-GWES** (`run_pangwes: true`) follows the upstream pipeline
+  ([examples/README.md](https://github.com/jurikuronen/PANGWES/blob/main/examples/README.md#running-the-pan-gwes-pipeline))
+  once per species with at least `pangwes_min_genomes` (50) QC-pass genomes. See the PAN-GWES section below.
 - **Batching** keeps a run to about 10^3 scheduler jobs rather than 10^5:
   - QC uses `qc_batch_size` genomes per job (default 250); annotation uses `annot_batch_size` (default 50).
   - Batches are sorted by accession, so `-resume` hits.
@@ -237,6 +266,47 @@ sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
   - **No internet in the head job:** run `provision_poppunk_db.py` on the login node (above) with
     `--dest <poppunk_db_store>/<Species_key>/poppunk_db`, and the pipeline will reuse it.
 
+## PAN-GWES (optional)
+[PAN-GWES](https://github.com/jurikuronen/PANGWES) (Kuronen et al. 2024, *Genome Research* 34:1081) looks for pairs of
+loci that are inherited together more often than chance across a species, without phenotypes or a reference genome.
+It builds a de Bruijn graph of all genomes and scores every pair of unitigs (graph nodes) by mutual information.
+It then measures how far apart the two unitigs of a pair are in each genome's own graph. Pairs far apart with high
+mutual information point to co-selection or epistasis, for example an AMR gene and its compensatory locus. Close pairs
+are mostly linkage.
+
+| Step (process) | Tool | Output in `pangwes/<species_key>/` (`STEM` = `<species_key>_k<pangwes_k>`) |
+|---|---|---|
+| `PANGWES_BUILD` | `gfa_parser`, `unitig_distance` v`pangwes_version` built from the release tag | stored in `pangwes_store/v<version>/` |
+| `CUTTLEFISH` | Cuttlefish 2.2.0, GFA 1.0, k = `pangwes_k` (61) | `STEM.gfa1` only with `pangwes_keep_gfa` |
+| `GFA_PARSER` | `gfa_parser` | `STEM.samples.tsv` (pseudo-alignment row -> sample) |
+| `PANGWES_WEIGHTS` | 1 / PopPUNK lineage size (`pangwes_weights`) | `STEM.sample_weights.tsv` |
+| `SPYDRPICK` | SpydrPick 1.2.0, `--maf-threshold pangwes_maf`, `--mi-values pangwes_mi_values` | `STEM.*.spydrpick_couplings.1-based.*edges` |
+| `UNITIG_DISTANCE` | `unitig_distance` (mean and, with `pangwes_median`, median distances) | `STEM.ud_0_based` |
+| `PANGWES_PLOT` | upstream `gwes_plot.r` | `STEM_gwes_mean_distance.png`, `STEM_gwes_median_distance.png` |
+| `PANGWES_PAIRS` | `bin/pangwes_pairs.py` | `STEM.gwes_pairs.tsv`: top `pangwes_max_pairs` pairs by MI with unitig sequences |
+
+- **Sample weights:** upstream recommends supplying `--sample-weights`, because the pseudo-alignment encodes unitig
+  presence/absence rather than nucleotides. With `run_poppunk: true` the default (`pangwes_weights: auto`) weights each
+  genome by 1 / (genomes in its PopPUNK lineage). Without PopPUNK, SpydrPick's own sequence-identity reweighting is
+  used. `none` turns reweighting off. Species without any lineage assignment also fall back to SpydrPick's reweighting.
+- **Filters** (plot and `gwes_pairs.tsv`, as in the paper): the pair must be connected in at least
+  `pangwes_min_sgg_frac` (5%) of the genome graphs, with a relative SD of the distance of at most 1. `beyond_ld` flags
+  pairs at least `pangwes_ld_distance` bp apart.
+- **Build:** bioconda's `pangwes` package is still 0.x, so `PANGWES_BUILD` compiles v1.0.0 from source (C++11, no
+  dependencies; seconds). It replaces upstream's `-march=native` with portable flags, because a binary built on a login
+  node can crash on older compute nodes. It links statically where the toolchain allows. It checks both programs on the
+  upstream test data, then stores them in `pangwes_store` for later runs. Like the other downloads it runs in the head
+  job (`internet_executor`). If the head job has no internet, build once on the login node:
+  ```bash
+  git clone --depth 1 --branch v1.0.0 https://github.com/jurikuronen/PANGWES.git && cd PANGWES
+  sed -i 's/-march=native/-march=x86-64-v2 -mtune=generic/' mk/flags.mk && make LDFLAGS='-pthread -static'
+  D=<pangwes_store>/v1.0.0/pangwes && mkdir -p $D/bin && cp bin/gfa_parser bin/unitig_distance $D/bin/ && cp -r plot_scripts $D/
+  ```
+- **Resources:** Cuttlefish, SpydrPick and unitig_distance each get 16 CPUs; memory scales with the number of genomes
+  (Cuttlefish 16 GB + 1 GB per 25 genomes; SpydrPick 16 GB + 1 GB per 50). Median distances use 60% of the
+  `UNITIG_DISTANCE` task memory (`pangwes_median: false` for a faster mean-only run). One failing species does not stop
+  the run. Upstream benchmarks: 3,069 *S. pneumoniae* genomes parse in ~10 min with ~1.4 GB.
+
 ## Key parameters (full list with defaults in `nextflow.config`)
 | group | params |
 |---|---|
@@ -248,6 +318,7 @@ sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
 | geNomad | `run_genomad`, `genomad_db`, `genomad_splits`, `genomad_mode` |
 | report | `run_report`, `report_min_n`, `report_bin_years` |
 | PopPUNK | `run_poppunk`, `poppunk_db_sheet`, `poppunk_auto_db`, `poppunk_db_store`, `poppunk_db_flavour`, `poppunk_db_version`, `poppunk_db_protocol`, `poppunk_db_catalogue`, `poppunk_denovo`, `poppunk_denovo_min` |
+| PAN-GWES | `run_pangwes`, `pangwes_version`, `pangwes_store`, `pangwes_min_genomes`, `pangwes_k`, `pangwes_keep_gfa`, `pangwes_weights`, `pangwes_maf`, `pangwes_mi_values`, `pangwes_spydrpick_args`, `pangwes_median`, `pangwes_min_sgg_frac`, `pangwes_rsd_max`, `pangwes_ld_distance`, `pangwes_max_pairs` |
 
 ## Outputs (`outdir/`; schemas in docs/CONTRACT.md)
 - `discover/`: `candidates.tsv` (every assembly with its tier and the reason), `discover_summary.txt`.
@@ -261,6 +332,8 @@ sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
 - `report/`: `figures/*.png|pdf`, `tables/*.tsv`, `report_index.md`. Includes isolates per stage and S/R calls
   (`isolates_resistance`), MGEs across all genomes (`mge_genomes`) and, when run, PopPUNK lineages (`lineages`) and
   Gubbins recombination (`recombination`); the full list is in `assets/amrplots/README.md`.
+- `pangwes/<species_key>/` (`run_pangwes`): SpydrPick couplings, unitig_distance results, GWES Manhattan plots,
+  `*.gwes_pairs.tsv`, `*.samples.tsv` and, with PopPUNK weights, `*.sample_weights.tsv`.
 - `pipeline_info/`: trace, timeline, report and DAG.
 
 ## Extending
@@ -306,5 +379,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and eve
 - BV-BRC-only assemblies (no NCBI accession) are listed in `discover/bvbrc_genomes.tsv` but not downloaded.
 - geNomad "plasmid" calls in draft genomes include plasmid-like integrative elements (e.g. pneumococcal Tn916-family
   contigs). Interpret them as plasmid-like MGEs.
+- PAN-GWES: the stub run and the helper scripts are tested in CI, and the `gfa_parser`/`unitig_distance` build and the
+  helper scripts were checked on the upstream test data. Cuttlefish and SpydrPick were not run in development. The
+  GWES plots are upstream's `gwes_plot.r` unchanged; they are not part of `report/`.
 - Restricting RGI variant models to the target genus also drops valid mutation calls whose best CARD model comes from
   another genus (e.g. *K. pneumoniae* gyrA/parC). AMRFinderPlus `--organism` covers these.

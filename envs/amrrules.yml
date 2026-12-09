@@ -1,0 +1,11 @@
+# AMRRULES process (conf/base.config). AMRrules v1.0.1 needs Python >= 3.12 and obonet, which is published on PyPI
+# only (not conda-forge or bioconda), hence the pip section. Nextflow builds this env in the head job (internet).
+name: amrrules
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - networkx=3.6.1
+  - pip
+  - pip:
+      - obonet==1.4.0

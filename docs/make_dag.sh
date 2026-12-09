@@ -7,10 +7,10 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 # verbose DAG: the default one merges unrelated channel operations into shared points (false edges)
 echo 'dag { verbose = true }' > "$TMP/verbose.config"
-# all optional branches on, so every process appears in the diagram
+# all optional branches on, so every process appears in the diagram (-preview: no genomes, so pangwes_min_genomes does not matter)
 ( cd "$TMP" && nextflow run "$REPO/main.nf" -c verbose.config -preview -stub -profile local \
       --species 'Streptococcus pneumoniae' --outdir out \
-      --run_poppunk true --poppunk_denovo true --run_gubbins true --run_funcscan true \
+      --run_poppunk true --poppunk_denovo true --run_gubbins true --run_funcscan true --run_pangwes true \
       -with-dag dag_full.mmd -ansi-log false > preview.log 2>&1 ) || { cat "$TMP/preview.log"; exit 1; }
 if [ "${1:-}" = "--check" ]; then
     python3 "$REPO/docs/make_dag.py" "$TMP/dag_full.mmd" --check "$REPO/docs/dag.mmd"

@@ -12,7 +12,7 @@ header, unique column names, no `NA`/`None`/`NaN`/`null` cells and no `-` outsid
 
 Known schemas: amrfinder_hits/rgi_hits, *_presence, *_class_presence, *_genome_summary, genomad_elements,
 genomad_genome_summary, amr_locations, gene/class_concordance, discordant_calls, qc_summary, qc_pass,
-phenotypes_collapsed, candidates.  Standard library only; reusable by every track.
+phenotypes_collapsed, candidates, PAN-GWES *.samples/*.sample_weights/*.gwes_pairs.  Standard library only; reusable by every track.
 """
 import argparse
 import os
@@ -150,6 +150,13 @@ SCHEMAS = {
         "bvbrc_genome_quality": OPT, "tier": chk("enum", {"high", "medium_high", "low", "excluded", "unassessed"}),
         "tier_reason": chk("list", None, optional=True), "selected": BOOL,
         "duplicate_of": chk("accession", optional=True)},
+    # PAN-GWES (run_pangwes): pangwes/<species_key>/<species_key>_k<k>.*
+    "pangwes_samples": {"sgg_index": INT, "reference_index": INT, "sample": ACC, "record": S},
+    "pangwes_sample_weights": {"sample": ACC, "lineage": OPT, "lineage_size": INT, "weight": chk("num")},
+    "pangwes_gwes_pairs": {
+        "species": OPT, "unitig1": INT, "unitig2": INT, "mi": chk("num"), "aracne": BOOL, "connected_sgg": INT,
+        "connected_frac": NUM_O, "mean_distance": INT, "median_distance": INT_O, "min_distance": INT,
+        "max_distance": INT, "rsd": chk("num"), "beyond_ld": BOOL, "unitig1_seq": OPT, "unitig2_seq": OPT},
 }
 
 
@@ -165,6 +172,9 @@ def schema_for(name):
         return "presence", "presence"
     if name in SCHEMAS:
         return name, "fixed"
+    for suffix in ("samples", "sample_weights", "gwes_pairs"):     # PAN-GWES tables carry the species stem
+        if name.endswith(f".{suffix}.tsv"):
+            return f"pangwes_{suffix}", "fixed"
     return None
 
 

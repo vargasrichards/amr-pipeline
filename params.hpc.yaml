@@ -40,6 +40,10 @@ poppunk_db_store: /home/lsh2503120/databases/poppunk   # persistent; one sub-fol
 # poppunk_db_sheet: /home/lsh2503120/db/poppunk_db_sheet.csv   # optional: your own DB paths override the download
 run_gubbins: false
 run_funcscan: false
+run_pangwes: false               # true -> PAN-GWES co-selection/epistasis scan per species (README "PAN-GWES")
+pangwes_store: /home/lsh2503120/databases/pangwes      # persistent; gfa_parser + unitig_distance built once
+# pangwes_weights: auto          # auto = PopPUNK lineage weights when run_poppunk, else SpydrPick's own
+# pangwes_spydrpick_args: '--ld-threshold 20000'
 
 # slurm_queue: your_partition
 # slurm_options: '--account=xyz'
