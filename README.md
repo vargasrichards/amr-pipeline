@@ -328,7 +328,7 @@ are mostly linkage.
 | AMRFinderPlus | `run_amrfinder`, `amrfinder_db`, `amrfinder_plus` |
 | RGI | `run_rgi`, `card_db`, `card_version`, `rgi_low_quality`, `rgi_include_loose`, `rgi_include_nudge`, `rgi_min_identity`, `rgi_min_coverage`, `rgi_variant_genus` |
 | geNomad | `run_genomad`, `genomad_db`, `genomad_splits`, `genomad_mode` |
-| MGE clusters | `run_mge_clusters`, `mge_cluster_min_length`, `mge_length_bins`, `mge_plasmid_min_kmers`, `mge_plasmid_min_ident`, `mge_plasmid_ani`, `mge_plasmid_qcov`, `mge_plasmid_gani`, `mge_plasmid_resolution`, `mge_virus_ani`, `mge_virus_qcov` |
+| MGE clusters | `run_mge_clusters`, `mge_cluster_mode` (align / kmer), `mge_vclust_max_seqs`, `mge_vclust_kmers_fraction`, `mge_vclust_batch_size`, `mge_cluster_min_length`, `mge_length_bins`, `mge_plasmid_min_kmers`, `mge_plasmid_min_ident`, `mge_plasmid_ani`, `mge_plasmid_qcov`, `mge_plasmid_gani`, `mge_plasmid_resolution`, `mge_virus_ani`, `mge_virus_qcov` |
 | report | `run_report`, `report_min_n`, `report_bin_years` |
 | PopPUNK | `run_poppunk`, `poppunk_db_sheet`, `poppunk_auto_db`, `poppunk_db_store`, `poppunk_db_flavour`, `poppunk_db_version`, `poppunk_db_protocol`, `poppunk_db_catalogue`, `poppunk_denovo`, `poppunk_denovo_min` |
 | PAN-GWES | `run_pangwes`, `pangwes_version`, `pangwes_store`, `pangwes_min_genomes`, `pangwes_k`, `pangwes_keep_gfa`, `pangwes_weights`, `pangwes_maf`, `pangwes_mi_values`, `pangwes_spydrpick_args`, `pangwes_median`, `pangwes_min_sgg_frac`, `pangwes_rsd_max`, `pangwes_ld_distance`, `pangwes_max_pairs` |
@@ -343,7 +343,10 @@ are mostly linkage.
 - `mge_amr/amr_locations.tsv`: each AMR gene located on the chromosome, a plasmid, a provirus or a virus.
 - `mge_clusters/` (`run_mge_clusters`, on by default): geNomad elements clustered with
   [vclust](https://github.com/refresh-bio/vclust) into plasmid taxonomic units (`PTU_*`, IMG/PR settings) and
-  virus/provirus vOTUs (`vOTU_*`, MIUViG 95% ANI / 85% coverage). `mge_clusters.tsv` (per element),
+  virus/provirus vOTUs (`vOTU_*`, MIUViG 95% ANI / 85% coverage). Identical sequences are clustered once
+  (`vclust deduplicate`) and the k-mer prefilter is capped (`mge_vclust_max_seqs` 200, `mge_vclust_kmers_fraction`
+  0.2) so large, redundant collections (thousands of near-identical prophages) stay tractable;
+  `mge_cluster_mode: kmer` skips the alignment for a fast, approximate clustering on k-mer identities. `mge_clusters.tsv` (per element),
   `mge_cluster_summary.tsv` (per cluster: genome prevalence, lengths, AMR genes, conjugative plasmids) and
   `mge_length_bins.tsv` (per element class × length bin: elements, genomes, clusters, % carrying AMR genes).
   Report figures `mge_length_bins` and `mge_clusters` (the latter with a cluster × PopPUNK lineage heatmap when

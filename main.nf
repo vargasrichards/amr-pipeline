@@ -44,6 +44,9 @@ workflow {
     if (!(params.checkm2_mode in ['missing', 'all', 'none'])) {
         error "--checkm2_mode must be missing, all or none (got '${params.checkm2_mode}')"
     }
+    if (!(params.mge_cluster_mode in ['align', 'kmer'])) {
+        error "--mge_cluster_mode must be align or kmer (got '${params.mge_cluster_mode}')"
+    }
     if (!(params.pangwes_weights in ['auto', 'poppunk', 'spydrpick', 'none'])) {
         error "--pangwes_weights must be auto, poppunk, spydrpick or none (got '${params.pangwes_weights}')"
     }
