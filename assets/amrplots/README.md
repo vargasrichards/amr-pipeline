@@ -31,14 +31,14 @@ save_figure(p, "figs", "classes", 7.2, 3)
 | `R/metadata.R` | `clean_missing()`, optional `recode_us_georgia()`, `classify_site()`, `add_year_bins()`, `species_key()`. |
 | `R/io.R` | `locate_tables()` (CONTRACT layout or flat staged files), typed readers, `load_outdir()`, `tool_universe()`. |
 | `R/markers.R` | Genotype states from AMRrules / CARD / CDC PBP: `resolve_card_drugs()`, `card_targets()`, `amrrules_marker_rows()`, `rgi_marker_rows()`, `pbp_states()`, `genotype_states()`, `choose_drugs()`, `state_colours()`, `read_antibiotics()`. |
-| `R/performance.R` | Genotype vs lab: `genotype_lab_performance()`, `genotype_performance_plot()`, `pbp_mic_pairs()`, `pbp_mic_agreement()`, `pbp_mic_plot()`. |
+| `R/performance.R` | Genotype vs lab: `genotype_lab_performance()`, `genotype_performance_plot()`, `genotype_performance_by_country()`, `country_heterogeneity()`, `genotype_performance_country_plot()`, `pbp_mic_pairs()`, `pbp_mic_agreement()`, `pbp_mic_plot()`. |
 | `R/qc.R` | `plot_qc_overview()`: candidates per source × tier, QC fail reasons, completeness vs contamination, length/GC. |
 | `R/amr.R` | `class_prevalence()`, `gene_prevalence()`, `count_classes()`, `multidrug_distribution()`, `plot_class_prevalence()`, `plot_gene_prevalence()`, `plot_multidrug()`. |
 | `R/concordance.R` | `class_concordance_from_presence()`, `gene_concordance_from_hits()`, `plot_concordance()`. |
 | `R/mge.R` | `plot_mge_overview()` (elements per genome, plasmid sizes, AMR genes by location), `complete_genomes()` (single-chromosome assemblies), `plot_replicon_tracks()`. |
 | `R/mge_population.R` | All genomes: `mge_genome_flags()`, `amr_gene_locations()`, `plot_mge_genomes()` (carriage, carriage by lineage, AMR-gene locations). |
 | `R/mge_clusters.R` | vclust clusters and length bins: `read_mge_clusters()`, `read_mge_cluster_summary()`, `read_mge_length_bins()`, `plot_mge_length_bins()`, `cluster_lineage_carriage()`, `plot_mge_clusters()`. |
-| `R/calls.R` | `isolate_funnel()` (isolates per pipeline stage), `resistance_calls()` (lab call if known, else genotype prediction), `call_counts()`, `call_drugs()`, `plot_isolates_resistance()`. |
+| `R/calls.R` | `isolate_funnel()` (isolates per pipeline stage), `resistance_calls()` (lab call if known, else genotype prediction), `call_counts()`, `call_drugs()`, `lab_predicted_counts()`, `plot_lab_vs_predicted()`, `plot_isolates_resistance()`. |
 | `R/lineage.R` | PopPUNK: `read_sample_lineages()`, `read_cluster_summary()`, `lineage_tables()`, `plot_lineages()`, `lineage_summary()`. |
 | `R/recombination.R` | Gubbins 3.x: `locate_gubbins()`, `read_gubbins_stats()`, `read_gubbins_gff()`, `load_gubbins()`, `recombination_summary()`, `recombination_density()`, `plot_recombination()`. |
 | `R/maps.R` | `world_geometry()`, `choropleth()`, `country_summary()`, `plot_map_overview()`, `plot_map_classes()`, `country_nonsusceptible()`, `plot_map_phenotype()`. |
@@ -69,7 +69,8 @@ inputs are absent or too small. `run_report()` records skipped figures in `repor
 | `mge_genomes` | genomad_elements / summary, amr_locations (+ lineages) | Every geNomad genome: A % with >= 1 plasmid / provirus / virus and with an AMR gene on an MGE; B the same per lineage (with PopPUNK); C share of each common AMR gene's copies by location |
 | `mge_length_bins` | mge_clusters/mge_length_bins.tsv, mge_clusters.tsv | A element lengths per class (log axis, bin edges dashed); B % of elements with an AMRFinderPlus gene per length bin x class (Wilson 95%); C PTUs / vOTUs per bin, shared vs singleton |
 | `mge_clusters` | mge_clusters/mge_cluster_summary.tsv, mge_clusters.tsv (+ lineages, genomad summary) | A up to `--top-mge-clusters` (25) clusters shared by >= 2 genomes, % of genomes (label: representative length, top AMR genes); B with PopPUNK lineages, % of each large lineage's genomes carrying each cluster |
-| `isolates_resistance` | candidates, qc_summary, tool matrices, genomad, lineages, gubbins; genotype states, phenotypes | A isolates per pipeline stage (log axis when counts span > 20-fold); B per antibiotic x genotype source, isolates R / I-NS / S: lab call where known, else genotype prediction |
+| `isolates_resistance` | candidates, qc_summary, tool matrices, genomad, lineages, gubbins; genotype states, phenotypes | A isolates per pipeline stage (log axis when counts span > 20-fold); B per antibiotic, over the same isolates: lab call (R / I-NS / S / not reported) directly above each genotype source's prediction (R / S); % R inside, isolates on the right |
+| `genotype_performance_country` | genotype states, phenotypes, metadata (country) | sensitivity, specificity and categorical agreement vs lab R/S per antibiotic x source x isolate country (Wilson 95%; All countries row; strip p = chi-squared test for differences between countries); tables `genotype_performance_by_country`, `genotype_performance_country_heterogeneity` |
 | `lineages` | lineages/sample_lineages.tsv (+ calls, class presence) | Largest PopPUNK lineages: genomes; % R or I per antibiotic; % with each drug class |
 | `recombination` | gubbins/<cluster>/*.per_branch_statistics.csv + *.recombination_predictions.gff (+ lineages/cluster_summary.tsv) | r/m per Gubbins cluster; recombination-block density along each cluster's reference-mapped alignment |
 

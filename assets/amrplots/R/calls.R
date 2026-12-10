@@ -9,6 +9,11 @@ CALL_LEVELS <- c("R (lab)", "R (predicted)", "I/NS (lab)", "S (predicted)", "S (
 CALL_COLOURS <- c(`R (lab)` = "#a50f15", `R (predicted)` = "#fb6a4a", `I/NS (lab)` = "#fdae6b",
                   `S (predicted)` = "#9ecae1", `S (lab)` = "#08519c")
 
+#' Lab-vs-predicted panel: lab calls (darker) and genotype predictions (lighter) share a hue per category
+LABPRED_LEVELS <- c("Lab R", "Lab I/NS", "Lab S", "Lab not reported", "Predicted R", "Predicted S")
+LABPRED_COLOURS <- c(`Lab R` = "#a50f15", `Lab I/NS` = "#fd8d3c", `Lab S` = "#08519c", `Lab not reported` = "grey85",
+                     `Predicted R` = "#fb6a4a", `Predicted S` = "#9ecae1")
+
 #' Isolates reaching each pipeline stage
 #'
 #' Stages without their table are omitted. Discovery counts one assembly per BioSample (rows of candidates.tsv
@@ -104,33 +109,68 @@ call_counts <- function(calls) {
     dplyr::mutate(n_total = sum(n), pct = 100 * n / n_total) %>% dplyr::ungroup()
 }
 
-#' Panel: S/R calls per antibiotic (rows) and genotype source (facets), lab and predicted calls stacked
-#' @param cnt call_counts() output; @param ab read_antibiotics() table (labels) or NULL
-#' @return ggplot or NULL (skip)
-plot_resistance_calls <- function(cnt, ab = NULL) {
-  if (!has_rows(cnt)) return(skip_figure("isolates_resistance (calls)", "no genotype states"))
-  lab_of <- function(x) if (is.null(ab)) stringr::str_to_sentence(x) else drug_labels(x, ab)
-  ord <- cnt %>% dplyr::filter(startsWith(call_label, "R")) %>% dplyr::group_by(drug) %>%
-    dplyr::summarise(r = sum(n) / max(n_total), .groups = "drop")
-  drugs <- unique(cnt$drug)
-  ord <- dplyr::left_join(tibble::tibble(drug = drugs), ord, by = "drug") %>% dplyr::mutate(r = tidyr::replace_na(r, 0)) %>%
-    dplyr::arrange(r) %>% dplyr::pull(drug)
-  d <- cnt %>% dplyr::mutate(drug = factor(drug, ord), call_label = factor(call_label, rev(CALL_LEVELS)))
-  ggplot2::ggplot(d, ggplot2::aes(n, drug, fill = call_label)) + ggplot2::geom_col(width = 0.75) +
-    ggplot2::facet_wrap(~ source, nrow = 1, scales = "free_x") +
-    ggplot2::scale_fill_manual(values = CALL_COLOURS, breaks = intersect(CALL_LEVELS, as.character(d$call_label)), name = NULL) +
-    ggplot2::scale_y_discrete(labels = lab_of) +
-    ggplot2::scale_x_continuous(labels = scales::label_comma(), expand = ggplot2::expansion(c(0, 0.04))) +
-    ggplot2::labs(x = "Isolates", y = NULL) + theme_amr() +
-    ggplot2::theme(legend.position = "bottom", legend.justification = "left")
+#' Lab and predicted calls side by side, over the same isolates
+#'
+#' Per antibiotic, the isolates with a genotype state from any source form the denominator. The "Lab" bar splits
+#' them into lab R / I-NS / S / not reported; each source bar splits the isolates it covers into predicted R / S.
+#' @param calls resistance_calls() output
+#' @return tibble drug, bar ("Lab" or source), category (one of LABPRED_LEVELS), n, n_total, pct; NULL if none
+lab_predicted_counts <- function(calls) {
+  if (!has_rows(calls)) return(NULL)
+  iso <- calls %>% dplyr::group_by(drug, sample) %>% dplyr::summarise(lab = dplyr::first(lab), .groups = "drop")
+  lab <- iso %>% dplyr::mutate(bar = "Lab", category = ifelse(is.na(lab), "Lab not reported", paste("Lab", lab))) %>%
+    dplyr::count(drug, bar, category)
+  pred <- calls %>% dplyr::distinct(source, sample, drug, predicted) %>%
+    dplyr::transmute(drug, bar = source, category = paste("Predicted", predicted)) %>%
+    dplyr::count(drug, bar, category)
+  dplyr::bind_rows(lab, pred) %>% dplyr::group_by(drug, bar) %>%
+    dplyr::mutate(n_total = sum(n), pct = 100 * n / n_total) %>% dplyr::ungroup()
 }
 
-#' Figure: isolates per pipeline stage (A) and S/R calls per antibiotic (B)
-#' @param d load_outdir() result; @param cnt call_counts() output (or NULL); @param ab antibiotics table
+#' Panel: per antibiotic, the lab bar (R / I-NS / S / not reported) directly above one bar per genotype source
+#' (predicted R / S), as % of isolates; labels give % R in each bar and the isolates per bar on the right
+#' @param lp lab_predicted_counts() output; @param ab read_antibiotics() table (labels) or NULL
+#' @return ggplot or NULL (skip)
+plot_lab_vs_predicted <- function(lp, ab = NULL) {
+  if (!has_rows(lp)) return(skip_figure("isolates_resistance (calls)", "no genotype states"))
+  lab_of <- function(x) if (is.null(ab)) stringr::str_to_sentence(x) else drug_labels(x, ab)
+  # antibiotics ordered by % lab R among lab-tested isolates (else by % predicted R)
+  ord <- lp %>% dplyr::group_by(drug) %>% dplyr::summarise(
+    tested = sum(n[bar == "Lab" & category != "Lab not reported"]),
+    r = ifelse(tested > 0, sum(n[category == "Lab R"]) / pmax(tested, 1), sum(n[category == "Predicted R"]) / pmax(sum(n[bar != "Lab"]), 1)),
+    .groups = "drop") %>% dplyr::arrange(dplyr::desc(r)) %>% dplyr::pull(drug)
+  sources <- intersect(c("AMRFinderPlus", "RGI", names(SOURCE_COLOURS), sort(unique(lp$bar))), setdiff(unique(lp$bar), "Lab"))
+  d <- lp %>% dplyr::mutate(drug = factor(lab_of(as.character(drug)), unique(lab_of(ord))),
+                            bar = factor(bar, rev(c("Lab", sources))),
+                            category = factor(category, rev(LABPRED_LEVELS)))
+  lbl <- d %>% dplyr::group_by(drug, bar) %>% dplyr::summarise(
+    n_total = dplyr::first(n_total),
+    r_pct = sum(pct[category %in% c("Lab R", "Predicted R")]),
+    r_x = sum(pct[category %in% c("Lab R", "Predicted R")]) / 2, .groups = "drop")
+  ggplot2::ggplot(d, ggplot2::aes(pct, bar, fill = category)) +
+    ggplot2::geom_col(width = 0.8, colour = "white", linewidth = 0.15) +
+    ggplot2::geom_text(data = dplyr::filter(lbl, r_pct >= 7), ggplot2::aes(r_x, bar, label = sprintf("%.0f%%", r_pct)),
+                       inherit.aes = FALSE, size = 1.9, colour = "white") +
+    ggplot2::geom_text(data = lbl, ggplot2::aes(101, bar, label = scales::comma(n_total)), inherit.aes = FALSE,
+                       hjust = 0, size = 1.9, colour = "grey30") +
+    ggplot2::facet_grid(drug ~ ., switch = "y", scales = "free_y", space = "free_y") +
+    ggplot2::scale_fill_manual(values = LABPRED_COLOURS, breaks = intersect(LABPRED_LEVELS, as.character(d$category)), name = NULL) +
+    ggplot2::scale_x_continuous(limits = c(0, 112), breaks = c(0, 25, 50, 75, 100), expand = c(0, 0)) +
+    ggplot2::labs(x = "% of isolates (right: isolates; inside: % R)", y = NULL) +
+    theme_amr() + ggplot2::guides(fill = ggplot2::guide_legend(nrow = 1)) +
+    ggplot2::theme(strip.placement = "outside", strip.text.y.left = ggplot2::element_text(angle = 0, hjust = 1, face = "bold"),
+                   panel.spacing.y = grid::unit(1.2, "pt"), axis.text.y = ggplot2::element_text(size = 6),
+                   legend.position = "bottom", legend.justification = "left")
+}
+
+#' Figure: isolates per pipeline stage (A, top) and, per antibiotic, lab calls next to the genotype predictions (B)
+#' @param d load_outdir() result; @param lp lab_predicted_counts() output (or NULL); @param ab antibiotics table
 #' @return patchwork or NULL (skip)
-plot_isolates_resistance <- function(d, cnt, ab = NULL) {
-  p <- combine_panels(list(plot_isolate_funnel(isolate_funnel(d)), plot_resistance_calls(cnt, ab)),
-                      ncol = 2, widths = c(1, 2.2))
+plot_isolates_resistance <- function(d, lp, ab = NULL) {
+  pA <- plot_isolate_funnel(isolate_funnel(d))
+  pB <- plot_lab_vs_predicted(lp, ab)
+  n_bars <- if (has_rows(lp)) nrow(dplyr::distinct(lp, drug, bar)) else 0
+  p <- combine_panels(list(pA, pB), ncol = 1, heights = c(1, max(1, n_bars / 5)))
   if (is.null(p)) return(skip_figure("isolates_resistance", "no stage counts or genotype states"))
   p
 }

@@ -147,6 +147,26 @@ rc <- resistance_calls(st, ph)
 check("calls: lab call wins, else prediction", identical(rc$call, c("S", "R", "I/NS", "S")) &&
         identical(rc$basis, c("lab", "lab", "lab", "predicted")) && identical(rc$predicted, c("R", "S", "R", "S")))
 check("calls: counts sum to isolates", sum(call_counts(rc)$n) == 4)
+lpc <- lab_predicted_counts(rc)
+lab_n <- function(cat) sum(lpc$n[lpc$bar == "Lab" & lpc$category == cat])
+check("lab vs predicted: lab bar has R / I-NS / S / not reported over the same isolates",
+      lab_n("Lab R") == 1 && lab_n("Lab I/NS") == 1 && lab_n("Lab S") == 1 && lab_n("Lab not reported") == 1 &&
+        all(lpc$n_total == 4))
+check("lab vs predicted: prediction bar per source", sum(lpc$n[lpc$bar == "AMRFinderPlus" & lpc$category == "Predicted R"]) == 2)
+check("lab vs predicted: skips on NULL", is.null(lab_predicted_counts(NULL)) && is.null(suppressMessages(plot_lab_vs_predicted(NULL))))
+stc <- tibble::tibble(tool = "X", sample = sprintf("s%d", 1:8), drug = "penicillin",
+                      marker = c(TRUE, TRUE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE), state = "s", basis = "b")
+phc <- tibble::tibble(sample = sprintf("s%d", 1:8), antibiotic = "penicillin",
+                      phenotype = c("Resistant", "Susceptible", "Resistant", "Susceptible", "Resistant", "Resistant", "Susceptible", "Intermediate"))
+mdc <- tibble::tibble(sample = sprintf("s%d", 1:8), country = rep(c("Kenya", "Peru"), each = 4), iso3 = NA_character_)
+pcc <- genotype_performance_by_country(stc, phc, mdc, min_n = 1)
+ke <- pcc[pcc$country == "Kenya", ]; pe <- pcc[pcc$country == "Peru", ]; al <- pcc[pcc$country == "All countries", ]
+check("performance by country: per-country 2x2 and All countries row",
+      ke$TP == 1 && ke$FN == 1 && ke$FP == 1 && ke$TN == 1 && pe$TP == 1 && pe$FN == 1 && pe$TN == 1 && pe$n_lab_other == 1 &&
+        al$TP == 2 && al$FN == 2 && al$n == 7 && near(ke$agreement, 50) && near(al$vme_rate, 50))
+check("performance by country: min_n drops small countries", is.null(genotype_performance_by_country(stc, phc, mdc, min_n = 5)))
+check("performance by country: heterogeneity table", nrow(country_heterogeneity(pcc)) == 1)
+check("performance by country: plot skips on NULL", is.null(suppressMessages(genotype_performance_country_plot(NULL))))
 check("representative drug per called class", identical(representative_drugs(
   list(T = tibble::tibble(sample = "a", macrolide = 1L, other = 1L, phenicol = 0L)),
   tibble::tibble(antibiotic = c("erythromycin", "azithromycin"), drug_class = c("macrolide", "macrolide"))), "erythromycin"))

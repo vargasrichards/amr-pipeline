@@ -54,7 +54,8 @@ process AMRRULES {
     script:
     """
     mkdir -p per_genome
-    run_amrrules.py --pkg ${pkg} --per-genome per_genome --organism organism --outdir .
+    run_amrrules.py --pkg ${pkg} --per-genome per_genome --organism organism --outdir . \\
+        --chunk-size ${params.amrrules_chunk_size}
     """
 
     stub:

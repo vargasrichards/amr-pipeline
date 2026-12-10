@@ -125,3 +125,129 @@ pbp_mic_plot <- function(pairs, ab) {
     theme_amr() + ggplot2::theme(legend.position = "top", legend.justification = "left",
                                  axis.text.x = ggplot2::element_text(angle = 90, vjust = 0.5, hjust = 1))
 }
+
+# ---- performance by isolate country -------------------------------------------------------------------------
+# Same 2x2 as genotype_lab_performance(), split by the isolate's country (metadata `country`, normalised through
+# its ISO3 code). Categorical agreement (CA) = (TP + TN) / (TP + FN + FP + TN); very major error rate =
+# 100 - sensitivity and major error rate = 100 - specificity (CLSI/ISO 20776-2 terms).
+
+#' Country of each isolate: country name from its ISO3 code (consistent spelling), else the raw value
+#' @param meta read_metadata() output
+isolate_country <- function(meta) {
+  if (!has_rows(meta)) return(NULL)
+  nm <- if ("iso3" %in% names(meta) && requireNamespace("countrycode", quietly = TRUE))
+    suppressWarnings(countrycode::countrycode(meta$iso3, "iso3c", "country.name")) else NA_character_
+  tibble::tibble(sample = meta$sample, country = dplyr::coalesce(nm, meta$country)) %>%
+    dplyr::filter(!is.na(country), nzchar(country)) %>% dplyr::distinct(sample, .keep_all = TRUE)
+}
+
+#' Categorical performance per source x antibiotic x country, plus an "All countries" row
+#' @param states genotype_states() output; @param pheno read_phenotypes() output; @param meta read_metadata()
+#' @param min_n countries need >= min_n lab R and S isolates together for a source x antibiotic
+#' @param max_countries keep the countries with most lab R/S isolates overall
+#' @return tibble source, drug, country, n, TP, FN, FP, TN, n_lab_other, sensitivity/specificity/agreement
+#'   (+ _lo, _hi), vme_rate, me_rate; NULL if no country has enough isolates
+genotype_performance_by_country <- function(states, pheno, meta, min_n = 10, max_countries = 12) {
+  ctry <- isolate_country(meta)
+  if (!has_rows(states) || !has_rows(pheno) || !has_rows(ctry)) return(NULL)
+  lab <- pheno %>% dplyr::filter(antibiotic %in% unique(states$drug)) %>%
+    dplyr::transmute(sample, drug = antibiotic, lab = phenotype)
+  j <- dplyr::inner_join(states, lab, by = c("sample", "drug"), relationship = "many-to-many") %>%
+    dplyr::inner_join(ctry, by = "sample")
+  if (!nrow(j)) return(NULL)
+  keep <- j %>% dplyr::filter(lab %in% c("Resistant", "Susceptible")) %>% dplyr::distinct(sample, drug, country) %>%
+    dplyr::count(country, sort = TRUE) %>% utils::head(max_countries) %>% dplyr::pull(country)
+  tally <- function(x) x %>% dplyr::summarise(
+    TP = sum(marker & lab == "Resistant"), FN = sum(!marker & lab == "Resistant"),
+    FP = sum(marker & lab == "Susceptible"), TN = sum(!marker & lab == "Susceptible"),
+    n_lab_other = sum(!lab %in% c("Resistant", "Susceptible")), .groups = "drop")
+  by_c <- j %>% dplyr::filter(country %in% keep) %>% dplyr::group_by(source = tool, drug, country) %>% tally()
+  all_c <- j %>% dplyr::group_by(source = tool, drug) %>% tally() %>% dplyr::mutate(country = "All countries")
+  out <- dplyr::bind_rows(all_c, by_c) %>% dplyr::mutate(n = TP + FN + FP + TN) %>%
+    dplyr::filter(n >= min_n | country == "All countries")
+  # a source x antibiotic is only reported when at least one country passes the threshold
+  out <- out %>% dplyr::group_by(source, drug) %>% dplyr::filter(any(country != "All countries")) %>% dplyr::ungroup()
+  if (!nrow(out)) return(NULL)
+  add <- function(df, nm, k, n) { ci <- wilson_ci(k, n); df[[nm]] <- ci$pct; df[[paste0(nm, "_lo")]] <- ci$lo; df[[paste0(nm, "_hi")]] <- ci$hi; df }
+  out <- add(out, "sensitivity", out$TP, out$TP + out$FN)
+  out <- add(out, "specificity", out$TN, out$TN + out$FP)
+  out <- add(out, "agreement", out$TP + out$TN, out$n)
+  out %>% dplyr::mutate(vme_rate = 100 - sensitivity, me_rate = 100 - specificity) %>%
+    dplyr::relocate(source, drug, country, n) %>% dplyr::arrange(source, drug, country != "All countries", dplyr::desc(n))
+}
+
+#' Does performance differ between countries? Per source x antibiotic, a chi-squared test (Monte-Carlo p, 2000
+#' replicates, seeded) of marker vs no marker across the reported countries, separately among lab-R isolates
+#' (sensitivity) and lab-S isolates (specificity)
+#' @param pc genotype_performance_by_country() output
+#' @return tibble source, drug, n_countries, sens_min, sens_max, p_sensitivity, spec_min, spec_max, p_specificity
+country_heterogeneity <- function(pc) {
+  if (!has_rows(pc)) return(NULL)
+  test <- function(a, b) {
+    m <- cbind(a, b); m <- m[rowSums(m) > 0, , drop = FALSE]
+    if (nrow(m) < 2 || any(colSums(m) == 0)) return(NA_real_)
+    set.seed(1); suppressWarnings(stats::chisq.test(m, simulate.p.value = TRUE, B = 2000)$p.value)
+  }
+  rng <- function(x) if (all(is.na(x))) NA_real_ else x
+  pc %>% dplyr::filter(country != "All countries") %>% dplyr::group_by(source, drug) %>% dplyr::summarise(
+    n_countries = dplyr::n(),
+    sens_min = rng(suppressWarnings(min(sensitivity, na.rm = TRUE))), sens_max = rng(suppressWarnings(max(sensitivity, na.rm = TRUE))),
+    p_sensitivity = test(TP, FN),
+    spec_min = rng(suppressWarnings(min(specificity, na.rm = TRUE))), spec_max = rng(suppressWarnings(max(specificity, na.rm = TRUE))),
+    p_specificity = test(TN, FP), .groups = "drop") %>%
+    dplyr::mutate(dplyr::across(c(sens_min, sens_max, spec_min, spec_max), ~ ifelse(is.finite(.x), .x, NA_real_)))
+}
+
+#' Figure: sensitivity, specificity and categorical agreement by country (rows within each antibiotic), one
+#' colour per genotype source; "All countries" on top of each antibiotic; label = lab R / lab S isolates
+#' @param pc genotype_performance_by_country() output; @param het country_heterogeneity() output (p in strip)
+#' @param ab antibiotics table; @param max_drugs antibiotics shown (most lab-tested first)
+genotype_performance_country_plot <- function(pc, het = NULL, ab = NULL, max_drugs = 6, max_countries = 8) {
+  fig <- "genotype_performance_country"
+  if (!has_rows(pc)) return(skip_figure(fig, "no country with enough isolates with both a genotype state and a lab R/S call"))
+  lab_of <- function(x) if (is.null(ab)) stringr::str_to_sentence(x) else drug_labels(x, ab)
+  drugs <- pc %>% dplyr::filter(country == "All countries") %>% dplyr::group_by(drug) %>%
+    dplyr::summarise(n = max(n), .groups = "drop") %>% dplyr::arrange(dplyr::desc(n)) %>% utils::head(max_drugs) %>% dplyr::pull(drug)
+  pc <- dplyr::filter(pc, drug %in% drugs)
+  # per antibiotic: All countries + the max_countries countries with most lab R/S isolates (any source)
+  top <- pc %>% dplyr::filter(country != "All countries") %>% dplyr::group_by(drug, country) %>%
+    dplyr::summarise(n = max(n), .groups = "drop") %>% dplyr::group_by(drug) %>%
+    dplyr::slice_max(n, n = max_countries, with_ties = FALSE) %>% dplyr::ungroup()
+  pc <- dplyr::filter(pc, country == "All countries" | paste(drug, country) %in% paste(top$drug, top$country))
+  # strip: antibiotic and the smallest heterogeneity p over sources (sensitivity / specificity)
+  strip <- stats::setNames(lab_of(drugs), drugs)
+  if (has_rows(het)) {
+    h <- het %>% dplyr::filter(drug %in% drugs) %>% dplyr::group_by(drug) %>%
+      dplyr::summarise(p = suppressWarnings(min(c(p_sensitivity, p_specificity), na.rm = TRUE)), .groups = "drop") %>%
+      dplyr::filter(is.finite(p))
+    strip[h$drug] <- sprintf("%s\n(country p %s)", strip[h$drug], ifelse(h$p < 0.001, "< 0.001", sprintf("= %.2g", h$p)))
+  }
+  long <- dplyr::bind_rows(
+    pc %>% dplyr::transmute(source, drug, country, metric = "Sensitivity", pct = sensitivity, lo = sensitivity_lo, hi = sensitivity_hi, k = TP + FN),
+    pc %>% dplyr::transmute(source, drug, country, metric = "Specificity", pct = specificity, lo = specificity_lo, hi = specificity_hi, k = TN + FP),
+    pc %>% dplyr::transmute(source, drug, country, metric = "Agreement", pct = agreement, lo = agreement_lo, hi = agreement_hi, k = n)) %>%
+    dplyr::filter(!is.na(pct)) %>%
+    dplyr::mutate(metric = factor(metric, c("Sensitivity", "Specificity", "Agreement")))
+  # country rows: All countries first, then by lab R/S isolates (largest source)
+  nn <- pc %>% dplyr::group_by(drug, country) %>% dplyr::summarise(R = max(TP + FN), S = max(TN + FP), .groups = "drop")
+  lv <- nn %>% dplyr::arrange(drug, country != "All countries", dplyr::desc(R + S)) %>%
+    dplyr::mutate(key = paste(drug, country, sep = "\\r"), label = sprintf("%s (%s R / %s S)", country, scales::comma(R), scales::comma(S)))
+  long <- long %>% dplyr::mutate(key = factor(paste(drug, country, sep = "\\r"), rev(lv$key)),
+                                 drug = factor(drug, drugs), allc = country == "All countries")
+  srcs <- intersect(c("AMRFinderPlus", "RGI", names(SOURCE_COLOURS), sort(unique(long$source))), unique(long$source))
+  long$source <- factor(long$source, srcs)
+  ggplot2::ggplot(long, ggplot2::aes(pct, key, colour = source)) +
+    ggplot2::geom_vline(xintercept = 90, linetype = "dotted", linewidth = 0.25, colour = "grey55") +
+    ggplot2::geom_vline(xintercept = 95, linetype = "dashed", linewidth = 0.25, colour = "grey55") +
+    ggplot2::geom_pointrange(ggplot2::aes(xmin = lo, xmax = hi, shape = allc), size = 0.16, linewidth = 0.3,
+                             position = ggplot2::position_dodge(width = 0.6)) +
+    ggplot2::facet_grid(drug ~ metric, scales = "free_y", space = "free_y", labeller = ggplot2::labeller(drug = strip)) +
+    ggplot2::scale_y_discrete(labels = stats::setNames(lv$label, lv$key)) +
+    ggplot2::scale_shape_manual(values = c(`TRUE` = 18, `FALSE` = 16), guide = "none") +
+    ggplot2::scale_colour_manual(values = SOURCE_COLOURS, breaks = srcs, name = NULL, na.value = "grey40") +
+    ggplot2::scale_x_continuous(limits = c(0, 100), breaks = c(0, 50, 100)) +
+    ggplot2::labs(x = "% (Wilson 95%; dotted line 90%, dashed 95%)", y = NULL) +
+    theme_amr() + ggplot2::theme(legend.position = "top", legend.justification = "left",
+                                 strip.text.y = ggplot2::element_text(angle = 0, hjust = 0),
+                                 axis.text.y = ggplot2::element_text(size = 5.5))
+}

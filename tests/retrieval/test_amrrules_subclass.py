@@ -64,5 +64,42 @@ class SubclassMap(unittest.TestCase):
         self.assertEqual(rows["MACROLIDE"]["CARD drug class"], "macrolide antibiotic")   # last row left intact
 
 
+class Chunks(unittest.TestCase):
+    def test_split_and_concat_reproduce_the_input(self):
+        d = tempfile.mkdtemp()
+        allin = os.path.join(d, "all.tsv")
+        rows = [f"s{i}\tgene{j}\n" for i in range(1, 6) for j in range(2)]       # 5 genomes x 2 hits
+        with open(allin, "w") as fh:
+            fh.write("Name\tElement symbol\n" + "".join(rows))
+        samples = [f"s{i}" for i in range(1, 6)]
+        chunks = ra.split_chunks(allin, samples, 2, os.path.join(d, "raw"))
+        self.assertEqual(len(chunks), 3)                                          # 2 + 2 + 1 genomes
+        for cin, cdir in chunks:
+            self.assertTrue(os.path.isdir(cdir))
+            with open(cin) as fh:
+                self.assertEqual(fh.readline(), "Name\tElement symbol\n")
+        with open(chunks[2][0]) as fh:
+            self.assertEqual(fh.read().count("s5\t"), 2)
+        out = os.path.join(d, "merged.tsv")
+        ra.concat_tables([c for c, _ in chunks], out)
+        with open(out) as fh:
+            self.assertEqual(fh.read(), "Name\tElement symbol\n" + "".join(rows))
+        self.assertEqual(len(ra.split_chunks(allin, samples, 0, os.path.join(d, "raw0"))), 1)   # 0 = one run
+
+    def test_concat_rejects_header_mismatch(self):
+        d = tempfile.mkdtemp()
+        a, b = os.path.join(d, "a"), os.path.join(d, "b")
+        open(a, "w").write("x\ty\n1\t2\n"); open(b, "w").write("x\tz\n3\t4\n")
+        with self.assertRaises(SystemExit):
+            ra.concat_tables([a, b], os.path.join(d, "o"))
+
+    def test_killed_engine_exits_137_for_a_retry(self):
+        import subprocess
+        r = subprocess.run([sys.executable, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"])
+        self.assertEqual(r.returncode, -9)
+        self.assertEqual(ra.engine_exit_code(r.returncode), 137)
+        self.assertEqual(ra.engine_exit_code(2), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

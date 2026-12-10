@@ -182,6 +182,13 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
   emit_figure(ctx, "genotype_performance", genotype_performance_plot(perf, ab, o$min_n), 7.2,
               function(p) 1.2 + 0.32 * dplyr::n_distinct(p$data$drug),
               sprintf("Sensitivity and specificity of each genotype source against laboratory R/S per antibiotic (Wilson 95%%); antibiotics with >= %d lab R (or S) genomes.", o$min_n))
+  pc <- genotype_performance_by_country(states, d$phenotypes, meta, o$min_n, o$max_countries)
+  het <- country_heterogeneity(pc)
+  emit_table(ctx, "genotype_performance_by_country", pc, sprintf("Per source x antibiotic x isolate country (the %d countries with most lab R/S isolates; >= %d lab R + S isolates) and 'All countries': TP/FN/FP/TN against laboratory Resistant/Susceptible; sensitivity, specificity, categorical agreement (Wilson 95%%); very major error rate = 100 - sensitivity, major error rate = 100 - specificity.", o$max_countries, o$min_n))
+  emit_table(ctx, "genotype_performance_country_heterogeneity", het, "Per source x antibiotic: range of sensitivity and specificity across countries and chi-squared test (Monte-Carlo p, 2000 replicates) that marker carriage among lab-R (sensitivity) or lab-S (specificity) isolates does not differ by country.")
+  emit_figure(ctx, "genotype_performance_country", genotype_performance_country_plot(pc, het, ab), 7.2,
+              function(p) 1.3 + 0.17 * dplyr::n_distinct(p$data$key) + 0.25 * dplyr::n_distinct(p$data$drug),
+              sprintf("Genotype prediction vs laboratory R/S by isolate country: sensitivity, specificity and categorical agreement per antibiotic and genotype source (Wilson 95%%; diamond = all countries). Up to 6 antibiotics (most lab-tested) and, per antibiotic, the 8 countries with most lab R/S isolates (>= %d); label = lab R / lab S isolates; strip p = smallest chi-squared p for differences between countries. All %d countries are in the table.", o$min_n, o$max_countries))
   pairs <- pbp_mic_pairs(d$spn_pbp_calls, d$bvbrc_amr)
   emit_table(ctx, "pbp_mic_agreement", pbp_mic_agreement(pairs), "CDC PBP predicted vs laboratory MIC: essential agreement (within one doubling dilution) per antibiotic, Wilson 95%.")
   emit_table(ctx, "pbp_mic_pairs", pairs, "Every genome x antibiotic with a CDC PBP predicted MIC and one laboratory MIC.")
@@ -195,9 +202,12 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
   } else NULL
   calls <- resistance_calls(cstates, d$phenotypes)
   cnt <- call_counts(calls)
-  emit_figure(ctx, "isolates_resistance", plot_isolates_resistance(d, cnt, ab), 7.2,
-              function(p) max(2.6, 1.1 + 0.28 * (if (has_rows(cnt)) dplyr::n_distinct(cnt$drug) else 6)),
-              "Isolates reaching each pipeline stage (discovered = one per BioSample); per antibiotic and genotype source, isolates called R / I-NS / S: the laboratory phenotype where one exists, otherwise the genotype prediction (marker present = R; docs/MARKERS.md).")
+  lp <- lab_predicted_counts(calls)
+  n_bars <- if (has_rows(lp)) nrow(dplyr::distinct(lp, drug, bar)) else 0
+  emit_figure(ctx, "isolates_resistance", plot_isolates_resistance(d, lp, ab), 7.2,
+              function(p) 2.2 + 0.13 * n_bars + 0.06 * (if (has_rows(lp)) dplyr::n_distinct(lp$drug) else 0),
+              "A isolates reaching each pipeline stage (discovered = one per BioSample). B per antibiotic, over the same isolates: laboratory call (R / I-NS / S / not reported) directly above the in silico prediction of each genotype source (marker present = R; docs/MARKERS.md); inside = % R, right = isolates. Antibiotics ordered by % lab R.")
+  emit_table(ctx, "lab_vs_predicted_counts", lp, "Per antibiotic: isolates by laboratory call (incl. not reported) and by each source's prediction, over the isolates with a genotype state.")
   emit_table(ctx, "isolate_stages", isolate_funnel(d), "Isolates per pipeline stage.")
   emit_table(ctx, "resistance_calls", calls, "Per source x isolate x antibiotic: lab call, genotype prediction, call used (lab if known) and its basis.")
   emit_table(ctx, "resistance_call_counts", cnt, "Isolates per source x antibiotic x call (lab or predicted).")

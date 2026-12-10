@@ -37,6 +37,8 @@ def parse_args(argv=None):
     p.add_argument("--organism", nargs="+", required=True)
     p.add_argument("--outdir", default=".")
     p.add_argument("--python", default=sys.executable)
+    p.add_argument("--chunk-size", type=int, default=1000,
+                   help="genomes per AMRrules engine run (bounds memory; 0 = all at once)")
     return p.parse_args(argv)
 
 
@@ -257,6 +259,53 @@ def complete_subclass_map(local, allin):
     return added
 
 
+def engine_exit_code(returncode):
+    """Exit code for a failed engine run: 128 + signal when it was killed (subprocess reports -signal), else 1."""
+    return 128 - returncode if returncode < 0 else 1
+
+
+def split_chunks(allin, samples, size, root):
+    """Split the concatenated AMRFinderPlus table into chunks of `size` genomes (header repeated); return
+    [(input file, output dir)]. AMRrules interprets each genome on its own, so chunked runs give the same rows."""
+    os.makedirs(root, exist_ok=True)
+    size = size if size and size > 0 else len(samples) or 1
+    groups = [samples[i:i + size] for i in range(0, len(samples), size)] or [[]]
+    which = {s: k for k, g in enumerate(groups) for s in g}
+    paths = [(os.path.abspath(os.path.join(root, f"chunk_{k + 1}.tsv")), os.path.abspath(os.path.join(root, f"chunk_{k + 1}")))
+             for k in range(len(groups))]
+    fhs = [open(p, "w") for p, _ in paths]
+    try:
+        with open(allin) as fh:
+            header = fh.readline()
+            for f in fhs:
+                f.write(header)
+            for line in fh:
+                k = which.get(line.split("\t", 1)[0])
+                if k is not None:
+                    fhs[k].write(line)
+    finally:
+        for f in fhs:
+            f.close()
+    for _, d in paths:
+        os.makedirs(d, exist_ok=True)
+    return paths
+
+
+def concat_tables(paths, out):
+    """Concatenate TSV files with one header; a differing header is an error (engine version mix-up)."""
+    header = None
+    with open(out, "w") as w:
+        for p in paths:
+            with open(p) as fh:
+                h = fh.readline()
+                if header is None:
+                    header = h
+                    w.write(h)
+                elif h != header:
+                    sys.exit(f"[run_amrrules] {p}: header differs from the first chunk")
+                w.writelines(fh)
+
+
 def main(argv=None):
     a = parse_args(argv)
     os.makedirs(a.outdir, exist_ok=True)
@@ -313,16 +362,23 @@ def main(argv=None):
         orgfile = os.path.abspath("amrrules_organisms.tsv")
         with open(orgfile, "w") as fh:
             fh.writelines(f"{s}\t{org_of[s]}\n" for s in samples)
-        os.makedirs("amrrules_raw", exist_ok=True)
         env = dict(os.environ, PYTHONPATH=local + os.pathsep + os.environ.get("PYTHONPATH", ""))
-        cmd = [a.python, "-m", "amrrules", "--input", allin, "--organism-file", orgfile, "--output-prefix", "amrrules",
-               "-d", os.path.abspath("amrrules_raw"), "--no-rule-interpretation", "none", "--annot-opts", "full"]
-        r = subprocess.run(cmd, env=env, capture_output=True, text=True)
-        sys.stderr.write(r.stdout[-4000:] + r.stderr[-4000:])
-        if r.returncode != 0:
-            sys.exit(f"[run_amrrules] amrrules failed (exit {r.returncode})")
-        shutil.copy(os.path.join("amrrules_raw", "amrrules_interpreted.tsv"), out_int)
-        shutil.copy(os.path.join("amrrules_raw", "amrrules_genome_summary.tsv"), out_sum)
+        chunks = split_chunks(allin, samples, a.chunk_size, "amrrules_raw")
+        for i, (cin, cdir) in enumerate(chunks, 1):
+            cmd = [a.python, "-m", "amrrules", "--input", cin, "--organism-file", orgfile, "--output-prefix", "amrrules",
+                   "-d", cdir, "--no-rule-interpretation", "none", "--annot-opts", "full"]
+            r = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            sys.stderr.write(r.stdout[-4000:] + r.stderr[-4000:])
+            if r.returncode != 0:
+                # killed by a signal (e.g. SIGKILL from the scheduler's memory limit): exit 128 + signal, so that
+                # Nextflow's errorStrategy retries with more memory (137 is in the retried exit codes)
+                code = engine_exit_code(r.returncode)
+                print(f"[run_amrrules] amrrules failed on chunk {i}/{len(chunks)} (exit {r.returncode})"
+                      + (" - killed by a signal, probably out of memory" if r.returncode < 0 else ""), file=sys.stderr)
+                sys.exit(code)
+            print(f"[run_amrrules] chunk {i}/{len(chunks)} done", file=sys.stderr)
+        concat_tables([os.path.join(d, "amrrules_interpreted.tsv") for _, d in chunks], out_int)
+        concat_tables([os.path.join(d, "amrrules_genome_summary.tsv") for _, d in chunks], out_sum)
     else:   # no genomes: header-only outputs so downstream steps still run
         open(out_int, "w").write((header or "Name\n").rstrip("\n") + "\n")
         open(out_sum, "w").write("\t".join(["sample", "drug", "drug class", "clinical category", "phenotype",
