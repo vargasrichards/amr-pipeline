@@ -8,7 +8,8 @@ report_defaults <- function() list(
   species = NULL, min_n = 10, bin_years = 5, min_year = 1990, min_res = 5, min_genomes_map = 20,
   min_tested_map = 10, top_genes = 30, top_discordant = 20, top_k_states = 5, max_countries = 12,
   map_classes = 6, max_track_genomes = 6, top_lineages = 20, top_mge_clusters = 25, max_call_drugs = 12, fix_us_georgia = FALSE,
-  min_completeness = 90, max_contamination = 5)
+  min_completeness = 90, max_contamination = 5,
+  area_group = "lineage", area_location = "", area_palette = "Sunset2", area_top = 10)
 
 #' New report context (records written figures and tables for the index)
 #' @param report_dir output directory
@@ -220,6 +221,13 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
               sprintf("PopPUNK lineages (external designation, else PP<cluster>), %d largest: genomes; %% isolates R or I per antibiotic (lab call where known, else %s prediction); %% genomes with each drug class.",
                       o$top_lineages, intersect(c("AMRFinderPlus", "RGI"), unique(calls$source))[1] %||% "genotype"))
   emit_table(ctx, "lineage_summary", lineage_summary(d$lineages, calls, lin_cp), "Per lineage: genomes, % R or I per antibiotic, % with each drug class.")
+  ci <- composition_input(d$lineages, meta, o$area_group)
+  comp <- composition_over_time(ci, o$area_location, o$bin_years, o$min_year, o$min_n, o$area_top)
+  emit_figure(ctx, "composition_area", plot_composition_area(comp, o$area_group, o$area_palette), 7.2, 2.8,
+              sprintf("Composition of %s through time: %% of isolates per %s and collection-year bin (bins with >= %d isolates; the %d largest groups, the rest as Other).",
+                      if (has_rows(comp)) comp$location[1] else "the busiest location",
+                      tolower(unname(COMPOSITION_GROUPS[o$area_group])), o$min_n, o$area_top))
+  emit_table(ctx, "composition_over_time", comp, "Per location x year bin x group: isolates, bin total and fraction (composition_area).")
   rs <- recombination_summary(d$gubbins, d$cluster_summary)
   emit_figure(ctx, "recombination", plot_recombination(d$gubbins, d$cluster_summary), 7.2,
               function(p) 0.9 + 0.22 * min(25, if (has_rows(rs)) nrow(rs) else 1),

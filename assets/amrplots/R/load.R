@@ -4,7 +4,8 @@
 #   source("/path/to/assets/amrplots/R/load.R")
 suppressPackageStartupMessages({
   for (p in c("dplyr", "tidyr", "ggplot2", "readr", "stringr", "purrr", "tibble", "scales", "countrycode",
-              "patchwork", "sf", "rnaturalearth", "rnaturalearthdata", "ggnewscale", "ggh4x", "ggrepel")) {
+              "patchwork", "sf", "rnaturalearth", "rnaturalearthdata", "ggnewscale", "ggh4x", "ggrepel",
+              "PNWColors")) {
     if (!requireNamespace(p, quietly = TRUE)) stop("missing R package: ", p)
   }
   library(dplyr); library(ggplot2)
@@ -12,7 +13,7 @@ suppressPackageStartupMessages({
 `%||%` <- function(a, b) if (is.null(a)) b else a
 AMRPLOTS_FILES <- c("style.R", "stats.R", "metadata.R", "io.R", "markers.R", "amr.R", "concordance.R", "qc.R",
                     "mge.R", "mge_population.R", "mge_clusters.R", "maps.R", "compare.R", "performance.R", "calls.R", "lineage.R",
-                    "recombination.R", "report.R")
+                    "recombination.R", "composition.R", "report.R")
 local({
   # module dir: option("amrplots.dir") > directory of the file being source()d > ./assets/amrplots/R
   of <- tryCatch(sys.frame(1)$ofile, error = function(e) NULL)

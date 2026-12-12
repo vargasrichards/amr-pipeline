@@ -395,3 +395,53 @@ Detection isolates without a BioSample project into 60 studies (otherwise one `o
 | `max_genomes: 2000`, `project_balance: true` | 2,000 | 713 | 403.3 | 0.7 % |
 
 Tiers in this table were approximated from reported CheckM, contig counts and assembly level (no N50 rule).
+
+## v1.4: recombination-aware phylogeny (ClonalFrame2) and phyloAMR
+With `run_phylo: true` (needs `run_poppunk: true`), every PopPUNK lineage cluster gets a Bayesian phylogeny that
+accounts for recombination, and the resistance of its isolates is analysed on that tree.
+
+**Subsampling.** ClonalFrame2 is an MCMC over trees, so one run takes a few dozen genomes: `bin/phylo_subsample.py`
+keeps at most `phylo_max_genomes` (default 50) per cluster, seeded per cluster, always including the cluster
+reference. With `phylo_by_project: true` the slots are shared between sample projects ("Sample projects" above),
+so one study cannot fill a tree. `phylo/phylo_clusters.tsv` (`cluster, n_total, n_used, subsampled, reference,
+n_projects, status`) records what was used.
+
+**Phylogeny.** SKA2 builds the reference-mapped alignment (as for Gubbins), then ClonalFrame2
+`v<clonalframe_version>` (built from source; there is no conda package) runs `clonalframe_iterations` MCMC
+iterations. `bin/cf2_summary.R` discards `clonalframe_burnin` and writes, per cluster, `<cluster>.medoid.nwk`
+(the sampled tree closest to the others by Kuhner-Felsenstein distance, i.e. the point estimate of the clonal
+genealogy) and `<cluster>.cf2_params.tsv` (`cluster, parameter, mean, lower, upper, n_iterations, burnin, n_tips,
+medoid_iteration`) for rho, delta, nu, r/m and the total branch length.
+
+**phyloAMR.** `PHYLOAMR_LIB` installs corHMM (CRAN `corhmm_version`; the GitHub version needs RTMB, which has no
+conda build) and phyloAMR (`phyloamr_version`, a commit of kylegontjes/phyloAMR) into one R library (storeDir).
+`bin/phyloamr_traits.R` writes `phylo/phyloamr_traits.tsv` (`sample, drug, state, basis, source`): state 1 =
+resistant, taken from the laboratory phenotype where one exists and the genotype prediction otherwise, through the
+report's own `genotype_states()` and `resistance_calls()` (docs/MARKERS.md), so the states match the report.
+`phylo_intermediate` decides how a laboratory I/NS call is coded. `bin/run_phyloamr.R` then runs, per cluster and
+per antibiotic with at least `phyloamr_min_state` tips in each state, corHMM ancestral state reconstruction
+(`phyloamr_model`, `phyloamr_node_states`) followed by `asr_transition_analysis()`, `asr_cluster_detection()` and
+`asr_cluster_analysis()` (Gontjes et al. 2025, J Infect Dis, jiaf478).
+
+**Tables** (`outdir/phylo/`, with per-cluster copies in `outdir/phylo/<cluster>/`):
+
+| file | one row per | content |
+|---|---|---|
+| phyloamr_transitions.tsv | cluster x antibiotic | `status` (ok, skipped_invariant, skipped_missing_states, error), tips, resistant tips, model, log-likelihood, AIC and phyloAMR's transition statistics (gains, losses, continuations) |
+| phyloamr_clusters.tsv | cluster x antibiotic x tip | phyloAMR's call: phylogenetic cluster (spread), singleton (emergence) or no feature |
+| phyloamr_cluster_stats.tsv | cluster x antibiotic | number and size of clusters and singletons |
+| phyloamr_states.tsv | cluster x antibiotic x tree node | parent and child states and the transition label |
+| cf2_params.tsv | cluster x parameter | ClonalFrame2 posterior mean and 95 % credible interval |
+| phyloamr_traits.tsv, phyloamr_trait_summary.tsv | genome x antibiotic, antibiotic | the states analysed |
+
+A cluster whose ClonalFrame2 or phyloAMR task fails is ignored (`errorStrategy ignore`), so one cluster cannot stop
+a run; its rows are simply absent. Antibiotics with too little variation are skipped with a status, not an error.
+
+**composition_area figure (report).** The share of isolates per lineage, sequence type or serotype at one location
+through time, as a stacked area on [0, 1] in a PNWColors palette. Grouping `report_area_group`
+(`lineage` | `mlst` | `serotype`), location `report_area_location` (default: the country with most isolates),
+`report_area_palette`, `report_area_top` (groups shown; the rest become "Other"). Year bins are the report's
+(`report_bin_years`, `min_year`), and bins with fewer than `report_min_n` isolates are dropped, so a fraction is
+never read off a handful of genomes. The table behind it is `report/tables/composition_over_time.tsv`
+(`location, bin, mid, bin_lab, group, n, total, frac`).
+

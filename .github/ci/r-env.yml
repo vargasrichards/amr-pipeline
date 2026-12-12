@@ -21,3 +21,4 @@ dependencies:
   - r-ggnewscale
   - r-ggh4x
   - r-countrycode
+  - r-pnwcolors

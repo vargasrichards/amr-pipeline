@@ -22,7 +22,7 @@ process REPORT {
     tag "report"
     label 'process_low'
     publishDir "${params.outdir}", mode: params.publish_mode
-    conda 'conda-forge::r-base=4.5 conda-forge::r-tidyverse=2.0.0 conda-forge::r-sf=1.1 conda-forge::r-rnaturalearth=1.2.0 conda-forge::r-rnaturalearthdata=1.0.0 conda-forge::r-countrycode=1.9.0 conda-forge::r-patchwork=1.3.2 conda-forge::r-ggnewscale=0.5.2 conda-forge::r-ggh4x=0.3.1 conda-forge::r-ggrepel=0.9.8'
+    conda 'conda-forge::r-base=4.5 conda-forge::r-tidyverse=2.0.0 conda-forge::r-sf=1.1 conda-forge::r-rnaturalearth=1.2.0 conda-forge::r-rnaturalearthdata=1.0.0 conda-forge::r-countrycode=1.9.0 conda-forge::r-patchwork=1.3.2 conda-forge::r-ggnewscale=0.5.2 conda-forge::r-ggh4x=0.3.1 conda-forge::r-ggrepel=0.9.8 conda-forge::r-pnwcolors=0.1.0'
 
     input:
     path tables, stageAs: 'tables/*'
@@ -47,6 +47,8 @@ process REPORT {
         --bin-years ${params.report_bin_years} \\
         --min-completeness ${params.min_completeness} \\
         --max-contamination ${params.max_contamination} \\
+        --area-group ${params.report_area_group} --area-location '${params.report_area_location}' \\
+        --area-palette ${params.report_area_palette} --area-top ${params.report_area_top} \\
         2> report/report.log || { cat report/report.log >&2; exit 1; }
     cat report/report.log >&2
     """

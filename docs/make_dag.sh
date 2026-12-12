@@ -11,6 +11,7 @@ echo 'dag { verbose = true }' > "$TMP/verbose.config"
 ( cd "$TMP" && nextflow run "$REPO/main.nf" -c verbose.config -preview -stub -profile local \
       --species 'Streptococcus pneumoniae' --outdir out \
       --run_poppunk true --poppunk_denovo true --run_gubbins true --run_funcscan true --run_pangwes true \
+      --run_phylo true \
       -with-dag dag_full.mmd -ansi-log false > preview.log 2>&1 ) || { cat "$TMP/preview.log"; exit 1; }
 if [ "${1:-}" = "--check" ]; then
     python3 "$REPO/docs/make_dag.py" "$TMP/dag_full.mmd" --check "$REPO/docs/dag.mmd"
