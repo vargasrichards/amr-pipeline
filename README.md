@@ -365,6 +365,7 @@ are mostly linkage.
 |---|---|
 | target | `species` / `taxon` / `accessions` / `resolution`, `outdir`, `genome_store` |
 | selection | `sources` (ncbi,bvbrc), `min_tier`, `include_unassessed`, `allow_atypical`, `max_genomes`, `sample_seed`, tier thresholds (`high_*`, `min_completeness`, `max_contamination`, `max_contigs`, `min_n50`) |
+| sampling bias | `project_max_genomes` (cap per sample project), `project_balance` (equal share of `max_genomes` per project), `resolve_run_studies` (ENA lookup of the study behind Pathogen Detection re-assemblies), `assembly_only_projects`; see docs/CONTRACT.md "Sample projects" |
 | QC | `checkm2_mode`, `checkm2_db`, `allow_missing_checkm`, `skani_reference`, `skani_min_ani`, `skani_min_af`, `length_tolerance`, `gc_tolerance`, `max_n_fraction`, `qc_batch_size` |
 | AMRFinderPlus | `run_amrfinder`, `amrfinder_db`, `amrfinder_plus` |
 | RGI | `run_rgi`, `card_db`, `card_version`, `rgi_low_quality`, `rgi_include_loose`, `rgi_include_nudge`, `rgi_min_identity`, `rgi_min_coverage`, `rgi_variant_genus` |

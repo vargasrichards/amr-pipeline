@@ -13,6 +13,11 @@ min_tier: medium_high            # high | medium_high
 include_unassessed: false        # true adds assemblies without reported CheckM -> CheckM2 on each
 max_genomes: 200                 # pilot first; 0 = all
 
+# ---- sampling bias: BioProject of the study behind each isolate (docs/CONTRACT.md "Sample projects")
+# project_max_genomes: 500       # partial correction: at most 500 genomes per study (0 = off)
+# project_balance: false         # true + max_genomes: equal share per study (full correction)
+# resolve_run_studies: true      # ENA lookup for Pathogen Detection re-assemblies of EBI samples (needs internet)
+
 # ---- fast QC
 checkm2_mode: missing            # CheckM2 only where no CheckM is reported
 # checkm2_db: /SAN/<group>/<you>/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd

@@ -87,6 +87,10 @@ format: `unitig1 unitig2 mean_distance aracne mi count sample_variance min_dista
 | tier_reason | `;`-separated rule labels explaining the tier. |
 | selected | `true` if the assembly goes to download, given `min_tier`, `include_unassessed` and `max_genomes`. |
 | duplicate_of | Empty for the one assembly kept per BioSample; otherwise the accession that was kept. Duplicates are never selected and carry `duplicate_biosample` in `tier_reason`. |
+| bioproject | BioProject of the assembly record (NCBI `assembly_info.bioproject_accession`, else BV-BRC). PRJNA514245 for every NCBI Pathogen Detection re-assembly. |
+| sample_project | BioProject of the study that collected the isolate (rules in "Sample projects"); `owner:<BioSample owner>` when only the owner is known; empty when nothing is known. |
+| sample_project_source | `biosample`, `assembly`, `run_study`, `owner` or `none`. |
+| project_weight | Selected assemblies only: (selected / projects) / selected in the same project (mean 1). Weighting by it counts every sample project equally; empty when not selected. |
 
 ### fetch/: unchanged
 `resolution.tsv` and `genome_manifest.tsv` keep the columns written by `bin/fetch_genomes.py` and
@@ -346,3 +350,48 @@ collapsing does not remove these, so discovery keeps exactly one assembly per Bi
 - 266 BioSamples had 2 assemblies, so 266 assemblies were marked as duplicates and 87,122 isolates remain.
 - 108 of the dropped assemblies were Pathogen Detection re-assemblies.
 - The default selection fell from 18,981 to 18,916 assemblies, one per isolate.
+
+## v1.3: sample projects (partial correction of sampling bias)
+Public collections are dominated by a few studies. For S. pneumoniae in December 2026, two surveillance
+BioProjects (PRJNA284954 and PRJNA1034002, ~14k isolates each) hold 32 % of the isolates eligible with
+`include_unassessed: true`. Discovery therefore records the study behind each isolate and can limit its weight.
+
+**sample_project**, first match wins (all from the dataset report discovery already downloads, except `run_study`):
+1. `biosample`: a BioProject linked to the BioSample (`biosample.bioprojects`). With several, the one shared by most
+   candidates (the umbrella study).
+2. `assembly`: the assembly's own BioProject, unless it is listed in `assembly_only_projects` (default PRJNA514245,
+   NCBI Pathogen Detection, which re-assembles other studies' reads).
+3. `run_study`: with `resolve_run_studies: true`, the ENA study of the BioSample's sequencing runs (ENA portal API,
+   `result=read_run`, 100 BioSamples per POST, ≤ 1 request/s). Only queried for eligible assemblies still without a
+   project, mostly Pathogen Detection re-assemblies of EBI BioSamples, whose NCBI copy has no project link.
+   `discover/run_studies.tsv` (`biosample`, `study_accessions`) records the answers.
+   S. pneumoniae: 14,227 lookups with `include_unassessed: true` (~25 min at ~9 s per 100), 0 without.
+4. `owner`: `owner:<BioSample owner>`, e.g. `owner:EBI`.
+5. `none`: empty. Such assemblies count as their own one-genome project.
+
+**Selection** (after tier, BioSample and status eligibility):
+- `project_max_genomes` (default 0 = off): at most N selected per sample project, a seeded tier-stratified sample
+  within each larger project. This is the partial correction: dominant collections are trimmed, small studies are
+  kept whole. Removed assemblies count as `project_cap` in `discover_summary.txt`.
+- `project_balance` (default false; acts with `max_genomes`): the `max_genomes` slots are shared equally between
+  projects (water-filling: projects smaller than the share keep everything, the rest is shared again). This is the
+  full correction; a 3-genome study then weighs as much as a national surveillance programme.
+- Both off: selection is identical to v1.2 (tier-stratified).
+
+**discover_summary.txt** gains a "sample projects" section: sources, number of projects, effective number of
+projects (inverse Simpson index, unknown = singletons) and largest-project share, for eligible and selected
+assemblies, plus the 15 largest projects.
+
+**S. pneumoniae (December 2026; 87,119 current isolates, `include_unassessed: true` pool of 86,864):**
+sources biosample 50,140, assembly 22,752, run_study 14,218, owner 9. The ENA lookup split 14,227 Pathogen
+Detection isolates without a BioSample project into 60 studies (otherwise one `owner:EBI` group of 12,406).
+
+| selection | selected | projects | effective projects | top-2 share |
+|---|---|---|---|---|
+| all eligible | 86,864 | 713 | 12.5 | 31.7 % |
+| `max_genomes: 2000` (tier-stratified) | 2,000 | 163 | 12.3 | 32.4 % |
+| `project_max_genomes: 500` | 32,427 | 713 | 92.4 | 3.1 % |
+| `project_max_genomes: 100` | 13,455 | 713 | 169.0 | 1.5 % |
+| `max_genomes: 2000`, `project_balance: true` | 2,000 | 713 | 403.3 | 0.7 % |
+
+Tiers in this table were approximated from reported CheckM, contig counts and assembly level (no N50 rule).

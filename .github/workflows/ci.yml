@@ -98,6 +98,15 @@ jobs:
           python "$GITHUB_WORKSPACE/tests/annotation/check_contract.py" out \
             --require candidates.tsv,qc_summary.tsv,amrfinder_hits.tsv,rgi_hits.tsv,genomad_elements.tsv
           test -s out/report/report_index.md
+      - name: Full pipeline (-stub, sample-project selection)
+        run: |
+          mkdir -p ci_runs/projects && cd ci_runs/projects
+          nextflow run "$GITHUB_WORKSPACE/main.nf" -stub -profile local \
+            --species "$SPECIES" --max_genomes 5 --outdir out \
+            --project_max_genomes 1 --project_balance true --resolve_run_studies true
+          python "$GITHUB_WORKSPACE/tests/annotation/check_contract.py" out
+          test -s out/discover/run_studies.tsv
+          grep -q effective_projects out/discover/discover_summary.txt
       - name: Full pipeline (-stub, all optional branches)
         run: |
           mkdir -p ci_runs/all && cd ci_runs/all
