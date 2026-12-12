@@ -233,6 +233,16 @@ flowchart TB
   - Downloads go to a persistent `genome_store` and resume per shard.
 
 ## Running on the HPC
+Two clusters have ready-made profiles and launch scripts; other SLURM or SGE clusters can use `slurm` or `sge`.
+
+| cluster | scheduler | profile | head job | params template |
+|---|---|---|---|---|
+| LSHTM HPC | SLURM | `lshtm` (= `slurm`) | `sbatch run_pipeline.sbatch` | `params.hpc.yaml` |
+| UCL Computer Science HPC | SGE | `ucl_cs` | `qsub run_pipeline.qsub` | `params.ucl_cs.yaml` |
+
+Executor settings live in `conf/clusters/` (`slurm.config`, `sge.config`, `ucl_cs.config`).
+
+### LSHTM (SLURM)
 ```bash
 # once, on the login node (internet)
 conda create -n nextflow -c conda-forge -c bioconda 'nextflow>=25.10.4' openjdk=17
@@ -253,15 +263,46 @@ mkdir -p ~/amr_run/logs && cd ~/amr_run
 cp $PIPELINE_DIR/params.hpc.yaml .            # edit species, outdir, database paths
 sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
 ```
+
+### UCL Computer Science cluster (SGE)
+```bash
+# from tails.cs.ucl.ac.uk, log in to a bioinformatics login node (pchuckle or morecambe); no computation there.
+# Work from a project store (/SAN/...): CS home is small and not backed up.
+git clone https://github.com/vargasrichards/amr-pipeline.git ~/pipelines/amr-pipeline   # run_pipeline.qsub default
+conda create -n nextflow -c conda-forge -c bioconda 'nextflow>=25.10.4' openjdk=17
+echo 'export NXF_CONDA_CACHEDIR=/SAN/<group>/<you>/nxf/conda' >> ~/.bashrc     # shared env cache off home
+# databases as above, under /SAN/<group>/<you>/db; build conda envs or test internet in an interactive session:
+qrsh -l tmem=8G,h_vmem=8G,h_rt=2:0:0
+
+# each run
+mkdir -p /SAN/<group>/<you>/amr_run/logs && cd /SAN/<group>/<you>/amr_run
+cp ~/pipelines/amr-pipeline/params.ucl_cs.yaml .          # edit species, outdir, database paths
+qsub run_pipeline.qsub params.ucl_cs.yaml                   # or: qsub -v PIPELINE_DIR=...,PROFILE=ucl_cs,singularity ...
+qstat -u $USER                                               # exit status of finished jobs: qacct -j <job id>
+```
+- **Resources:** every task is submitted with `-pe smp <cpus>`, `-l h_rt=<time>` and memory **per slot**
+  (`tmem`, `h_vmem`, `h_rss`, `mem_free` = task memory / cpus), plus `-S /bin/bash` and `-R y` for multi-core tasks.
+  Retries scale memory and time as on SLURM (`conf/base.config`).
+- **Virtual memory:** `h_vmem` is a hard limit on virtual memory. If a task dies at the limit (mmseqs2 in geNomad,
+  DIAMOND in CheckM2), set `sge_vmem_factor: 1.5`.
+- **Options:** `sge_queue` (`-q`), `sge_options` (e.g. `-P <project>`), `sge_scratch: /scratch0/<you>` with
+  `sge_tscratch: 20G` to run tasks on node-local disk. Generic SGE clusters: `-profile sge` requests `h_rss,mem_free`
+  per slot; change the resources with `sge_mem_resources`.
+- **Internet:** discovery and downloads run in the head job (`internet_executor: local`). Check that CS compute nodes
+  reach NCBI (`curl -I https://api.ncbi.nlm.nih.gov` inside `qrsh`); if they do not, run the head job's network steps
+  elsewhere and pass `resolution:` or `seed_genome_dirs:`.
+- **funcscan:** with `ucl_cs`, the nested nf-core/funcscan run uses `conf/funcscan_ucl_cs.config` (SGE, same resources).
+
+### Both clusters
 - **ESKAPE presets:** `conf/eskape/{efm,sau,kpn,aba,pae,ent}.yaml`, one per species, with type-strain skani references
   (download with `bin/fetch_reference.py`), PopPUNK settings and a 200-genome pilot default; see `conf/eskape/README.md`.
-- **Profiles:** `slurm` combined with one of `conda`, `mamba`, `singularity` or `apptainer`; `local`; `test` (6 genomes,
+- **Profiles:** `slurm`/`lshtm`, `sge` or `ucl_cs` combined with one of `conda`, `mamba`, `singularity` or `apptainer`; `local`; `test` (6 genomes,
   species mode).
 - **Head job:** runs discovery and the rate-limited downloads (`internet_executor = local`). Keep `ncbi_rps` ≤ 4
   (≤ 9 with `NCBI_API_KEY`).
 - **Pilot first:** run with `max_genomes: 200`, then tune resources from `pipeline_info/trace.tsv` (`peak_rss`,
   `realtime`) in `conf/base.config`.
-- **Relaunch:** re-running the same `sbatch` command resumes the run.
+- **Relaunch:** re-running the same `sbatch` / `qsub` command resumes the run.
 - **PopPUNK databases** (`run_poppunk: true`): species listed in `poppunk_db_sheet` use your own database paths.
   For any other species with a published database on the [PopPUNK databases page](https://www.bacpop.org/poppunk-databases/),
   `POPPUNK_DB` provisions it into `poppunk_db_store/<Species_key>/poppunk_db/` and later runs reuse it (Nextflow
@@ -382,6 +423,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and eve
 | lint | `nextflow lint` of the pipeline, modules, configs and track test workflows | `nextflow lint main.nf modules/ nextflow.config conf/` |
 | python | stdlib unit tests (Python 3.11 and 3.12); contract check of the committed example outputs | `python -m unittest discover -s tests/retrieval -p 'test_*.py'`; `python tests/annotation/check_contract.py tests/data` |
 | stub | full pipeline under `-stub` (default and all optional branches) with a contract check of its outputs; the three track test workflows; the diagram above must match the code | `nextflow run main.nf -stub -profile local --species 'Streptococcus pneumoniae' --max_genomes 5`; `bash docs/make_dag.sh --check` |
+| sge | full pipeline under `-stub` with `-profile ucl_cs` and `sge` against a mock `qsub`/`qstat` (`tests/sge/bin/`); checks every job's `-pe`, `h_rt` and per-slot memory requests | see `tests/sge/mock.config` |
 | plotting | R report on the committed fixtures, then the regression tests (R environment: `.github/ci/r-env.yml`) | `bash tests/plotting/run_tests.sh` |
 
 - After changing the wiring in `main.nf` or a subworkflow, regenerate the diagram with `bash docs/make_dag.sh`, then

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Mock SGE qdel: no-op (mock jobs are short stub tasks).
+exit 0

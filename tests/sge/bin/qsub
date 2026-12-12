@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Mock SGE qsub for CI: records the job script's '#$' directives and runs the script in the background.
+# Nextflow calls: qsub -terse .command.run   (cwd = task work dir)
+set -euo pipefail
+state=${MOCK_SGE_STATE:?set MOCK_SGE_STATE to a writable directory}
+mkdir -p "$state"
+script=${@: -1}
+id=$(( $(cat "$state/last_id" 2>/dev/null || echo 1000) + 1 ))
+echo "$id" > "$state/last_id"
+{ printf '### job %s %s\n' "$id" "$PWD"; grep '^#\$' "$script"; } >> "$state/directives.log"
+echo "$PWD" > "$state/$id.job"
+nohup bash "$script" > .command.log 2>&1 < /dev/null &
+echo "$id"

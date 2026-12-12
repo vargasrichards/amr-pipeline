@@ -1,0 +1,42 @@
+#!/bin/bash -l
+# Head job for the UCL Computer Science HPC (SGE). LSHTM / SLURM: use run_pipeline.sbatch instead.
+#$ -N amr-nf-head
+#$ -S /bin/bash
+#$ -cwd
+#$ -j y
+#$ -o logs/head_$JOB_ID.out
+#$ -pe smp 4                         # head job runs discovery and the rate-limited NCBI/BV-BRC downloads
+#$ -l tmem=4G,h_vmem=6G              # per slot: 16 GB resident, 24 GB virtual (Java reserves well above its heap)
+#$ -l h_rt=168:00:00                 # 7 days; shorten if the CS queues cap h_rt lower (a relaunch resumes)
+#$ -R y
+#
+# Usage (from the launch directory on a project store, e.g. /SAN/<group>/<you>/amr_run):
+#   mkdir -p logs && qsub run_pipeline.qsub params.ucl_cs.yaml
+#   qsub -v PIPELINE_DIR=/path/to/amr-pipeline,PROFILE=ucl_cs,singularity run_pipeline.qsub params.ucl_cs.yaml
+# Relaunch after a failure/timeout with the same command: -resume skips finished work and the
+# downloader retries only missing genomes. Monitor: qstat -u $USER; exit codes: qacct -j <job id>.
+set -euo pipefail
+PARAMS=${1:-params.ucl_cs.yaml}
+PIPELINE_DIR=${PIPELINE_DIR:-$HOME/pipelines/amr-pipeline}
+PROFILE=${PROFILE:-ucl_cs,conda}     # ucl_cs,singularity / ucl_cs,apptainer if available on the CS nodes
+
+# conda with a 'nextflow' env: conda create -n nextflow -c conda-forge -c bioconda 'nextflow>=25.10.4' openjdk=17
+CONDA_SH=${CONDA_SH:-}
+for c in "$CONDA_SH" "$HOME/miniforge3/etc/profile.d/conda.sh" "$HOME/miniconda3/etc/profile.d/conda.sh" \
+         "$HOME/mambaforge/etc/profile.d/conda.sh" "$HOME/anaconda3/etc/profile.d/conda.sh"; do
+    if [[ -n "$c" && -f "$c" ]]; then source "$c"; break; fi
+done
+conda activate "${NXF_CONDA_ENV:-nextflow}"
+
+export NXF_OPTS='-Xms1g -Xmx6g'
+export MALLOC_ARENA_MAX=4            # fewer glibc malloc arenas: keeps virtual memory under h_vmem
+# CS home is small and not backed up: point the caches at a project store (export these in ~/.bashrc)
+export NXF_CONDA_CACHEDIR=${NXF_CONDA_CACHEDIR:-$HOME/.nextflow/conda}
+export NXF_SINGULARITY_CACHEDIR=${NXF_SINGULARITY_CACHEDIR:-$HOME/.nextflow/singularity}
+export NXF_ANSI_LOG=false
+# export NCBI_API_KEY=...            # optional: then ncbi_rps up to 9 in the params file
+
+nextflow run "$PIPELINE_DIR/main.nf" \
+    -profile "$PROFILE" \
+    -params-file "$PARAMS" \
+    -resume

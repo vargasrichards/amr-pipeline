@@ -1,0 +1,49 @@
+# UCL Computer Science HPC (SGE) parameters for one species (edit paths). LSHTM / SLURM: params.hpc.yaml.
+# Launch from a project store: mkdir -p logs && qsub run_pipeline.qsub params.ucl_cs.yaml
+# All options and their defaults: nextflow.config; table schemas: docs/CONTRACT.md
+# /SAN/<group>/<you> = your CS project store (home is small and not backed up)
+
+# ---- target: one species (discovery from NCBI Datasets + BV-BRC); or set `accessions:` instead
+species: 'Streptococcus pneumoniae'
+outdir: /SAN/<group>/<you>/amr_run/spn/results
+genome_store: /SAN/<group>/<you>/amr_run/genome_store       # shared, resumable download store
+
+# ---- selection (quality tiers, docs/CONTRACT.md)
+min_tier: medium_high            # high | medium_high
+include_unassessed: false        # true adds assemblies without reported CheckM -> CheckM2 on each
+max_genomes: 200                 # pilot first; 0 = all
+
+# ---- fast QC
+checkm2_mode: missing            # CheckM2 only where no CheckM is reported
+# checkm2_db: /SAN/<group>/<you>/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd
+skani_reference: /SAN/<group>/<you>/db/reference/GCF_001457635.1.fna.gz   # S. pneumoniae type strain NCTC 7465
+
+# ---- databases (download once, then pin here; null = pipeline downloads them)
+amrfinder_db: /SAN/<group>/<you>/db/amrfinder              # amrfinder_update -d /SAN/<group>/<you>/db/amrfinder
+card_db: /SAN/<group>/<you>/db/card/broadstreet-v4.0.2.tar.bz2
+genomad_db: /SAN/<group>/<you>/db/genomad_db
+genomad_splits: 8                # raise to 16 if GENOMAD tasks die at the memory limit
+
+# ---- NCBI rate budget (total over all concurrent clients): <=5 req/s, <=10 with NCBI_API_KEY
+ncbi_rps: 4
+download_parallel: 3
+download_shards: 20
+internet_executor: local         # network steps in the head job; 'sge' if CS compute nodes have internet
+
+# ---- batching (genomes per scheduler task)
+qc_batch_size: 250
+annot_batch_size: 50
+
+# ---- SGE (conf/clusters/ucl_cs.config): every task requests tmem + h_vmem per slot, -pe smp <cpus>, h_rt
+# sge_queue: null                # qsub -q; the CS scheduler picks a queue from h_rt/tmem when unset
+# sge_options: '-P <project>'    # extra qsub options for every task
+sge_vmem_factor: 1.0             # h_vmem = factor x tmem; 1.5 if tasks die at the virtual-memory limit
+# node-local scratch for task I/O (optional): tasks run in /scratch0/<you>/nxf.* and copy outputs back
+# sge_scratch: /scratch0/<you>
+# sge_tscratch: 20G              # local disk reserved per task with sge_scratch
+
+# ---- optional branches
+run_poppunk: false               # true -> GPSC lineages (GPS database downloaded automatically, ~4.8 GB, once)
+poppunk_db_store: /SAN/<group>/<you>/db/poppunk   # persistent; one sub-folder per species
+run_gubbins: false
+run_funcscan: false              # nested nf-core/funcscan uses conf/funcscan_ucl_cs.config (SGE)

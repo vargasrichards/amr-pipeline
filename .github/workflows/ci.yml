@@ -106,6 +106,22 @@ jobs:
             --run_poppunk true --poppunk_denovo true --run_gubbins true --run_funcscan true \
             --run_pangwes true --pangwes_min_genomes 3
           python "$GITHUB_WORKSPACE/tests/annotation/check_contract.py" out
+      - name: SGE profiles (-stub, mock qsub/qstat; UCL CS)
+        run: |
+          export PATH="$GITHUB_WORKSPACE/tests/sge/bin:$PATH"
+          for prof in ucl_cs sge; do
+            mkdir -p "ci_runs/sge_$prof" && cd "ci_runs/sge_$prof"
+            if [ "$prof" = ucl_cs ]; then
+              extra=(--sge_scratch "$PWD/scratch0" --sge_tscratch 10G --sge_options '-P amr' --sge_vmem_factor 1.5)
+              check=(--resources tmem,h_vmem,h_rss,mem_free --vmem-factor 1.5 --require '-l tscratch=10G,-P amr')
+            else
+              extra=(); check=(--resources h_rss,mem_free)
+            fi
+            MOCK_SGE_STATE="$PWD/sge_state" nextflow run "$GITHUB_WORKSPACE/main.nf" -stub -profile "$prof" \
+              -c "$GITHUB_WORKSPACE/tests/sge/mock.config" --species "$SPECIES" --max_genomes 5 --outdir out "${extra[@]}"
+            python "$GITHUB_WORKSPACE/tests/sge/check_directives.py" sge_state/directives.log out/pipeline_info/trace.tsv "${check[@]}"
+            cd "$GITHUB_WORKSPACE"
+          done
       - name: Retrieval/QC track workflow (-stub)
         run: |
           mkdir -p ci_runs/retrieval && cd ci_runs/retrieval
