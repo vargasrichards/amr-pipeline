@@ -18,9 +18,10 @@ GUBBINS_GFF_SUFFIX <- ".recombination_predictions.gff"
 #' @param outdir pipeline output directory or a flat directory of staged files
 #' @return list(stats = named paths, gff = named paths); names = cluster ids
 locate_gubbins <- function(outdir) {
+  # exclusions apply to paths below outdir: an absolute path may itself contain work/ (Nextflow task dirs, CI runners)
   f <- list.files(outdir, pattern = "\\.(per_branch_statistics\\.csv|recombination_predictions\\.gff)$",
-                  recursive = TRUE, full.names = TRUE)
-  f <- f[!grepl("(^|/)(report|work)/", f)]
+                  recursive = TRUE, full.names = FALSE)
+  f <- file.path(outdir, f[!grepl("(^|/)(report|work)/", f)])
   pick <- function(suffix) {
     x <- f[endsWith(f, suffix)]
     x <- x[!duplicated(basename(x))]
