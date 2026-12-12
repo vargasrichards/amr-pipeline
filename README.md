@@ -1,6 +1,6 @@
 # bacterial-amr-genomes (Nextflow DSL2, Nextflow >= 25.10.4)
 
-[![CI](https://github.com/vargasrichards/amr-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vargasrichards/amr-pipeline/actions/workflows/ci.yml)
+[![CI](https://github.com/vargasrichards/amr-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vargasrichards/amr-pipeline/actions/workflows/ci.yml) [![Project Status: WIP – Initial development is in progress, but there has not yet been a stable, usable release suitable for the public.](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)
 
 For one bacterial species, this pipeline:
 1. finds every public assembly in **NCBI Datasets** and **BV-BRC** and assigns quality tiers from the metrics each source reports;
