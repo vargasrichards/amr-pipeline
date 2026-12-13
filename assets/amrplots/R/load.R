@@ -13,7 +13,7 @@ suppressPackageStartupMessages({
 `%||%` <- function(a, b) if (is.null(a)) b else a
 AMRPLOTS_FILES <- c("style.R", "stats.R", "metadata.R", "io.R", "markers.R", "amr.R", "concordance.R", "qc.R",
                     "mge.R", "mge_population.R", "mge_clusters.R", "maps.R", "compare.R", "performance.R", "calls.R", "lineage.R",
-                    "recombination.R", "composition.R", "dynamics.R", "report.R")
+                    "recombination.R", "composition.R", "tree.R", "dynamics.R", "report.R")
 local({
   # module dir: option("amrplots.dir") > directory of the file being source()d > ./assets/amrplots/R
   of <- tryCatch(sys.frame(1)$ofile, error = function(e) NULL)

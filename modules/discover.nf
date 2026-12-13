@@ -27,6 +27,7 @@ process DISCOVER {
     def unass = params.include_unassessed.toString() == 'true' ? 'true' : 'false'
     def atyp  = params.allow_atypical.toString() == 'true' ? '--allow-atypical' : ''
     def projects = "--project-max ${params.project_max_genomes ?: 0} --project-balance ${params.project_balance ?: false} " +
+                   "--oldest-frac ${params.oldest_frac ?: 0} " +
                    "--resolve-run-studies ${params.resolve_run_studies ?: false} " +
                    "--assembly-only-projects '${params.assembly_only_projects ?: 'PRJNA514245'}'"
     """
@@ -52,6 +53,7 @@ process DISCOVER {
     // synthetic records through the same tiering/selection code path; no network
     def tgt = params.species ? "--species '${params.species}'" : ''
     def projects = "--project-max ${params.project_max_genomes ?: 0} --project-balance ${params.project_balance ?: false} " +
+                   "--oldest-frac ${params.oldest_frac ?: 0} " +
                    "--resolve-run-studies ${params.resolve_run_studies ?: false}"
     """
     discover_assemblies.py --stub ${tgt} --outdir discover --max-genomes ${params.max_genomes} --seed ${params.sample_seed} ${projects}

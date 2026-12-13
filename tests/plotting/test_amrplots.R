@@ -279,7 +279,72 @@ local({
   check("muller: figure built", inherits(plot_muller(mt), "ggplot"))
   check("muller: skips without ancestry", is.null(plot_muller(NULL)) &&
           is.null(muller_tables(NULL, lin, meta)) && is.null(muller_identities(NULL, lin)))
+  if (requireNamespace("ape", quietly = TRUE)) {
+    tr <- ape::read.tree(text = "((t1:1,t2:1):1,(t3:2,t4:1):0.5);")
+    lay <- tree_layout(tr)
+    check("tree: a position per tip, in traversal order",
+          nrow(lay$tips) == 4 && setequal(lay$tips$y, 1:4) && setequal(lay$tips$label, tr$tip.label))
+    check("tree: tip x is its distance from the root",
+          near(lay$tips$x[match(c("t1", "t3"), lay$tips$label)], c(2, 2.5)))
+    check("tree: every segment is horizontal or vertical",
+          all(abs(lay$segments$x - lay$segments$xend) < 1e-9 | abs(lay$segments$y - lay$segments$yend) < 1e-9))
+    tstates <- tibble::tibble(sample = tr$tip.label, drug = "penicillin", state = c(1, 1, 0, 0),
+                              basis = c("lab", "predicted", "predicted", "lab"))
+    check("tree: figure built", inherits(plot_lineage_tree(tr, tstates, NULL, "penicillin", "spn__PP1"), "ggplot"))
+    check("tree: skips without a tree", is.null(plot_lineage_tree(NULL, tstates)))
+    nd <- tibble::tibble(node = 1:7, date = c(2018, 2019, 2016, 2021, 2005, 2012, 2009),
+                         lower = c(2018, 2019, 2016, 2021, 1995, 2008, 2000),
+                         upper = c(2018, 2019, 2016, 2021, 2011, 2015, 2014))
+    lay_d <- tree_layout(tr, nd$date[match(seq_len(4 + tr$Nnode), nd$node)])
+    check("tree: node dates replace the distance axis",
+          near(lay_d$tips$x[match(tr$tip.label, lay_d$tips$label)], nd$date[1:4]))
+    check("tree: dated figure built",
+          inherits(plot_lineage_tree(tr, tstates, NULL, "penicillin", "spn__PP1", NULL, nd), "ggplot"))
+    check("tree: a dated tree wins over the medoid tree",
+          identical(dynamics_tree(list(medoid = list(c1 = tr), dated = list(c1 = tr), dates = list(c1 = nd)),
+                                  "c1")$dates, nd))
+    check("tree: without a dated tree the medoid one is used, with no dates",
+          is.null(dynamics_tree(list(medoid = list(c1 = tr), dated = list(), dates = NULL), "c1")$dates))
+    trl <- ape::ladderize(tr)
+    check("tree: ladderizing keeps node indices and clades",
+          identical(ape::prop.part(trl), ape::prop.part(tr)) &&
+            isTRUE(all.equal(ape::node.depth.edgelength(trl), ape::node.depth.edgelength(tr))))
+    trs <- tr; trs$node.label <- c("1.000", "0.95", "0.40")
+    has_text <- function(p) any(vapply(p$layers, function(l) inherits(l$geom, "GeomText"), TRUE))
+    check("tree: support printed at the nodes above the threshold",
+          has_text(plot_lineage_tree(trs, tstates, min_support = 0)) &&
+            !has_text(plot_lineage_tree(trs, tstates, min_support = NA)))
+    # a table written against another numbering of the tree would cross the branches: it must be refused
+    bad <- dplyr::mutate(nd, date = c(2018, 2019, 2016, 2021, 2005, 2025, 2009))
+    check("tree: a date table that does not index the tree is refused",
+          identical(plot_lineage_tree(tr, tstates, NULL, NULL, "c", NULL, bad)$labels$x,
+                    "Substitutions per site") &&
+            identical(plot_lineage_tree(tr, tstates, NULL, NULL, "c", NULL, nd)$labels$x, "Year"))
+    nd2 <- dplyr::mutate(nd, support = c(rep(NA_real_, 4), 1, 0.95, 0.4))
+    check("tree: dated support column used",
+          inherits(plot_lineage_tree(tr, tstates, NULL, "penicillin", "c", NULL, nd2), "ggplot"))
+    tl <- list(medoid = list(a__PP1 = tr, a__PP2 = tr), dated = list(), dates = NULL)
+    check("tree: lineage_trees takes the largest trees above min_tips",
+          identical(tree_clusters(tl, top_n = 2, min_tips = 4), c("a__PP1", "a__PP2")) &&
+            !length(tree_clusters(tl, top_n = 2, min_tips = 99)))
+    check("tree: lineage_trees figure built",
+          inherits(plot_lineage_trees(tl, tstates, min_tips = 4), "patchwork"))
+    check("tree: lineage_trees skips without trees", is.null(plot_lineage_trees(NULL, tstates)))
+    ne <- tibble::tibble(cluster = rep(c("a__PP1", "a__PP2"), each = 5), time = rep(2000:2004, 2),
+                         ne = c(1:5, 5:1) * 10, lower = c(1:5, 5:1) * 5, upper = c(1:5, 5:1) * 20,
+                         n_tips = rep(c(30, 10), each = 5))
+    check("ne_history: figure built", inherits(plot_ne_history(ne), "ggplot"))
+    check("ne_history: the largest lineages only",
+          nrow(ggplot2::ggplot_build(plot_ne_history(ne, top_n = 1))$data[[2]]) == 5)
+    check("ne_history: skips without an estimate", is.null(plot_ne_history(NULL)) &&
+            is.null(plot_ne_history(dplyr::mutate(ne, ne = NA_real_))))
+    check("tree: the dynamics panel takes the Muller's largest lineage",
+          identical(dynamics_tree_cluster(mt, stats::setNames(list(tr, tr), c("x__ZZ9", paste0("x__", mt$lineages[1])))),
+                    paste0("x__", mt$lineages[1])))
+  }
   check("lineage_dynamics: panels combined", inherits(plot_lineage_dynamics(comp, rot, mt), "patchwork"))
+  check("resistance_over_time: Wilson interval brackets the estimate",
+        all(rot$lo <= rot$pct + 1e-9) && all(rot$hi >= rot$pct - 1e-9) && all(rot$lo >= 0) && all(rot$hi <= 100))
   shared <- composition_colours(unique(c(setdiff(composition_levels(comp), "Other"), mt$lineages, "Other")), "Sunset2")
   check("lineage_dynamics: one palette across the panels",
         identical(unname(muller_colours(mt, "Sunset2", shared)[mt$lineages]), unname(shared[mt$lineages])))
@@ -289,7 +354,7 @@ local({
 pop <- file.path(REPORTS, "population_report")
 if (dir.exists(pop)) {
   want <- c("mge_genomes", "isolates_resistance", "lineages", "recombination", "mge_replicons", "composition_area",
-            "lineage_dynamics")
+            "lineage_dynamics", "lineage_trees", "ne_history")
   check("population: new figures written (PNG + PDF)",
         all(file.exists(file.path(pop, "figures", paste0(rep(want, each = 2), c(".png", ".pdf"))))))
   stg <- readr::read_tsv(file.path(pop, "tables", "isolate_stages.tsv"), show_col_types = FALSE)

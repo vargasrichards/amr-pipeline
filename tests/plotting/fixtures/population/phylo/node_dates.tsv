@@ -1,0 +1,50 @@
+cluster	node	label	is_tip	date	lower	upper	support
+Streptococcus_pneumoniae__GPSC1	1	GCA_900000006.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	2	GCA_900000016.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	3	GCA_900000019.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	4	GCA_900000012.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	5	GCA_900000017.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	6	GCA_900000009.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	7	GCA_900000023.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	8	GCA_900000025.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	9	GCA_900000010.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	10	GCA_900000007.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	11	GCA_900000022.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	12	GCA_900000004.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	13	GCA_900000008.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	14	GCA_900000003.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	15	GCA_900000002.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	16	GCA_900000011.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	17	GCA_900000013.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	18	GCA_900000021.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	19	GCA_900000018.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	20	GCA_900000015.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	21	GCA_900000024.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	22	GCA_900000001.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	23	GCA_900000020.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	24	GCA_900000005.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	25	GCA_900000014.1	1	2015	2015	2015	0.98
+Streptococcus_pneumoniae__GPSC1	26		0	2000	1995	2005	1.0
+Streptococcus_pneumoniae__GPSC1	27		0	2000	1995	2005	0.95
+Streptococcus_pneumoniae__GPSC1	28		0	2000	1995	2005	0.9
+Streptococcus_pneumoniae__GPSC1	29		0	2000	1995	2005	0.85
+Streptococcus_pneumoniae__GPSC1	30		0	2000	1995	2005	0.8
+Streptococcus_pneumoniae__GPSC1	31		0	2000	1995	2005	0.75
+Streptococcus_pneumoniae__GPSC1	32		0	2000	1995	2005	0.7
+Streptococcus_pneumoniae__GPSC1	33		0	2000	1995	2005	0.65
+Streptococcus_pneumoniae__GPSC1	34		0	2000	1995	2005	0.6
+Streptococcus_pneumoniae__GPSC1	35		0	2000	1995	2005	0.55
+Streptococcus_pneumoniae__GPSC1	36		0	2000	1995	2005	0.5
+Streptococcus_pneumoniae__GPSC1	37		0	2000	1995	2005	0.44999999999999996
+Streptococcus_pneumoniae__GPSC1	38		0	2000	1995	2005	0.4
+Streptococcus_pneumoniae__GPSC1	39		0	2000	1995	2005	0.35
+Streptococcus_pneumoniae__GPSC1	40		0	2000	1995	2005	0.30000000000000004
+Streptococcus_pneumoniae__GPSC1	41		0	2000	1995	2005	0.25
+Streptococcus_pneumoniae__GPSC1	42		0	2000	1995	2005	0.19999999999999996
+Streptococcus_pneumoniae__GPSC1	43		0	2000	1995	2005	0.15000000000000002
+Streptococcus_pneumoniae__GPSC1	44		0	2000	1995	2005	0.09999999999999998
+Streptococcus_pneumoniae__GPSC1	45		0	2000	1995	2005	0.050000000000000044
+Streptococcus_pneumoniae__GPSC1	46		0	2000	1995	2005	0.0
+Streptococcus_pneumoniae__GPSC1	47		0	2000	1995	2005	-0.050000000000000044
+Streptococcus_pneumoniae__GPSC1	48		0	2000	1995	2005	-0.10000000000000009
+Streptococcus_pneumoniae__GPSC1	49		0	2000	1995	2005	-0.1499999999999999

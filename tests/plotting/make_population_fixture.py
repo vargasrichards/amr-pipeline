@@ -9,7 +9,7 @@ Gubbins 3.x (per_branch_statistics.csv is tab-separated; GFF attributes node/neg
 
 Usage: python3 tests/plotting/make_population_fixture.py [--out tests/plotting/fixtures/population] [--seed 7]
 """
-import argparse, csv, os, random
+import argparse, re, csv, os, pathlib, random
 
 SPECIES, SKEY = "Streptococcus pneumoniae", "Streptococcus_pneumoniae"
 LINEAGES = [("GPSC", "1", 25), ("GPSC", "2", 15), ("GPSC", "3", 12), ("", "", 8)]   # last: no external label -> PP7
@@ -174,7 +174,7 @@ def main():
           "status"], summ)
     # phyloAMR on the clusters large enough for a tree (modules/phylo.nf): every tip of a cluster's tree is
     # assigned to a gain event - a phylogenetic cluster (spread), a singleton (emergence) or no feature
-    pac = []
+    pac, sup_rows = [], []
     for li, (scheme, ext, n) in enumerate(LINEAGES):
         label = f"{scheme}{ext}" if ext else "PP7"
         members = [s for s in samples if lin_of[s] == li]
@@ -185,6 +185,48 @@ def main():
             asr = "No feature" if not res else ("singleton" if j % 7 == 0 else f"cluster_{20 + li}")
             pac.append([f"{SKEY}__{label}", "erythromycin", s, asr])
     write(f"{O}/phylo/phyloamr_clusters.tsv", ["cluster", "drug", "tip_name", "asr_cluster"], pac)
+    write(f"{O}/phylo/node_support.tsv", ["cluster", "node", "is_root", "n_trees", "support"], sup_rows)
+    # the cluster's ClonalFrame2 medoid tree (<cluster>.medoid.nwk) and the states phyloAMR analysed
+    traits = []
+    for li, (scheme, ext, n) in enumerate(LINEAGES):
+        label = f"{scheme}{ext}" if ext else "PP7"
+        members = sorted(s for s in samples if lin_of[s] == li)
+        if len(members) < 10:
+            continue
+        nodes = [f"{s}:{rng.uniform(1e-5, 5e-5):.8f}" for s in members]
+        rng.shuffle(nodes)
+        while len(nodes) > 1:                      # random joins: a tree, not a biological one
+            a, b = nodes.pop(), nodes.pop()
+            nodes.append(f"({a},{b}):{rng.uniform(1e-6, 2e-5):.8f}")
+        pathlib.Path(f"{O}/phylo/{SKEY}__{label}").mkdir(parents=True, exist_ok=True)
+        pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.medoid.nwk").write_text(nodes[0] + ";\n")
+        sup_rows += [[f"{SKEY}__{label}", len(members) + i + 1, int(i == 0), 500,
+                      round(rng.uniform(0.5, 1.0), 3)] for i in range(len(members) - 1)]
+        for s in members:
+            res = any(DRUG[g] == "erythromycin" for g in carried[s])
+            traits.append([s, "erythromycin", 1 if res else 0, "predicted", "AMRFinderPlus"])
+    write(f"{O}/phylo/phyloamr_traits.tsv", ["sample", "drug", "state", "basis", "source"], traits)
+    # one cluster also has a BactDating tree: same topology, branch lengths in years, with node intervals
+    big = max(range(len(LINEAGES)), key=lambda i: sum(1 for s in samples if lin_of[s] == i))
+    scheme, ext, _ = LINEAGES[big]
+    label = f"{scheme}{ext}" if ext else "PP7"
+    src = pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.medoid.nwk")
+    if src.exists():
+        nwk = re.sub(r":([0-9.e-]+)", lambda m: f":{float(m.group(1)) * 2e5:.3f}", src.read_text().strip())
+        pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.dated.nwk").write_text(nwk + "\n")
+        # ape numbers the tips in the order the Newick text names them, and the renderer checks that the
+        # table indexes the tree (tip labels in that order, no branch running backwards), so follow it here
+        tips = re.findall(r"[(,]([^(),:]+):", nwk)
+        rows = [[f"{SKEY}__{label}", i + 1, s, 1, 2015, 2015, 2015, 0.98] for i, s in enumerate(tips)]
+        rows += [[f"{SKEY}__{label}", len(tips) + i + 1, "", 0, 2000, 1995, 2005, 1 - i / 20]
+                 for i in range(len(tips) - 1)]
+        write(f"{O}/phylo/node_dates.tsv",
+              ["cluster", "node", "label", "is_tip", "date", "lower", "upper", "support"], rows)
+        # mlesky skygrid of the same lineage (modules/phylo.nf SKYGRID)
+        ne = [[f"{SKEY}__{label}", 2000 + 1.5 * i, 20 * 1.35 ** i, 12 * 1.35 ** i, 33 * 1.35 ** i, 10, 11,
+               len(tips), 50] for i in range(11)]
+        write(f"{O}/phylo/ne.tsv",
+              ["cluster", "time", "ne", "lower", "upper", "tau", "res", "n_tips", "boot"], ne)
     # Gubbins for the two largest clusters
     hdr = ["Node", "Total SNPs", "Number of SNPs Inside Recombinations", "Number of SNPs Outside Recombinations",
            "Number of Recombination Blocks", "Bases in Recombinations Including Gaps",

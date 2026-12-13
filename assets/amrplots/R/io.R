@@ -34,7 +34,10 @@ CONTRACT_TABLES <- c(
   spn_pbp_calls = "spn_pbp/spn_pbp_calls.tsv",
   sample_lineages = "lineages/sample_lineages.tsv",
   cluster_summary = "lineages/cluster_summary.tsv",
-  phyloamr_clusters = "phylo/phyloamr_clusters.tsv")
+  phyloamr_clusters = "phylo/phyloamr_clusters.tsv",
+  phyloamr_traits = "phylo/phyloamr_traits.tsv",
+  node_support = "phylo/node_support.tsv",
+  ne = "phylo/ne.tsv")
 
 #' Find the CONTRACT tables below a directory
 #'
@@ -70,6 +73,7 @@ as_bool <- function(x) tolower(x) %in% c("true", "t", "1", "yes")
 #' Convert listed columns to numeric (silently NA for non-numbers), skipping absent columns
 #' @param df tibble; @param cols column names
 num_cols <- function(df, cols) {
+  if (is.null(df)) return(NULL)
   cols <- intersect(cols, names(df))
   dplyr::mutate(df, dplyr::across(dplyr::all_of(cols), ~ suppressWarnings(as.numeric(.x))))
 }
@@ -210,6 +214,10 @@ load_outdir <- function(outdir, fix_us_georgia = FALSE) {
     lineages = read_sample_lineages(p$sample_lineages),
     cluster_summary = read_cluster_summary(p$cluster_summary),
     phyloamr_clusters = read_phyloamr_clusters(p$phyloamr_clusters),
+    phyloamr_traits = read_tsv_chr(p$phyloamr_traits),
+    node_support = num_cols(read_tsv_chr(p$node_support) %||% NULL, c("node", "support", "n_trees")),
+    ne = num_cols(read_tsv_chr(p$ne) %||% NULL, c("time", "ne", "lower", "upper", "tau", "res", "n_tips")),
+    trees = load_trees(outdir),
     gubbins = load_gubbins(outdir))
 }
 

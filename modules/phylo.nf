@@ -10,7 +10,9 @@
 //                    storeDir: params.clonalframe_store/v<version>
 //   CLONALFRAME2     Bayesian phylogeny accounting for recombination (Didelot & Falush 2007) -> MCMC JSON
 //   CF2_SUMMARY      bin/cf2_summary.R: medoid tree (point estimate of the clonal genealogy) + rho/delta/nu/(r/m)
-//   PHYLOAMR_LIB     corHMM (CRAN, pinned) + phyloAMR (GitHub commit) in one R library; storeDir
+//   PHYLOAMR_LIB     corHMM (CRAN, pinned) + phyloAMR + BactDating + mlesky (GitHub commits) in one R
+//                    library; storeDir
+//   SKYGRID          mlesky skygrid: the effective population size of each lineage through time
 //   PHYLOAMR_TRAITS  bin/phyloamr_traits.R: per-genome resistant/susceptible states from the CONTRACT tables
 //                    (laboratory phenotype where known, else the genotype prediction; docs/MARKERS.md)
 //   PHYLOAMR         bin/run_phyloamr.R: corHMM ancestral state reconstruction per cluster x antibiotic ->
@@ -138,6 +140,7 @@ process CF2_SUMMARY {
 
     output:
     tuple val(meta), path("${meta.id}.medoid.nwk"), emit: tree
+    path "${meta.id}.node_support.tsv",             emit: support
     path "${meta.id}.cf2_params.tsv",               emit: params
 
     script:
@@ -149,6 +152,7 @@ process CF2_SUMMARY {
     stub:
     """
     echo '(a:0.1,b:0.1);' > ${meta.id}.medoid.nwk
+    printf 'cluster\\tnode\\tis_root\\tn_trees\\tsupport\\n${meta.id}\\t3\\t1\\t1\\t1\\n' > ${meta.id}.node_support.tsv
     printf 'cluster\\tparameter\\tmean\\tlower\\tupper\\tn_iterations\\tburnin\\tn_tips\\tmedoid_iteration\\n${meta.id}\\tr/m\\t1\\t0.5\\t2\\t1\\t0.5\\t2\\t1\\n' > ${meta.id}.cf2_params.tsv
     """
 }
@@ -156,7 +160,9 @@ process CF2_SUMMARY {
 process PHYLOAMR_LIB {
     tag "phyloAMR ${params.phyloamr_version}"
     label 'internet'
-    storeDir { "${params.phyloamr_store}/${workflow.stubRun ? 'stub/' : ''}${params.phyloamr_version}_corHMM${params.corhmm_version}" }
+    storeDir { "${params.phyloamr_store}/${workflow.stubRun ? 'stub/' : ''}${params.phyloamr_version}_corHMM${params.corhmm_version}_BactDating${params.bactdating_version.take(7)}_mlesky${params.mlesky_version.take(7)}" }
+    // BactDating has compiled code, so this library needs a C++ toolchain to build it
+    conda 'conda-forge::cxx-compiler conda-forge::r-rcpp conda-forge::r-coda'
 
     output:
     path 'phyloamr_lib', emit: lib
@@ -173,9 +179,18 @@ process PHYLOAMR_LIB {
                                dependencies = FALSE, type = "source")
       remotes::install_github("kylegontjes/phyloAMR", ref = "${params.phyloamr_version}", lib = lib,
                               upgrade = "never", dependencies = FALSE, build_vignettes = FALSE)
-      suppressPackageStartupMessages(library(phyloAMR))
+      # BactDating (Didelot et al. 2018): the calendar-time axis and its credible intervals
+      remotes::install_github("xavierdidelot/BactDating", ref = "${params.bactdating_version}", lib = lib,
+                              upgrade = "never", dependencies = FALSE, build_vignettes = FALSE)
+      # mlesky (Volz & Didelot 2020): the effective population size through time of each lineage
+      remotes::install_github("emvolz-phylodynamics/mlesky", ref = "${params.mlesky_version}", lib = lib,
+                              upgrade = "never", dependencies = FALSE, build_vignettes = FALSE)
+      suppressPackageStartupMessages({ library(phyloAMR); library(BactDating); library(mlesky) })
       writeLines(c(paste0("phyloAMR\\t${params.phyloamr_version}\\t", packageVersion("phyloAMR")),
-                   paste0("corHMM\\tCRAN\\t", packageVersion("corHMM"))), file.path(lib, "provenance.tsv"))'
+                   paste0("corHMM\\tCRAN\\t", packageVersion("corHMM")),
+                   paste0("BactDating\\t${params.bactdating_version}\\t", packageVersion("BactDating")),
+                   paste0("mlesky\\t${params.mlesky_version}\\t", packageVersion("mlesky"))),
+                 file.path(lib, "provenance.tsv"))'
     """
 
     stub:
@@ -253,6 +268,84 @@ process PHYLOAMR {
     printf 'cluster\\tdrug\\tpresent\\tsingletons\\tclusters\\n${meta.id}\\tpenicillin\\t1\\t1\\t0\\n' > ${meta.id}.phyloamr_cluster_stats.tsv
     printf 'cluster\\tdrug\\tparent\\tchild\\tparent_value\\tchild_value\\n${meta.id}\\tpenicillin\\t3\\t1\\t0\\t1\\n' > ${meta.id}.phyloamr_states.tsv
     echo stub > ${meta.id}.phyloamr.log
+    """
+}
+
+process BACTDATE {
+    tag "${meta.id}"
+    label 'process_single'
+    memory { 4.GB * task.attempt }
+    time   { task.attempt * 4.h }
+    errorStrategy { task.attempt <= 2 ? 'retry' : 'ignore' }
+    maxRetries 2
+    publishDir path: { "${params.outdir}/phylo/${meta.id}" }, mode: params.publish_mode
+
+    input:
+    tuple val(meta), path(tree), path(aln)
+    path metadata
+    path lib
+
+    output:
+    tuple val(meta), path("${meta.id}.dated.nwk"), emit: tree,  optional: true
+    tuple val(meta), path("${meta.id}.node_dates.tsv"), emit: nodes, optional: true
+    path "${meta.id}.dating.tsv",                  emit: params, optional: true
+    path "${meta.id}.dating.log",                  emit: log
+
+    script:
+    def seed = params.dating_seed ?: params.sample_seed
+    """
+    R_LIBS_SITE="\$PWD/${lib}"
+    export R_LIBS_SITE
+    date_tree.R --tree ${tree} --alignment ${aln} --metadata ${metadata} --cluster ${meta.id} \\
+        --stem ${meta.id} --iterations ${params.dating_iterations} --model ${params.dating_model} \\
+        --min-dates ${params.dating_min_dates} --seed ${seed} \\
+        2> ${meta.id}.dating.log || { cat ${meta.id}.dating.log >&2; exit 1; }
+    cat ${meta.id}.dating.log >&2
+    """
+
+    stub:
+    """
+    printf '(a:1,b:1);\\n' > ${meta.id}.dated.nwk
+    printf 'cluster\\tnode\\tlabel\\tis_tip\\tdate\\tlower\\tupper\\n${meta.id}\\t1\\ta\\t1\\t2020\\t2020\\t2020\\n' > ${meta.id}.node_dates.tsv
+    printf 'cluster\\tparameter\\tvalue\\n${meta.id}\\troot_date\\t2019\\n' > ${meta.id}.dating.tsv
+    echo stub > ${meta.id}.dating.log
+    """
+}
+
+process SKYGRID {
+    tag "${meta.id}"
+    label 'process_single'
+    cpus   { Math.min(4, params.max_cpus as int) }
+    memory { 4.GB * task.attempt }
+    time   { task.attempt * 4.h }
+    errorStrategy { task.attempt <= 2 ? 'retry' : 'ignore' }
+    maxRetries 2
+    publishDir path: { "${params.outdir}/phylo/${meta.id}" }, mode: params.publish_mode
+
+    input:
+    tuple val(meta), path(tree), path(dates)
+    path lib
+
+    output:
+    path "${meta.id}.ne.tsv", emit: ne, optional: true
+    path "${meta.id}.ne.log", emit: log
+
+    script:
+    def seed = params.dating_seed ?: params.sample_seed
+    """
+    R_LIBS_SITE="\$PWD/${lib}"
+    export R_LIBS_SITE
+    ne_history.R --tree ${tree} --dates ${dates} --cluster ${meta.id} --stem ${meta.id} \\
+        --res ${params.ne_res} --tau ${params.ne_tau} --boot ${params.ne_boot} \\
+        --min-tips ${params.ne_min_tips} --ncpu ${task.cpus} --seed ${seed} \\
+        2> ${meta.id}.ne.log || { cat ${meta.id}.ne.log >&2; exit 1; }
+    cat ${meta.id}.ne.log >&2
+    """
+
+    stub:
+    """
+    printf 'cluster\\ttime\\tne\\tlower\\tupper\\ttau\\tres\\tn_tips\\tboot\\n${meta.id}\\t2020\\t10\\t5\\t20\\t1\\t5\\t20\\t0\\n' > ${meta.id}.ne.tsv
+    echo stub > ${meta.id}.ne.log
     """
 }
 

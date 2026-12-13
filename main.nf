@@ -30,7 +30,9 @@ include { SKA_ALIGN; GUBBINS }                                                  
 include { SKA_ALIGN as PHYLO_ALIGN }                                                   from './modules/gubbins'
 include { PHYLO_SUBSAMPLE; CF2_BUILD; CLONALFRAME2; CF2_SUMMARY; PHYLOAMR_LIB; PHYLOAMR_TRAITS; PHYLOAMR
           COLLATE_PHYLO as COLLATE_TRANSITIONS; COLLATE_PHYLO as COLLATE_PHYLO_CLUSTERS
-          COLLATE_PHYLO as COLLATE_CLUSTER_STATS; COLLATE_PHYLO as COLLATE_CF2_PARAMS }  from './modules/phylo'
+          COLLATE_PHYLO as COLLATE_CLUSTER_STATS; COLLATE_PHYLO as COLLATE_CF2_PARAMS
+          BACTDATE; COLLATE_PHYLO as COLLATE_NODE_DATES; COLLATE_PHYLO as COLLATE_DATING
+          COLLATE_PHYLO as COLLATE_SUPPORT; SKYGRID; COLLATE_PHYLO as COLLATE_NE }         from './modules/phylo'
 include { PANGWES_BUILD; CUTTLEFISH; GFA_PARSER; PANGWES_WEIGHTS; SPYDRPICK; UNITIG_DISTANCE; PANGWES_PLOT; PANGWES_PAIRS } from './modules/pangwes'
 
 // must match species_key() in bin/qc_summary.py
@@ -236,8 +238,28 @@ workflow {
             COLLATE_PHYLO_CLUSTERS(PHYLOAMR.out.clusters.collect(sort: true), 'phyloamr_clusters.tsv')
             COLLATE_CLUSTER_STATS(PHYLOAMR.out.cluster_stats.collect(sort: true), 'phyloamr_cluster_stats.tsv')
             COLLATE_CF2_PARAMS(CF2_SUMMARY.out.params.collect(sort: true), 'cf2_params.tsv')
-            ch_phylo_out = COLLATE_TRANSITIONS.out.table.mix(COLLATE_PHYLO_CLUSTERS.out.table,
-                COLLATE_CLUSTER_STATS.out.table, COLLATE_CF2_PARAMS.out.table, PHYLOAMR_TRAITS.out.summary)
+            COLLATE_SUPPORT(CF2_SUMMARY.out.support.collect(sort: true), 'node_support.tsv')
+            // BactDating: the same trees on a calendar-time axis, with a credible interval per node
+            ch_dated = channel.empty()
+            if (params.run_dating) {
+                BACTDATE(CF2_SUMMARY.out.tree.join(PHYLO_ALIGN.out.aln), ch_meta.filter { f -> f }.first(),
+                         PHYLOAMR_LIB.out.lib)
+                COLLATE_NODE_DATES(BACTDATE.out.nodes.map { _m, f -> f }.collect(sort: true), 'node_dates.tsv')
+                COLLATE_DATING(BACTDATE.out.params.collect(sort: true), 'dating.tsv')
+                ch_dated = BACTDATE.out.tree.map { _m, t -> t }
+                    .mix(COLLATE_NODE_DATES.out.table, COLLATE_DATING.out.table)
+                // mlesky: Ne through time for each lineage, off the same dated tree
+                if (params.run_ne) {
+                    SKYGRID(BACTDATE.out.tree.join(BACTDATE.out.nodes), PHYLOAMR_LIB.out.lib)
+                    COLLATE_NE(SKYGRID.out.ne.collect(sort: true), 'ne.tsv')
+                    ch_dated = ch_dated.mix(COLLATE_NE.out.table)
+                }
+            }
+            // the medoid trees travel to the report too (lineage_dynamics tree panel, assets/amrplots/R/tree.R)
+            ch_phylo_out = CF2_SUMMARY.out.tree.map { _m, t -> t }.mix(ch_dated, COLLATE_TRANSITIONS.out.table,
+                COLLATE_PHYLO_CLUSTERS.out.table,
+                COLLATE_CLUSTER_STATS.out.table, COLLATE_CF2_PARAMS.out.table, COLLATE_SUPPORT.out.table,
+                PHYLOAMR_TRAITS.out.summary, PHYLOAMR_TRAITS.out.traits)
         }
     }
 

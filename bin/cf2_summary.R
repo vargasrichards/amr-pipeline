@@ -38,7 +38,24 @@ if (inherits(trees, "phylo")) trees <- structure(list(trees), class = "multiPhyl
 d <- if (opt$metric == "wRF") phangorn::wRF.dist(trees, rooted = FALSE) else phangorn::KF.dist(trees, rooted = FALSE)
 med <- if (length(trees) > 1) which.min(colSums(as.matrix(d))) else 1L
 tree <- trees[[med]]
+
+# Node support = clade posterior probability: the proportion of post-burn-in trees containing each clade of
+# the medoid tree (ape::prop.clades on the unrooted splits). This is the support the MCMC actually provides;
+# a bootstrap would resample an alignment the point estimate was not built from. Written as the tree's node
+# labels, so <stem>.medoid.nwk carries them, and as a table (node = ape node index: tips first, then nodes).
+n_tip <- length(tree$tip.label)
+sup <- rep(NA_real_, tree$Nnode)
+if (length(trees) > 1) {
+  pc <- tryCatch(ape::prop.clades(tree, trees, rooted = FALSE), error = function(e) {
+    message("support: ", conditionMessage(e)); NULL })
+  if (!is.null(pc)) sup <- pc / length(trees)
+}
+tree$node.label <- ifelse(is.na(sup), "", formatC(sup, format = "f", digits = 3))
 ape::write.tree(tree, file = paste0(opt$stem, ".medoid.nwk"))
+write.table(data.frame(cluster = opt$cluster, node = n_tip + seq_len(tree$Nnode),
+                       is_root = as.integer(seq_len(tree$Nnode) == 1L),
+                       n_trees = length(trees), support = round(sup, 4), stringsAsFactors = FALSE),
+            paste0(opt$stem, ".node_support.tsv"), sep = "\t", quote = FALSE, row.names = FALSE, na = "")
 
 ci <- function(v) {
   v <- sort(v[is.finite(v)])

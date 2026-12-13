@@ -216,6 +216,47 @@ class Selection(unittest.TestCase):
         da.select_candidates(c, include_suppressed=True)
         self.assertEqual(sum(x["selected"] == "true" for x in c), 41)
 
+    def dated_pool(self):
+        """The selection pool with a collection year: GCA_...i was collected in 2024 - (i % 25)."""
+        out = self.pool()
+        for i, c in enumerate(out):
+            c["collection_year"] = str(2024 - (i % 25))
+            c["sample_project"] = f"PRJ{i % 4}"
+        return out
+
+    def test_oldest_quota(self):
+        pool = self.dated_pool()
+        self.assertEqual(da.oldest_quota(0.0, pool, 100), 0)
+        self.assertEqual(da.oldest_quota(0.1, pool, 100), 5)          # min(cap, pool) = 42 -> ceil(4.2)
+        self.assertEqual(da.oldest_quota(0.25, pool, 20), 5)
+        self.assertEqual(da.oldest_quota(0.1, pool, 0), 0)            # no cap: nothing is dropped
+        self.assertEqual(da.oldest_quota(0.5, pool, 0, project_max=2), 4)   # 2 per project x 4 projects
+
+    def test_oldest_reserved(self):
+        c = self.dated_pool()
+        da.select_candidates(c, max_genomes=12, seed=1, oldest_frac=0.25)
+        sel = [x for x in c if x["selected"] == "true"]
+        self.assertEqual(len(sel), 12)                                # the reservation comes out of the cap
+        years = sorted(int(x["collection_year"]) for x in sel)
+        self.assertEqual(years[:3], [2000, 2001, 2002])               # the oldest are always in
+        plain = self.dated_pool()
+        da.select_candidates(plain, max_genomes=12, seed=1)
+        self.assertNotEqual(sorted(x["accession"] for x in sel),
+                            sorted(x["accession"] for x in plain if x["selected"] == "true"))
+
+    def test_oldest_needs_a_year(self):
+        a, b = self.pool(), self.pool()                               # no collection_year anywhere
+        da.select_candidates(a, max_genomes=12, seed=1, oldest_frac=0.5)
+        da.select_candidates(b, max_genomes=12, seed=1)
+        self.assertEqual([x["accession"] for x in a if x["selected"] == "true"],
+                         [x["accession"] for x in b if x["selected"] == "true"])
+
+    def test_oldest_survives_the_project_cap(self):
+        c = self.dated_pool()
+        da.select_candidates(c, max_genomes=12, seed=1, project_max=2, oldest_frac=0.25)
+        sel = [x for x in c if x["selected"] == "true"]
+        self.assertEqual(sorted(int(x["collection_year"]) for x in sel)[:3], [2000, 2001, 2002])
+
     def test_seeded_stratified_cap(self):
         a, b, d = self.pool(), self.pool(), self.pool()
         da.select_candidates(a, max_genomes=12, seed=1)

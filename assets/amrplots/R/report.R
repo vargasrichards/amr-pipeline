@@ -11,7 +11,7 @@ report_defaults <- function() list(
   min_completeness = 90, max_contamination = 5,
   area_group = "lineage", area_location = "", area_palette = "Sunset2", area_top = 10,
   time_drugs = NULL, time_min_n = 3, time_max_drugs = 4, muller_drug = "", muller_location = "",
-  muller_bin_years = 0)
+  muller_bin_years = 0, tree_cluster = "", tree_top = 6, tree_min_tips = 10)
 
 #' New report context (records written figures and tables for the index)
 #' @param report_dir output directory
@@ -236,14 +236,39 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
   mb <- if (!is.null(o$muller_bin_years) && o$muller_bin_years > 0) o$muller_bin_years else max(o$bin_years, 5)
   mt <- muller_tables(d$phyloamr_clusters, d$lineages, meta, o$muller_drug, mb, o$min_year,
                       o$muller_location, o$area_top)
-  emit_figure(ctx, "lineage_dynamics", plot_lineage_dynamics(comp, rot, mt, o$area_group, o$area_palette, ab),
-              7.2, function(p) 2.7 * n_panels(p),
-              sprintf("Dynamics of %s: %% of isolates per %s and collection-year bin; %% R or I through time per group (cells with >= %d isolates, groups present in >= 2 bins) and over all isolates; with --run_phylo, a Muller plot of the %s clades phyloAMR reconstructed inside each lineage (phylogenetic clusters numbered per lineage, singletons pooled as emergences; %d-year bins over the phylo-subsampled genomes of %s).",
+  tc <- dynamics_tree_cluster(mt, d$trees, o$tree_cluster)
+  tt <- dynamics_tree(d$trees, tc)
+  emit_figure(ctx, "lineage_dynamics",
+              plot_lineage_dynamics(comp, rot, mt, o$area_group, o$area_palette, ab,
+                                    tt$tree, d$phyloamr_traits, tc, tt$dates),
+              7.2, function(p) 2.7 * n_panels(p) + 0.035 * max(0, (if (is.null(tt$tree)) 0 else length(tt$tree$tip.label)) - 25),
+              sprintf("Dynamics of %s: %% of isolates per %s and collection-year bin; %% R or I through time per group (cells with >= %d isolates, groups present in >= 2 bins) and over all isolates; with --run_phylo, a Muller plot of the %s clades phyloAMR reconstructed inside each lineage (phylogenetic clusters numbered per lineage, singletons pooled as emergences; %d-year bins over the phylo-subsampled genomes of %s), and %s's clonal genealogy (%s) with each tip's state (lab phenotype where known, else predicted) and its gain event, ladderized, with the ClonalFrame2 clade posterior support (%%) printed at each node.",
                       if (has_rows(comp)) comp$location[1] else "the busiest location",
                       tolower(unname(COMPOSITION_GROUPS[o$area_group])), o$time_min_n,
                       if (!is.null(mt)) mt$drug else "resistance", mb,
-                      if (nzchar(o$muller_location %||% "")) o$muller_location else "every location"))
+                      if (nzchar(o$muller_location %||% "")) o$muller_location else "every location",
+                      if (is.na(tc)) "no lineage" else cluster_label(tc),
+                      if (has_rows(tt$dates)) "BactDating calendar axis, 95% credible interval per node" else
+                        "ClonalFrame2, substitutions per site"))
   emit_table(ctx, "resistance_over_time", rot, "Per location x antibiotic x group x year bin: isolates, isolates R or I and %.")
+  emit_figure(ctx, "lineage_trees",
+              plot_lineage_trees(d$trees, d$phyloamr_traits, mt$ids, mt$drug,
+                                 if (is.null(mt)) NULL else muller_colours(mt, o$area_palette), o$tree_top,
+                                 o$tree_min_tips),
+              7.2, function(p) 0.9 * n_panels(p) + 0.045 * sum(vapply(tree_clusters(d$trees, o$tree_top, o$tree_min_tips),
+                    function(c) length((d$trees$dated[[c]] %||% d$trees$medoid[[c]])$tip.label), 0L)),
+              sprintf("Clonal genealogy of the %d largest lineages with a tree (>= %d genomes): %s, tips coloured by the state phyloAMR analysed and marked with their gain event, the ClonalFrame2 clade posterior support (%%) printed at each node.",
+                      length(tree_clusters(d$trees, o$tree_top, o$tree_min_tips)), o$tree_min_tips,
+                      if (length(d$trees$dated)) "BactDating calendar axis with 95% credible intervals" else
+                        "ClonalFrame2, substitutions per site"))
+  emit_figure(ctx, "ne_history",
+              plot_ne_history(d$ne, if (is.null(mt)) NULL else muller_colours(mt, o$area_palette),
+                              palette = o$area_palette),
+              7.2, 2.8,
+              "Effective population size of each lineage through time (mlesky skygrid on the BactDating tree; log axis, band = parametric bootstrap 95% interval).")
+  emit_table(ctx, "ne", d$ne, "Per lineage x skygrid point: effective population size with its bootstrap interval.")
+  emit_table(ctx, "node_support", d$node_support,
+             "Per lineage x tree node: clade posterior support (proportion of post-burn-in ClonalFrame2 trees holding the clade).")
   emit_table(ctx, "muller_populations", if (!is.null(mt)) dplyr::mutate(mt$pop, drug = mt$drug) else NULL,
              "Per year bin x Muller identity (lineage background, spread clade or pooled emergences): isolates on the phyloAMR trees.")
   rs <- recombination_summary(d$gubbins, d$cluster_summary)
