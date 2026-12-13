@@ -113,17 +113,32 @@ def download(url, out, threads, expected=None):
 
 
 def extract(archive, into, threads):
+    """Unpack a published database archive, using a parallel decompressor when one is installed.
+
+    The decompressor is piped into tar rather than passed with tar's -I: that option is GNU-only, and the tar on
+    macOS/BSD reads it as an inclusion pattern.
+    """
     os.makedirs(into, exist_ok=True)
     tool = None
     if archive.endswith((".tar.gz", ".tgz")) and shutil.which("pigz"):
-        tool = f"pigz -dc -p {threads}"
+        tool = ["pigz", "-dc", "-p", str(threads)]
     elif archive.endswith(".tar.bz2") and shutil.which("lbzip2"):
-        tool = f"lbzip2 -dc -n {threads}"
+        tool = ["lbzip2", "-dc", "-n", str(threads)]
     if shutil.which("tar"):
-        cmd = ["tar", "--no-same-owner", "-xf", archive, "-C", into] if tool is None else \
-            ["tar", "--no-same-owner", "-I", tool, "-xf", archive, "-C", into]
-        log(" ".join(cmd))
-        subprocess.run(cmd, check=True)
+        if tool is None:
+            cmd = ["tar", "--no-same-owner", "-xf", archive, "-C", into]
+            log(" ".join(cmd))
+            subprocess.run(cmd, check=True)
+            return
+        log(" ".join(tool) + f" {archive} | tar --no-same-owner -xf - -C {into}")
+        with open(archive, "rb") as fh:
+            dec = subprocess.Popen(tool, stdin=fh, stdout=subprocess.PIPE)
+            try:
+                subprocess.run(["tar", "--no-same-owner", "-xf", "-", "-C", into], stdin=dec.stdout, check=True)
+            finally:
+                dec.stdout.close()
+                if dec.wait() != 0:
+                    raise subprocess.CalledProcessError(dec.returncode, tool)
     else:
         with tarfile.open(archive) as tf:
             tf.extractall(into)  # noqa: S202 - trusted published archive
