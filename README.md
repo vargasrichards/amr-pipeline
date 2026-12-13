@@ -38,200 +38,212 @@ Optional branches (funcscan, PopPUNK, Gubbins, PAN-GWES) are shown but are off b
 <!-- dag:start -->
 ```mermaid
 flowchart TB
-    p0(["CF2_BUILD"])
-    p1(["CF2_SUMMARY"])
-    p2(["CLONALFRAME2"])
-    p3(["COLLATE_CF2_PARAMS"])
-    p4(["COLLATE_CLUSTER_STATS"])
-    p5(["COLLATE_PHYLO_CLUSTERS"])
-    p6(["COLLATE_TRANSITIONS"])
-    p7(["CUTTLEFISH"])
-    p8(["DISCOVER"])
-    p9(["FETCH_DOWNLOAD"])
-    p10(["FETCH_MERGE"])
-    p11(["FETCH_METADATA"])
-    p12(["FETCH_PREPARE"])
-    p13(["FETCH_RESOLVE"])
-    p14(["FUNCSCAN"])
-    p15(["GFA_PARSER"])
-    p16(["GUBBINS"])
-    p17(["MAKE_CLUSTERS"])
-    p18(["PANGWES_BUILD"])
-    p19(["PANGWES_PAIRS"])
-    p20(["PANGWES_PLOT"])
-    p21(["PANGWES_WEIGHTS"])
-    p22(["PHYLOAMR"])
-    p23(["PHYLOAMR_LIB"])
-    p24(["PHYLOAMR_TRAITS"])
-    p25(["PHYLO_ALIGN"])
-    p26(["PHYLO_SUBSAMPLE"])
-    p27(["POPPUNK_ASSIGN"])
-    p28(["POPPUNK_DB"])
-    p29(["POPPUNK_DENOVO"])
-    p30(["REPORT"])
-    p31(["SKA_ALIGN"])
-    p32(["SPYDRPICK"])
-    p33(["UNITIG_DISTANCE"])
+    p0(["BACTDATE"])
+    p1(["CF2_BUILD"])
+    p2(["CF2_SUMMARY"])
+    p3(["CLONALFRAME2"])
+    p4(["COLLATE_CF2_PARAMS"])
+    p5(["COLLATE_CLUSTER_STATS"])
+    p6(["COLLATE_DATING"])
+    p7(["COLLATE_NODE_DATES"])
+    p8(["COLLATE_PHYLO_CLUSTERS"])
+    p9(["COLLATE_TRANSITIONS"])
+    p10(["CUTTLEFISH"])
+    p11(["DISCOVER"])
+    p12(["FETCH_DOWNLOAD"])
+    p13(["FETCH_MERGE"])
+    p14(["FETCH_METADATA"])
+    p15(["FETCH_PREPARE"])
+    p16(["FETCH_RESOLVE"])
+    p17(["FUNCSCAN"])
+    p18(["GFA_PARSER"])
+    p19(["GUBBINS"])
+    p20(["MAKE_CLUSTERS"])
+    p21(["PANGWES_BUILD"])
+    p22(["PANGWES_PAIRS"])
+    p23(["PANGWES_PLOT"])
+    p24(["PANGWES_WEIGHTS"])
+    p25(["PHYLOAMR"])
+    p26(["PHYLOAMR_LIB"])
+    p27(["PHYLOAMR_TRAITS"])
+    p28(["PHYLO_ALIGN"])
+    p29(["PHYLO_SUBSAMPLE"])
+    p30(["POPPUNK_ASSIGN"])
+    p31(["POPPUNK_DB"])
+    p32(["POPPUNK_DENOVO"])
+    p33(["REPORT"])
+    p34(["SKA_ALIGN"])
+    p35(["SPYDRPICK"])
+    p36(["UNITIG_DISTANCE"])
     subgraph ANNOTATION
-    p34(["AMRFINDER_ORGANISM"])
-    p35(["AMRFINDER_UPDATE"])
-    p36(["AMRRULES"])
-    p37(["AMRRULES_DB"])
-    p38(["AMR_LOCATIONS"])
-    p39(["CARD_DOWNLOAD"])
-    p40(["COLLATE_AMRFINDER"])
-    p41(["COLLATE_GENOMAD"])
-    p42(["COLLATE_RGI"])
-    p43(["COLLATE_SPN_PBP"])
-    p44(["COMPARE_TOOLS"])
-    p45(["GENOMAD"])
-    p46(["GENOMAD_DB"])
-    p47(["MGE_CLUSTER_SUMMARY"])
-    p48(["MGE_SEQUENCES"])
-    p49(["RGI_DB"])
-    p50(["RGI_MAIN"])
-    p51(["SPN_PBP"])
-    p52(["SPN_PBP_DB"])
-    p53(["VCLUST"])
+    p37(["AMRFINDER_ORGANISM"])
+    p38(["AMRFINDER_UPDATE"])
+    p39(["AMRRULES"])
+    p40(["AMRRULES_DB"])
+    p41(["AMR_LOCATIONS"])
+    p42(["CARD_DOWNLOAD"])
+    p43(["COLLATE_AMRFINDER"])
+    p44(["COLLATE_GENOMAD"])
+    p45(["COLLATE_RGI"])
+    p46(["COLLATE_SPN_PBP"])
+    p47(["COMPARE_TOOLS"])
+    p48(["GENOMAD"])
+    p49(["GENOMAD_DB"])
+    p50(["MGE_CLUSTER_SUMMARY"])
+    p51(["MGE_SEQUENCES"])
+    p52(["RGI_DB"])
+    p53(["RGI_MAIN"])
+    p54(["SPN_PBP"])
+    p55(["SPN_PBP_DB"])
+    p56(["VCLUST"])
     end
     subgraph GENOME_QC
-    p54(["CHECKM2_DATABASE"])
-    p55(["CHECKM2_PREDICT"])
-    p56(["QC_CHECKM2_TODO"])
-    p57(["QC_SUMMARY"])
-    p58(["SEQKIT_STATS"])
+    p57(["CHECKM2_DATABASE"])
+    p58(["CHECKM2_PREDICT"])
+    p59(["QC_CHECKM2_TODO"])
+    p60(["QC_SUMMARY"])
+    p61(["SEQKIT_STATS"])
     end
-    p0 --> p2
-    p1 --> p22
+    p0 --> p33
+    p0 --> p6
+    p0 --> p7
     p1 --> p3
-    p1 --> p30
-    p10 --> p14
-    p10 --> p25
-    p10 --> p27
-    p10 --> p28
-    p10 --> p29
-    p10 --> p31
-    p10 --> p34
-    p10 --> p45
-    p10 --> p50
-    p10 --> p51
-    p10 --> p52
-    p10 --> p55
-    p10 --> p56
-    p10 --> p57
-    p10 --> p58
-    p10 --> p7
-    p11 --> p24
-    p11 --> p30
-    p11 --> p56
-    p11 --> p57
-    p12 --> p10
-    p12 --> p9
+    p10 --> p18
+    p11 --> p16
+    p11 --> p29
+    p11 --> p33
+    p11 --> p59
+    p11 --> p60
+    p12 --> p13
     p13 --> p10
-    p13 --> p11
-    p13 --> p12
-    p15 --> p19
-    p15 --> p21
-    p15 --> p32
-    p15 --> p33
-    p16 --> p30
-    p17 --> p21
-    p17 --> p26
-    p17 --> p30
-    p17 --> p31
-    p18 --> p15
-    p18 --> p20
-    p18 --> p33
-    p2 --> p1
-    p21 --> p32
-    p22 --> p4
-    p22 --> p5
-    p22 --> p6
-    p23 --> p22
-    p24 --> p22
-    p24 --> p30
-    p25 --> p2
+    p13 --> p17
+    p13 --> p28
+    p13 --> p30
+    p13 --> p31
+    p13 --> p32
+    p13 --> p34
+    p13 --> p37
+    p13 --> p48
+    p13 --> p53
+    p13 --> p54
+    p13 --> p55
+    p13 --> p58
+    p13 --> p59
+    p13 --> p60
+    p13 --> p61
+    p14 --> p0
+    p14 --> p27
+    p14 --> p33
+    p14 --> p59
+    p14 --> p60
+    p15 --> p12
+    p15 --> p13
+    p16 --> p13
+    p16 --> p14
+    p16 --> p15
+    p18 --> p22
+    p18 --> p24
+    p18 --> p35
+    p18 --> p36
+    p19 --> p33
+    p2 --> p0
+    p2 --> p25
+    p2 --> p33
+    p2 --> p4
+    p20 --> p24
+    p20 --> p29
+    p20 --> p33
+    p20 --> p34
+    p21 --> p18
+    p21 --> p23
+    p21 --> p36
+    p24 --> p35
+    p25 --> p5
+    p25 --> p8
+    p25 --> p9
+    p26 --> p0
     p26 --> p25
-    p27 --> p17
-    p28 --> p27
-    p29 --> p17
-    p3 --> p30
-    p31 --> p16
-    p32 --> p33
-    p33 --> p19
-    p33 --> p20
-    p34 --> p36
-    p34 --> p40
-    p35 --> p34
-    p35 --> p37
-    p36 --> p24
-    p36 --> p30
-    p36 --> p40
-    p37 --> p36
-    p38 --> p30
-    p38 --> p47
-    p39 --> p49
-    p4 --> p30
-    p40 --> p24
-    p40 --> p30
-    p40 --> p38
-    p40 --> p44
-    p41 --> p30
-    p41 --> p38
-    p41 --> p47
-    p41 --> p48
-    p42 --> p24
-    p42 --> p30
-    p42 --> p38
-    p42 --> p44
-    p43 --> p24
-    p43 --> p30
-    p44 --> p30
+    p27 --> p25
+    p27 --> p33
+    p28 --> p0
+    p28 --> p3
+    p29 --> p28
+    p3 --> p2
+    p30 --> p20
+    p31 --> p30
+    p32 --> p20
+    p34 --> p19
+    p35 --> p36
+    p36 --> p22
+    p36 --> p23
+    p37 --> p39
+    p37 --> p43
+    p38 --> p37
+    p38 --> p40
+    p39 --> p27
+    p39 --> p33
+    p39 --> p43
+    p4 --> p33
+    p40 --> p39
+    p41 --> p33
+    p41 --> p50
+    p42 --> p52
+    p43 --> p27
+    p43 --> p33
+    p43 --> p41
+    p43 --> p47
+    p44 --> p33
+    p44 --> p41
+    p44 --> p50
+    p44 --> p51
+    p45 --> p27
+    p45 --> p33
     p45 --> p41
-    p45 --> p48
-    p46 --> p45
-    p47 --> p30
-    p48 --> p47
-    p48 --> p53
-    p49 --> p42
-    p49 --> p50
-    p5 --> p30
-    p50 --> p42
-    p51 --> p43
-    p52 --> p43
-    p52 --> p51
-    p53 --> p47
-    p54 --> p55
-    p55 --> p57
-    p56 --> p54
-    p56 --> p55
-    p57 --> p14
-    p57 --> p17
-    p57 --> p24
-    p57 --> p25
-    p57 --> p27
-    p57 --> p28
-    p57 --> p29
-    p57 --> p30
-    p57 --> p31
-    p57 --> p34
-    p57 --> p40
-    p57 --> p41
-    p57 --> p42
-    p57 --> p45
-    p57 --> p50
-    p57 --> p51
-    p57 --> p52
-    p57 --> p7
-    p58 --> p57
-    p6 --> p30
-    p7 --> p15
-    p8 --> p13
-    p8 --> p26
-    p8 --> p30
-    p8 --> p56
-    p8 --> p57
-    p9 --> p10
+    p45 --> p47
+    p46 --> p27
+    p46 --> p33
+    p47 --> p33
+    p48 --> p44
+    p48 --> p51
+    p49 --> p48
+    p5 --> p33
+    p50 --> p33
+    p51 --> p50
+    p51 --> p56
+    p52 --> p45
+    p52 --> p53
+    p53 --> p45
+    p54 --> p46
+    p55 --> p46
+    p55 --> p54
+    p56 --> p50
+    p57 --> p58
+    p58 --> p60
+    p59 --> p57
+    p59 --> p58
+    p6 --> p33
+    p60 --> p10
+    p60 --> p17
+    p60 --> p20
+    p60 --> p27
+    p60 --> p28
+    p60 --> p30
+    p60 --> p31
+    p60 --> p32
+    p60 --> p33
+    p60 --> p34
+    p60 --> p37
+    p60 --> p43
+    p60 --> p44
+    p60 --> p45
+    p60 --> p48
+    p60 --> p53
+    p60 --> p54
+    p60 --> p55
+    p61 --> p60
+    p7 --> p33
+    p8 --> p33
+    p9 --> p33
 ```
 <!-- dag:end -->
 
@@ -404,7 +416,7 @@ are mostly linkage.
 |---|---|
 | target | `species` / `taxon` / `accessions` / `resolution`, `outdir`, `genome_store` |
 | selection | `sources` (ncbi,bvbrc), `min_tier`, `include_unassessed`, `allow_atypical`, `max_genomes`, `sample_seed`, tier thresholds (`high_*`, `min_completeness`, `max_contamination`, `max_contigs`, `min_n50`) |
-| phylogeny + phyloAMR | `run_phylo` (needs `run_poppunk`), `phylo_max_genomes`, `phylo_min_genomes`, `phylo_by_project`, `clonalframe_version/_iterations/_burnin/_seed/_args`, `phyloamr_version`, `corhmm_version`, `phyloamr_model`, `phyloamr_node_states`, `phyloamr_min_tips/_min_state`, `phylo_trait_source`, `phylo_intermediate`, `phylo_drugs` |
+| phylogeny + phyloAMR | `run_phylo` (needs `run_poppunk`), `run_dating`, `bactdating_version`, `dating_iterations`, `dating_model`, `dating_min_dates`, `dating_seed`, `phylo_max_genomes`, `phylo_min_genomes`, `phylo_by_project`, `clonalframe_version/_iterations/_burnin/_seed/_args`, `phyloamr_version`, `corhmm_version`, `phyloamr_model`, `phyloamr_node_states`, `phyloamr_min_tips/_min_state`, `phylo_trait_source`, `phylo_intermediate`, `phylo_drugs` |
 | report figures | `report_area_group` (lineage / mlst / serotype), `report_area_location`, `report_area_palette` (PNWColors), `report_area_top`; lineage_dynamics: `report_time_drugs`, `report_time_min_n`, `report_time_max_drugs`, `report_muller_drug`, `report_muller_location`, `report_muller_bin_years`, `report_tree_cluster` |
 | sampling bias | `project_max_genomes` (cap per sample project), `project_balance` (equal share of `max_genomes` per project), `resolve_run_studies` (ENA lookup of the study behind Pathogen Detection re-assemblies), `assembly_only_projects`; see docs/CONTRACT.md "Sample projects" |
 | QC | `checkm2_mode`, `checkm2_db`, `allow_missing_checkm`, `skani_reference`, `skani_min_ani`, `skani_min_af`, `length_tolerance`, `gc_tolerance`, `max_n_fraction`, `qc_batch_size` |
@@ -438,7 +450,7 @@ are mostly linkage.
 - `report/`: `figures/*.png|pdf`, `tables/*.tsv`, `report_index.md`. Includes isolates per stage and S/R calls
   (`isolates_resistance`), MGEs across all genomes (`mge_genomes`) and, when run, PopPUNK lineages (`lineages`),
   composition and resistance through time at one location (`composition_area`, `lineage_dynamics` - the latter
-  with the lineage's ClonalFrame2 tree and a ggmuller Muller plot of the phyloAMR resistance clades when `run_phylo` is on) and Gubbins
+  with the lineage's dated tree (BactDating, credible interval per node) and a ggmuller Muller plot of the phyloAMR resistance clades when `run_phylo` is on) and Gubbins
   recombination (`recombination`); the full list is in `assets/amrplots/README.md`.
 - `pangwes/<species_key>/` (`run_pangwes`): SpydrPick couplings, unitig_distance results, GWES Manhattan plots,
   `*.gwes_pairs.tsv`, `*.samples.tsv` and, with PopPUNK weights, `*.sample_weights.tsv`.

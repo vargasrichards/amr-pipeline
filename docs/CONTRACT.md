@@ -423,6 +423,18 @@ per antibiotic with at least `phyloamr_min_state` tips in each state, corHMM anc
 (`phyloamr_model`, `phyloamr_node_states`) followed by `asr_transition_analysis()`, `asr_cluster_detection()` and
 `asr_cluster_analysis()` (Gontjes et al. 2025, J Infect Dis, jiaf478).
 
+**Dating.** With `run_dating: true` (default), `bin/date_tree.R` puts each cluster's medoid tree on a calendar
+axis with BactDating (`bactdating_version`, Didelot et al. 2018, NAR 46:e134): `dating_iterations` MCMC
+iterations of the `dating_model` clock, tip dates from `metadata.tsv` (`collection_year`), clusters with fewer
+than `dating_min_dates` dated tips skipped. BactDating counts substitutions while ClonalFrame2 measures them
+per site, so branch lengths are scaled by the cluster's SKA alignment length and the rate is reported both
+ways. Because it is an MCMC, every node gets a 95 % credible interval, which is what the report draws.
+Outputs per cluster: `<cluster>.dated.nwk` (branch lengths in years), `<cluster>.node_dates.tsv`
+(`cluster, node, label, is_tip, date, lower, upper`; `node` is the ape node index of the dated tree) and
+`<cluster>.dating.tsv` (`cluster, parameter, value`: rate per genome and per site per year, sigma, root date
+and its interval, tips, dated tips, alignment length, DIC, settings), collated into `phylo/node_dates.tsv`
+and `phylo/dating.tsv`.
+
 **Tables** (`outdir/phylo/`, with per-cluster copies in `outdir/phylo/<cluster>/`):
 
 | file | one row per | content |
@@ -432,6 +444,7 @@ per antibiotic with at least `phyloamr_min_state` tips in each state, corHMM anc
 | phyloamr_cluster_stats.tsv | cluster x antibiotic | number and size of clusters and singletons |
 | phyloamr_states.tsv | cluster x antibiotic x tree node | parent and child states and the transition label |
 | cf2_params.tsv | cluster x parameter | ClonalFrame2 posterior mean and 95 % credible interval |
+| node_dates.tsv, dating.tsv | cluster x tree node, cluster x parameter | BactDating node dates with 95 % credible intervals; clock rate, root date and settings |
 | phyloamr_traits.tsv, phyloamr_trait_summary.tsv | genome x antibiotic, antibiotic | the states analysed |
 
 A cluster whose ClonalFrame2 or phyloAMR task fails is ignored (`errorStrategy ignore`), so one cluster cannot stop
@@ -458,9 +471,10 @@ of panel B and a background of panel C are the same isolates:
   `report_time_min_n` isolates and a group needs two such bins, so a line is never drawn through single
   genomes. Table: `report/tables/resistance_over_time.tsv`
   (`location, drug, group, bin, mid, bin_lab, k, n, pct, lo, hi, source`; `lo`/`hi` = Wilson 95%).
-- **C** the clonal genealogy of one lineage (`run_phylo: true`): its ClonalFrame2 medoid tree
-  (`phylo/<cluster>/<cluster>.medoid.nwk`, laid out by `assets/amrplots/R/tree.R`; x = substitutions per
-  site), each tip coloured by the state phyloAMR analysed (`phylo/phyloamr_traits.tsv`: laboratory phenotype
+- **C** the clonal genealogy of one lineage (`run_phylo: true`): the BactDating tree where the cluster has
+  one (x = calendar year, with each internal node's 95 % credible interval drawn behind it), else the
+  ClonalFrame2 medoid tree (x = substitutions per site); laid out by `assets/amrplots/R/tree.R`, each tip
+  coloured by the state phyloAMR analysed (`phylo/phyloamr_traits.tsv`: laboratory phenotype
   where one exists, else the genotype prediction) and marked, right of the tips, with the gain event it
   belongs to, in panel D's colours. Lineage `report_tree_cluster` (default: the largest in the Muller panel).
 - **D** a Muller plot (ggmuller), only with `run_phylo: true`. PopPUNK lineages are a flat partition, so the

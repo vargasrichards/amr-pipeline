@@ -209,21 +209,34 @@ plot_muller <- function(mt, palette = "Sunset2", cols = NULL) {
 }
 
 #' Lineage whose tree the dynamics figure shows: the one with most tips in the Muller panel
-#' @param mt muller_tables() output or NULL; @param trees load_trees() output or NULL
+#' @param mt muller_tables() output or NULL
+#' @param trees load_trees() output (list(medoid, dated, dates)), a bare named list of trees, or NULL
 #' @param cluster cluster id to force ("" / NULL = automatic)
-#' @return cluster id (name of `trees`) or NA
+#' @return cluster id or NA
 dynamics_tree_cluster <- function(mt, trees, cluster = NULL) {
-  if (!length(trees)) return(NA_character_)
+  have <- if (is.list(trees) && !is.null(names(trees)) && all(c("medoid", "dated") %in% names(trees)))
+    unique(c(names(trees$dated), names(trees$medoid))) else names(trees)
+  if (!length(have)) return(NA_character_)
   if (!is.null(cluster) && nzchar(cluster)) {
-    hit <- names(trees)[cluster_label(names(trees)) == cluster_label(cluster)]
+    hit <- have[cluster_label(have) == cluster_label(cluster)]
     return(if (length(hit)) hit[1] else NA_character_)
   }
-  if (is.null(mt)) return(names(trees)[1])
+  if (is.null(mt)) return(have[1])
   for (l in mt$lineages) {
-    hit <- names(trees)[cluster_label(names(trees)) == l]
+    hit <- have[cluster_label(have) == l]
     if (length(hit)) return(hit[1])
   }
-  names(trees)[1]
+  have[1]
+}
+
+#' The tree and node dates of one cluster: the BactDating tree where there is one, else the medoid tree
+#' @param trees load_trees() output; @param cluster cluster id (NA -> nothing)
+#' @return list(tree, dates) with NULL entries when absent
+dynamics_tree <- function(trees, cluster) {
+  if (is.null(trees) || is.na(cluster)) return(list(tree = NULL, dates = NULL))
+  if (!all(c("medoid", "dated") %in% names(trees))) return(list(tree = trees[[cluster]], dates = NULL))
+  if (!is.null(trees$dated[[cluster]])) return(list(tree = trees$dated[[cluster]], dates = trees$dates[[cluster]]))
+  list(tree = trees$medoid[[cluster]], dates = NULL)
 }
 
 #' Figure: composition (A), resistance through time (B), the lineage's tree (C) and the Muller plot (D)
@@ -232,16 +245,17 @@ dynamics_tree_cluster <- function(mt, trees, cluster = NULL) {
 #' @param palette PNWColors palette name; @param ab antibiotics table (labels) or NULL
 #' @param tree ape::phylo of one lineage or NULL; @param traits phyloamr_traits.tsv or NULL
 #' @param tree_cluster cluster id of `tree` (axis label)
+#' @param tree_dates node dates of `tree` (BactDating) or NULL: then the tree panel is on a time axis
 #' @return patchwork or NULL (skip)
 plot_lineage_dynamics <- function(comp, rot, mt = NULL, group = "lineage", palette = "Sunset2", ab = NULL,
-                                  tree = NULL, traits = NULL, tree_cluster = NULL) {
+                                  tree = NULL, traits = NULL, tree_cluster = NULL, tree_dates = NULL) {
   # one palette over every lineage any panel shows, so a lineage keeps its colour across the panels
   lv <- if (has_rows(comp)) composition_levels(comp) else character()
   cols <- composition_colours(unique(c(setdiff(lv, "Other"), mt$lineages, if ("Other" %in% lv) "Other")), palette)
   pA <- plot_composition_area(comp, group, palette, cols)
   pB <- plot_resistance_time(rot, ab, palette, if (length(lv)) lv else NULL, cols)
   pC <- if (is.null(tree)) NULL else
-    plot_lineage_tree(tree, traits, mt$ids, mt$drug, tree_cluster, muller_colours(mt, palette, cols))
+    plot_lineage_tree(tree, traits, mt$ids, mt$drug, tree_cluster, muller_colours(mt, palette, cols), tree_dates)
   pD <- plot_muller(mt, palette, cols)
   if (all(vapply(list(pA, pB, pC, pD), is.null, TRUE)))
     return(skip_figure("lineage_dynamics", "no panel could be drawn"))

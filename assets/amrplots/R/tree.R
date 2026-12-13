@@ -3,32 +3,60 @@
 #
 # Trees are <cluster>.medoid.nwk next to the cluster's other phylo outputs; ape parses them. The layout is a
 # rectangular phylogram computed here - x = distance from the root along the branches, y = tip order - so no
-# tree-drawing package is needed. Tips carry the state phyloAMR analysed (phylo/phyloamr_traits.tsv:
+# tree-drawing package is needed. With --run_dating the BactDating tree (<cluster>.dated.nwk) is drawn
+# instead: x is then calendar time and every internal node carries its 95% credible interval
+# (<cluster>.node_dates.tsv), so the uncertainty in the dating is part of the panel. Tips carry the state phyloAMR analysed (phylo/phyloamr_traits.tsv:
 # laboratory phenotype where one exists, else the genotype prediction) and, next to them, the gain event
 # phyloAMR assigned (phylo/phyloamr_clusters.tsv), in the colours of the Muller panel.
 
 TREE_SUFFIX <- ".medoid.nwk"
+DATED_SUFFIX <- ".dated.nwk"
 
-#' Find the medoid trees below a directory (any depth; report/ and work/ excluded, as for Gubbins)
+#' Find trees below a directory (any depth; report/ and work/ excluded, as for Gubbins)
 #' @param outdir pipeline output directory or a flat directory of staged files
+#' @param suffix TREE_SUFFIX (ClonalFrame2 medoid) or DATED_SUFFIX (BactDating)
 #' @return named character vector of paths; names = cluster ids
-locate_trees <- function(outdir) {
-  f <- list.files(outdir, pattern = paste0("\\", TREE_SUFFIX, "$"), recursive = TRUE, full.names = FALSE)
+locate_trees <- function(outdir, suffix = TREE_SUFFIX) {
+  f <- list.files(outdir, pattern = paste0("\\", suffix, "$"), recursive = TRUE, full.names = FALSE)
   f <- f[!grepl("(^|/)(report|work)/", f)]
   f <- f[!duplicated(basename(f))]
-  stats::setNames(file.path(outdir, f), substr(basename(f), 1, nchar(basename(f)) - nchar(TREE_SUFFIX)))
+  stats::setNames(file.path(outdir, f), substr(basename(f), 1, nchar(basename(f)) - nchar(suffix)))
 }
 
-#' Read every medoid tree below a directory
-#' @param outdir output directory
-#' @return named list of ape::phylo, or NULL when there is none
-load_trees <- function(outdir) {
-  p <- locate_trees(outdir)
-  if (!length(p) || !requireNamespace("ape", quietly = TRUE)) return(NULL)
+#' Read the trees of one kind below a directory
+#' @param outdir output directory; @param suffix TREE_SUFFIX or DATED_SUFFIX
+#' @return named list of ape::phylo (empty list when there is none)
+read_trees <- function(outdir, suffix = TREE_SUFFIX) {
+  p <- locate_trees(outdir, suffix)
+  if (!length(p) || !requireNamespace("ape", quietly = TRUE)) return(list())
   tr <- lapply(p, function(f) tryCatch(ape::read.tree(f), error = function(e) {
     message("tree ", f, ": ", conditionMessage(e)); NULL }))
-  tr <- Filter(function(x) inherits(x, "phylo") && length(x$tip.label) > 2, tr)
-  if (!length(tr)) NULL else tr
+  Filter(function(x) inherits(x, "phylo") && length(x$tip.label) > 2, tr)
+}
+
+#' Every tree below a directory: the ClonalFrame2 medoid trees, the BactDating ones and their node dates
+#'
+#' `dates` is phylo/node_dates.tsv (collated) or the per-cluster files, split by cluster; its `node` column
+#' is the ape node index of the dated tree, so x can be swapped for the date without touching the topology.
+#' @param outdir output directory
+#' @return list(medoid, dated, dates) or NULL when there is no tree at all
+load_trees <- function(outdir) {
+  med <- read_trees(outdir, TREE_SUFFIX)
+  dat <- read_trees(outdir, DATED_SUFFIX)
+  if (!length(med) && !length(dat)) return(NULL)
+  nd <- NULL
+  f <- list.files(outdir, pattern = "node_dates\\.tsv$", recursive = TRUE, full.names = FALSE)
+  f <- f[!grepl("(^|/)(report|work)/", f)]
+  if (length(f)) {
+    x <- dplyr::bind_rows(lapply(file.path(outdir, f[!duplicated(basename(f))]), read_tsv_chr))
+    if (has_rows(x) && all(c("cluster", "node", "date") %in% names(x))) {
+      # the collated phylo/node_dates.tsv and the per-cluster copies hold the same rows: keep one of each
+      x <- dplyr::distinct(num_cols(x, c("node", "date", "lower", "upper", "is_tip")), cluster, node,
+                           .keep_all = TRUE)
+      nd <- split(x, x$cluster)
+    }
+  }
+  list(medoid = med, dated = dat, dates = nd)
 }
 
 #' Rectangular phylogram layout of a tree
@@ -36,10 +64,12 @@ load_trees <- function(outdir) {
 #' x is the distance from the root along the branches, y the tip order of a cladewise traversal; an internal
 #' node sits at the mean y of its children. Returned as the segments to draw and the tip positions.
 #' @param tr ape::phylo
-#' @return list(segments = tibble(x, xend, y, yend), tips = tibble(label, x, y))
-tree_layout <- function(tr) {
+#' @param x x of every node (length tips + internal; NULL = distance from the root), e.g. BactDating dates
+#' @return list(segments = tibble(x, xend, y, yend), tips = tibble(label, x, y), nodes = tibble(node, x, y))
+tree_layout <- function(tr, x = NULL) {
   n <- length(tr$tip.label)
-  x <- ape::node.depth.edgelength(tr)
+  if (is.null(x)) x <- ape::node.depth.edgelength(tr)
+  stopifnot(length(x) == n + tr$Nnode)
   e <- ape::reorder.phylo(tr, "cladewise")$edge
   y <- rep(NA_real_, n + tr$Nnode)
   y[e[e[, 2] <= n, 2]] <- seq_len(n)
@@ -56,7 +86,8 @@ tree_layout <- function(tr) {
   y1 <- vapply(nodes, function(p) max(y[e[e[, 1] == p, 2]]), 0)
   vert <- tibble::tibble(x = xn, xend = xn, y = y0, yend = y1)
   list(segments = dplyr::bind_rows(horiz, vert),
-       tips = tibble::tibble(label = tr$tip.label, x = x[seq_len(n)], y = y[seq_len(n)]))
+       tips = tibble::tibble(label = tr$tip.label, x = x[seq_len(n)], y = y[seq_len(n)]),
+       nodes = tibble::tibble(node = seq_along(x), x = x, y = y, is_tip = seq_along(x) <= n))
 }
 
 #' Call label of a phyloAMR trait row, in the CALL_COLOURS vocabulary
@@ -73,11 +104,16 @@ tree_state_label <- function(state, basis) {
 #' @param tr ape::phylo (one medoid tree); @param traits phyloamr_traits.tsv (sample, drug, state, basis)
 #' @param clades muller_identities() output or NULL; @param drug antibiotic to show
 #' @param cluster cluster id of the tree (for the axis label); @param cols Muller identity colours or NULL
+#' @param dates node_dates.tsv rows of this cluster (node, date, lower, upper) or NULL: with them the x axis
+#'   is calendar time and every internal node carries BactDating's 95% credible interval
 #' @return ggplot or NULL (skip)
-plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = NULL, cols = NULL) {
+plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = NULL, cols = NULL,
+                              dates = NULL) {
   if (!inherits(tr, "phylo")) return(skip_figure("lineage_tree", "no ClonalFrame2 tree (run_phylo = false?)"))
   if (!requireNamespace("ape", quietly = TRUE)) return(skip_figure("lineage_tree", "ape is not installed"))
-  L <- tree_layout(tr)
+  nn <- length(tr$tip.label) + tr$Nnode
+  dated <- has_rows(dates) && all(c("node", "date") %in% names(dates)) && nrow(dates) == nn
+  L <- tree_layout(tr, if (dated) dates$date[match(seq_len(nn), dates$node)] else NULL)
   tips <- L$tips
   if (has_rows(traits) && all(c("sample", "drug", "state") %in% names(traits))) {
     tr_d <- traits
@@ -91,9 +127,15 @@ plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = 
                                                                         kind), by = "label")
   if (!"identity" %in% names(tips)) { tips$identity <- NA_character_; tips$kind <- NA_character_ }
   lv <- intersect(CALL_LEVELS, unique(stats::na.omit(tips$call)))
-  gap <- 0.06 * max(c(tips$x, 1e-9))
+  # the strip sits just right of the tips: a fraction of the axis RANGE (x is a date on a dated tree)
+  span <- diff(range(c(L$segments$x, L$segments$xend, tips$x), na.rm = TRUE))
+  gap <- if (is.finite(span) && span > 0) 0.04 * span else 0.06 * max(c(tips$x, 1e-9))
   mark <- dplyr::filter(tips, !is.na(kind), kind != "background")
+  ci <- if (dated && all(c("lower", "upper") %in% names(dates)))
+    dplyr::inner_join(dplyr::filter(L$nodes, !is_tip), dplyr::select(dates, node, lower, upper), by = "node") else NULL
   p <- ggplot2::ggplot() +
+    (if (has_rows(ci)) ggplot2::geom_segment(data = ci, ggplot2::aes(x = lower, xend = upper, y = y, yend = y),
+                                             linewidth = 1.1, colour = "#1f6f8b", alpha = 0.35) else NULL) +
     ggplot2::geom_segment(data = L$segments, ggplot2::aes(x, y, xend = xend, yend = yend),
                           linewidth = 0.25, colour = "grey45") +
     ggplot2::geom_point(data = dplyr::filter(tips, !is.na(call)),
@@ -107,7 +149,8 @@ plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = 
   }
   p + ggplot2::scale_y_continuous(breaks = NULL, expand = ggplot2::expansion(add = 0.8)) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.01, 0.1))) +
-    ggplot2::labs(x = "Substitutions per site", y = cluster_label(cluster %||% "")) + theme_amr() +
+    ggplot2::labs(x = if (dated) "Year" else "Substitutions per site",
+                  y = cluster_label(cluster %||% "")) + theme_amr() +
     ggplot2::theme(axis.line.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank(),
                    legend.position = "right", legend.key.size = grid::unit(7, "pt"))
 }

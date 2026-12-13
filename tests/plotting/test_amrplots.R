@@ -292,6 +292,19 @@ local({
                               basis = c("lab", "predicted", "predicted", "lab"))
     check("tree: figure built", inherits(plot_lineage_tree(tr, tstates, NULL, "penicillin", "spn__PP1"), "ggplot"))
     check("tree: skips without a tree", is.null(plot_lineage_tree(NULL, tstates)))
+    nd <- tibble::tibble(node = 1:7, date = c(2018, 2019, 2016, 2021, 2005, 2012, 2009),
+                         lower = c(2018, 2019, 2016, 2021, 1995, 2008, 2000),
+                         upper = c(2018, 2019, 2016, 2021, 2011, 2015, 2014))
+    lay_d <- tree_layout(tr, nd$date[match(seq_len(4 + tr$Nnode), nd$node)])
+    check("tree: node dates replace the distance axis",
+          near(lay_d$tips$x[match(tr$tip.label, lay_d$tips$label)], nd$date[1:4]))
+    check("tree: dated figure built",
+          inherits(plot_lineage_tree(tr, tstates, NULL, "penicillin", "spn__PP1", NULL, nd), "ggplot"))
+    check("tree: a dated tree wins over the medoid tree",
+          identical(dynamics_tree(list(medoid = list(c1 = tr), dated = list(c1 = tr), dates = list(c1 = nd)),
+                                  "c1")$dates, nd))
+    check("tree: without a dated tree the medoid one is used, with no dates",
+          is.null(dynamics_tree(list(medoid = list(c1 = tr), dated = list(), dates = NULL), "c1")$dates))
     check("tree: the dynamics panel takes the Muller's largest lineage",
           identical(dynamics_tree_cluster(mt, stats::setNames(list(tr, tr), c("x__ZZ9", paste0("x__", mt$lineages[1])))),
                     paste0("x__", mt$lineages[1])))

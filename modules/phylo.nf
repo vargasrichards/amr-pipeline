@@ -156,7 +156,9 @@ process CF2_SUMMARY {
 process PHYLOAMR_LIB {
     tag "phyloAMR ${params.phyloamr_version}"
     label 'internet'
-    storeDir { "${params.phyloamr_store}/${workflow.stubRun ? 'stub/' : ''}${params.phyloamr_version}_corHMM${params.corhmm_version}" }
+    storeDir { "${params.phyloamr_store}/${workflow.stubRun ? 'stub/' : ''}${params.phyloamr_version}_corHMM${params.corhmm_version}_BactDating${params.bactdating_version.take(7)}" }
+    // BactDating has compiled code, so this library needs a C++ toolchain to build it
+    conda 'conda-forge::cxx-compiler conda-forge::r-rcpp conda-forge::r-coda'
 
     output:
     path 'phyloamr_lib', emit: lib
@@ -173,9 +175,14 @@ process PHYLOAMR_LIB {
                                dependencies = FALSE, type = "source")
       remotes::install_github("kylegontjes/phyloAMR", ref = "${params.phyloamr_version}", lib = lib,
                               upgrade = "never", dependencies = FALSE, build_vignettes = FALSE)
-      suppressPackageStartupMessages(library(phyloAMR))
+      # BactDating (Didelot et al. 2018): the calendar-time axis and its credible intervals
+      remotes::install_github("xavierdidelot/BactDating", ref = "${params.bactdating_version}", lib = lib,
+                              upgrade = "never", dependencies = FALSE, build_vignettes = FALSE)
+      suppressPackageStartupMessages({ library(phyloAMR); library(BactDating) })
       writeLines(c(paste0("phyloAMR\\t${params.phyloamr_version}\\t", packageVersion("phyloAMR")),
-                   paste0("corHMM\\tCRAN\\t", packageVersion("corHMM"))), file.path(lib, "provenance.tsv"))'
+                   paste0("corHMM\\tCRAN\\t", packageVersion("corHMM")),
+                   paste0("BactDating\\t${params.bactdating_version}\\t", packageVersion("BactDating"))),
+                 file.path(lib, "provenance.tsv"))'
     """
 
     stub:
@@ -253,6 +260,47 @@ process PHYLOAMR {
     printf 'cluster\\tdrug\\tpresent\\tsingletons\\tclusters\\n${meta.id}\\tpenicillin\\t1\\t1\\t0\\n' > ${meta.id}.phyloamr_cluster_stats.tsv
     printf 'cluster\\tdrug\\tparent\\tchild\\tparent_value\\tchild_value\\n${meta.id}\\tpenicillin\\t3\\t1\\t0\\t1\\n' > ${meta.id}.phyloamr_states.tsv
     echo stub > ${meta.id}.phyloamr.log
+    """
+}
+
+process BACTDATE {
+    tag "${meta.id}"
+    label 'process_single'
+    memory { 4.GB * task.attempt }
+    time   { task.attempt * 4.h }
+    errorStrategy { task.attempt <= 2 ? 'retry' : 'ignore' }
+    maxRetries 2
+    publishDir path: { "${params.outdir}/phylo/${meta.id}" }, mode: params.publish_mode
+
+    input:
+    tuple val(meta), path(tree), path(aln)
+    path metadata
+    path lib
+
+    output:
+    tuple val(meta), path("${meta.id}.dated.nwk"), emit: tree,  optional: true
+    path "${meta.id}.node_dates.tsv",              emit: nodes, optional: true
+    path "${meta.id}.dating.tsv",                  emit: params, optional: true
+    path "${meta.id}.dating.log",                  emit: log
+
+    script:
+    def seed = params.dating_seed ?: params.sample_seed
+    """
+    R_LIBS_SITE="\$PWD/${lib}"
+    export R_LIBS_SITE
+    date_tree.R --tree ${tree} --alignment ${aln} --metadata ${metadata} --cluster ${meta.id} \\
+        --stem ${meta.id} --iterations ${params.dating_iterations} --model ${params.dating_model} \\
+        --min-dates ${params.dating_min_dates} --seed ${seed} \\
+        2> ${meta.id}.dating.log || { cat ${meta.id}.dating.log >&2; exit 1; }
+    cat ${meta.id}.dating.log >&2
+    """
+
+    stub:
+    """
+    printf '(a:1,b:1);\\n' > ${meta.id}.dated.nwk
+    printf 'cluster\\tnode\\tlabel\\tis_tip\\tdate\\tlower\\tupper\\n${meta.id}\\t1\\ta\\t1\\t2020\\t2020\\t2020\\n' > ${meta.id}.node_dates.tsv
+    printf 'cluster\\tparameter\\tvalue\\n${meta.id}\\troot_date\\t2019\\n' > ${meta.id}.dating.tsv
+    echo stub > ${meta.id}.dating.log
     """
 }
 

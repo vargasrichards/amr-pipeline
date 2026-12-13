@@ -203,6 +203,20 @@ def main():
             res = any(DRUG[g] == "erythromycin" for g in carried[s])
             traits.append([s, "erythromycin", 1 if res else 0, "predicted", "AMRFinderPlus"])
     write(f"{O}/phylo/phyloamr_traits.tsv", ["sample", "drug", "state", "basis", "source"], traits)
+    # one cluster also has a BactDating tree: same topology, branch lengths in years, with node intervals
+    big = max(range(len(LINEAGES)), key=lambda i: sum(1 for s in samples if lin_of[s] == i))
+    scheme, ext, _ = LINEAGES[big]
+    label = f"{scheme}{ext}" if ext else "PP7"
+    src = pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.medoid.nwk")
+    if src.exists():
+        import re
+        nwk = re.sub(r":([0-9.e-]+)", lambda m: f":{float(m.group(1)) * 2e5:.3f}", src.read_text().strip())
+        pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.dated.nwk").write_text(nwk + "\n")
+        members = sorted(s for s in samples if lin_of[s] == big)
+        rows = [[f"{SKEY}__{label}", i + 1, s, 1, 2015, 2015, 2015] for i, s in enumerate(members)]
+        rows += [[f"{SKEY}__{label}", len(members) + i + 1, "", 0, 2010 - i, 2005 - i, 2013 - i]
+                 for i in range(len(members) - 1)]
+        write(f"{O}/phylo/node_dates.tsv", ["cluster", "node", "label", "is_tip", "date", "lower", "upper"], rows)
     # Gubbins for the two largest clusters
     hdr = ["Node", "Total SNPs", "Number of SNPs Inside Recombinations", "Number of SNPs Outside Recombinations",
            "Number of Recombination Blocks", "Bases in Recombinations Including Gaps",
