@@ -310,9 +310,16 @@ local({
           identical(ape::prop.part(trl), ape::prop.part(tr)) &&
             isTRUE(all.equal(ape::node.depth.edgelength(trl), ape::node.depth.edgelength(tr))))
     trs <- tr; trs$node.label <- c("1.000", "0.95", "0.40")
-    check("tree: well-supported nodes marked, weak ones not",
-          inherits(plot_lineage_tree(trs, tstates, min_support = 0.9), "ggplot") &&
-            inherits(plot_lineage_tree(trs, tstates, min_support = NA), "ggplot"))
+    has_text <- function(p) any(vapply(p$layers, function(l) inherits(l$geom, "GeomText"), TRUE))
+    check("tree: support printed at the nodes above the threshold",
+          has_text(plot_lineage_tree(trs, tstates, min_support = 0)) &&
+            !has_text(plot_lineage_tree(trs, tstates, min_support = NA)))
+    # a table written against another numbering of the tree would cross the branches: it must be refused
+    bad <- dplyr::mutate(nd, date = c(2018, 2019, 2016, 2021, 2005, 2025, 2009))
+    check("tree: a date table that does not index the tree is refused",
+          identical(plot_lineage_tree(tr, tstates, NULL, NULL, "c", NULL, bad)$labels$x,
+                    "Substitutions per site") &&
+            identical(plot_lineage_tree(tr, tstates, NULL, NULL, "c", NULL, nd)$labels$x, "Year"))
     nd2 <- dplyr::mutate(nd, support = c(rep(NA_real_, 4), 1, 0.95, 0.4))
     check("tree: dated support column used",
           inherits(plot_lineage_tree(tr, tstates, NULL, "penicillin", "c", NULL, nd2), "ggplot"))
@@ -323,6 +330,14 @@ local({
     check("tree: lineage_trees figure built",
           inherits(plot_lineage_trees(tl, tstates, min_tips = 4), "patchwork"))
     check("tree: lineage_trees skips without trees", is.null(plot_lineage_trees(NULL, tstates)))
+    ne <- tibble::tibble(cluster = rep(c("a__PP1", "a__PP2"), each = 5), time = rep(2000:2004, 2),
+                         ne = c(1:5, 5:1) * 10, lower = c(1:5, 5:1) * 5, upper = c(1:5, 5:1) * 20,
+                         n_tips = rep(c(30, 10), each = 5))
+    check("ne_history: figure built", inherits(plot_ne_history(ne), "ggplot"))
+    check("ne_history: the largest lineages only",
+          nrow(ggplot2::ggplot_build(plot_ne_history(ne, top_n = 1))$data[[2]]) == 5)
+    check("ne_history: skips without an estimate", is.null(plot_ne_history(NULL)) &&
+            is.null(plot_ne_history(dplyr::mutate(ne, ne = NA_real_))))
     check("tree: the dynamics panel takes the Muller's largest lineage",
           identical(dynamics_tree_cluster(mt, stats::setNames(list(tr, tr), c("x__ZZ9", paste0("x__", mt$lineages[1])))),
                     paste0("x__", mt$lineages[1])))
@@ -339,7 +354,7 @@ local({
 pop <- file.path(REPORTS, "population_report")
 if (dir.exists(pop)) {
   want <- c("mge_genomes", "isolates_resistance", "lineages", "recombination", "mge_replicons", "composition_area",
-            "lineage_dynamics")
+            "lineage_dynamics", "lineage_trees", "ne_history")
   check("population: new figures written (PNG + PDF)",
         all(file.exists(file.path(pop, "figures", paste0(rep(want, each = 2), c(".png", ".pdf"))))))
   stg <- readr::read_tsv(file.path(pop, "tables", "isolate_stages.tsv"), show_col_types = FALSE)

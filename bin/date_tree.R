@@ -86,15 +86,33 @@ ci <- res$CI
 if (is.null(ci) || nrow(ci) != length(nd)) ci <- cbind(nd, nd)   # no interval: a point estimate per node
 n <- length(dt$tip.label)
 
+#' Tip set of every internal node, as a key: element i is node i + ntip (prop.part's own order)
+#' @param tr ape::phylo (reordered cladewise so the element order is the node order)
+clade_keys <- function(tr) {
+  tr <- ape::reorder.phylo(tr, "cladewise")
+  vapply(ape::prop.part(tr), function(i) paste(sort(tr$tip.label[i]), collapse = "\r"), "")
+}
+
+#' Node index in `from` of every node of `to` (tips by label, internal nodes by tip set)
+#'
+#' ape numbers the nodes of a tree it reads in the order the Newick text mentions them, which is not the
+#' numbering of the tree the text was written from unless that tree happened to be cladewise with ascending
+#' tip indices.  Anything held per node (dates, credible intervals) has to travel through this map before it
+#' is written next to the tree, or the table will index a different tree from the file.
+#' @return integer vector, length ntip(to) + Nnode(to); NA where a node has no counterpart
+node_map <- function(from, to) {
+  n <- length(to$tip.label)
+  c(match(to$tip.label, from$tip.label),
+    length(from$tip.label) + match(clade_keys(to), clade_keys(from)))
+}
+
 #' Clade posterior support of `from` (node labels written by cf2_summary.R) mapped onto `to` by tip set
 #' @return numeric, one value per internal node of `to` (NA where the clade is absent from `from`)
 map_support <- function(from, to) {
   out <- rep(NA_real_, to$Nnode)
   lab <- suppressWarnings(as.numeric(from$node.label))
   if (is.null(from$node.label) || !any(is.finite(lab))) return(out)
-  key <- function(tr) vapply(ape::prop.part(tr), function(i) paste(sort(tr$tip.label[i]), collapse = "\r"), "")
-  # prop.part is indexed from the root node in cladewise order: node i + ntip <-> element i
-  kf <- key(from); kt <- key(to)
+  kf <- clade_keys(from); kt <- clade_keys(to)
   m <- match(kt, kf)
   out[!is.na(m)] <- lab[m[!is.na(m)]]
   # an unrooted clade and its complement are the same split: try the complement where no match was found
@@ -110,7 +128,16 @@ map_support <- function(from, to) {
 }
 
 write_tsv <- function(df, path) write.table(df, path, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
-ape::write.tree(dt, paste0(opt$stem, ".dated.nwk"))
+# the Newick round trip renumbers the nodes (node_map()), so take the detour here and carry the dates and
+# their intervals through the same permutation: node_dates.tsv then indexes the tree that is on disk
+nwk <- ape::write.tree(dt)
+dt2 <- ape::read.tree(text = nwk)
+dt2$root.time <- dt$root.time
+m <- node_map(dt, dt2)
+stopifnot(!anyNA(m), length(m) == length(nd))
+nd <- nd[m]; ci <- ci[m, , drop = FALSE]; dt <- dt2
+stopifnot(all(nd[dt$edge[, 2]] >= nd[dt$edge[, 1]] - 1e-6))   # no branch runs backwards in time
+writeLines(nwk, paste0(opt$stem, ".dated.nwk"))
 sup <- map_support(tr0, dt)
 write_tsv(data.frame(cluster = opt$cluster, node = seq_along(nd),
                      label = c(dt$tip.label, rep("", dt$Nnode)), is_tip = as.integer(seq_along(nd) <= n),

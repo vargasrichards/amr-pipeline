@@ -261,3 +261,38 @@ plot_lineage_dynamics <- function(comp, rot, mt = NULL, group = "lineage", palet
     return(skip_figure("lineage_dynamics", "no panel could be drawn"))
   combine_panels(list(pA, pB, pC, pD), ncol = 1)
 }
+
+#' Figure: the effective population size of each lineage through time (mlesky skygrid, bin/ne_history.R)
+#'
+#' Ne is plotted on a log axis because a skygrid spans orders of magnitude; the band is the parametric
+#' bootstrap interval where there is one. Lineages share the palette of the other dynamics panels.
+#' @param ne phylo/ne.tsv (cluster, time, ne, lower, upper); @param cols named colours or NULL
+#' @param top_n lineages drawn, largest tree first; @param palette PNWColors palette for lineages without one
+#' @return ggplot or NULL (skip)
+plot_ne_history <- function(ne, cols = NULL, top_n = 8, palette = "Sunset2") {
+  if (!has_rows(ne) || !all(c("cluster", "time", "ne") %in% names(ne)))
+    return(skip_figure("ne_history", "no mlesky Ne history (run_ne = false?)"))
+  d <- dplyr::filter(ne, is.finite(time), is.finite(ne), ne > 0)
+  if (!nrow(d)) return(skip_figure("ne_history", "no finite Ne estimate"))
+  size <- dplyr::summarise(dplyr::group_by(d, cluster), n = max(n_tips %||% 0), .groups = "drop")
+  keep <- utils::head(size$cluster[order(-size$n)], top_n)
+  d <- dplyr::mutate(dplyr::filter(d, cluster %in% keep), lineage = cluster_label(cluster))
+  # a lineage with a tree need not be in the Muller plot: keep its colour where there is one and take the
+  # rest from the same palette, so no line is left without one
+  lin <- sort(unique(d$lineage))
+  fall <- composition_colours(lin, palette)        # over every lineage here, so the two sets do not collide
+  pal <- c(cols[intersect(lin, names(cols))], fall[setdiff(lin, names(cols))])
+  band <- if (all(c("lower", "upper") %in% names(d)))
+    dplyr::filter(d, is.finite(lower), is.finite(upper), lower > 0) else d[0, ]
+  ggplot2::ggplot(d, ggplot2::aes(time, ne, colour = lineage)) +
+    (if (nrow(band)) ggplot2::geom_ribbon(data = band,
+                                          ggplot2::aes(ymin = lower, ymax = upper, fill = lineage),
+                                          alpha = 0.12, colour = NA, show.legend = FALSE) else NULL) +
+    ggplot2::geom_line(linewidth = 0.4) +
+    (if (length(pal)) ggplot2::scale_colour_manual(values = pal, name = NULL) else
+      ggplot2::scale_colour_discrete(name = NULL)) +
+    (if (length(pal)) ggplot2::scale_fill_manual(values = pal, guide = "none") else
+      ggplot2::scale_fill_discrete(guide = "none")) +
+    ggplot2::scale_y_log10() + ggplot2::labs(x = "Year", y = "Ne") + theme_amr() +
+    ggplot2::theme(legend.position = "right", legend.key.size = grid::unit(7, "pt"))
+}

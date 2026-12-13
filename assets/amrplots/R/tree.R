@@ -59,6 +59,21 @@ load_trees <- function(outdir) {
   list(medoid = med, dated = dat, dates = nd)
 }
 
+#' Does a node_dates.tsv index this tree?
+#'
+#' ape numbers the nodes of a tree it reads in the order the Newick text mentions them, so a table written
+#' against another numbering of the same topology would place the nodes at the wrong dates and the drawing
+#' would cross itself.  Two checks catch that: the tip rows must name the tree's own tips, and no branch may
+#' run backwards in time.
+#' @param tr ape::phylo; @param dates node_dates.tsv rows of this cluster; @param x date per node index
+dates_index_tree <- function(tr, dates, x) {
+  n <- length(tr$tip.label)
+  if (is.null(x) || anyNA(x)) return(FALSE)
+  if ("label" %in% names(dates) &&
+      !identical(as.character(dates$label[match(seq_len(n), dates$node)]), tr$tip.label)) return(FALSE)
+  all(x[tr$edge[, 2]] >= x[tr$edge[, 1]] - 1e-6)
+}
+
 #' Rectangular phylogram layout of a tree
 #'
 #' The tree is ladderized first (ape::ladderize), which is what makes a large tree readable: sibling clades
@@ -119,17 +134,23 @@ tree_state_label <- function(state, basis) {
 #' @param cluster cluster id of the tree (for the axis label); @param cols Muller identity colours or NULL
 #' @param dates node_dates.tsv rows of this cluster (node, date, lower, upper, support) or NULL: with them
 #'   the x axis is calendar time and every internal node carries BactDating's 95% credible interval
-#' @param min_support draw a node point where the clade posterior support is at least this (NA = never);
-#'   support comes from the ClonalFrame2 MCMC (cf2_summary.R), via `dates$support` or the tree's node labels
+#' @param min_support print the clade posterior support (as a percentage) at every node where it is at least
+#'   this (NA = never); support comes from the ClonalFrame2 MCMC (cf2_summary.R), via `dates$support` or the
+#'   tree's node labels
 #' @param label_tips label the tips (only sensible for a small tree)
 #' @return ggplot or NULL (skip)
 plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = NULL, cols = NULL,
-                              dates = NULL, min_support = 0.9, label_tips = FALSE) {
+                              dates = NULL, min_support = 0, label_tips = FALSE) {
   if (!inherits(tr, "phylo")) return(skip_figure("lineage_tree", "no ClonalFrame2 tree (run_phylo = false?)"))
   if (!requireNamespace("ape", quietly = TRUE)) return(skip_figure("lineage_tree", "ape is not installed"))
   nn <- length(tr$tip.label) + tr$Nnode
   dated <- has_rows(dates) && all(c("node", "date") %in% names(dates)) && nrow(dates) == nn
-  L <- tree_layout(tr, if (dated) dates$date[match(seq_len(nn), dates$node)] else NULL)
+  xv <- if (dated) dates$date[match(seq_len(nn), dates$node)] else NULL
+  if (dated && !dates_index_tree(tr, dates, xv)) {
+    message("tree ", cluster %||% "", ": node_dates.tsv does not index this tree; drawing it undated")
+    dated <- FALSE; xv <- NULL
+  }
+  L <- tree_layout(tr, xv)
   tips <- L$tips
   if (has_rows(traits) && all(c("sample", "drug", "state") %in% names(traits))) {
     tr_d <- traits
@@ -163,8 +184,8 @@ plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = 
                                              linewidth = 0.5, colour = "#1f6f8b", alpha = 0.25) else NULL) +
     ggplot2::geom_segment(data = L$segments, ggplot2::aes(x, y, xend = xend, yend = yend),
                           linewidth = 0.25, colour = "grey45") +
-    (if (has_rows(sup)) ggplot2::geom_point(data = sup, ggplot2::aes(x, y), shape = 23, size = 1.1,
-                                            stroke = 0.25, colour = "black", fill = "white") else NULL) +
+    (if (has_rows(sup)) ggplot2::geom_text(data = sup, ggplot2::aes(x, y, label = round(100 * support)),
+                                           hjust = 1.15, vjust = -0.3, size = 1.5, colour = "black") else NULL) +
     ggplot2::geom_point(data = dplyr::filter(tips, !is.na(call)),
                         ggplot2::aes(x, y, colour = factor(call, lv)), size = 1.1) +
     ggplot2::scale_colour_manual(values = CALL_COLOURS[lv], name = NULL, drop = FALSE)
@@ -204,10 +225,10 @@ tree_clusters <- function(trees, top_n = 6, min_tips = 10) {
 #' @param trees load_trees() output; @param traits phyloamr_traits.tsv or NULL
 #' @param clades muller_identities() output or NULL; @param drug antibiotic for the tip states
 #' @param cols Muller identity colours or NULL; @param top_n lineages drawn; @param min_tips smallest tree
-#' @param min_support support threshold for a node point
+#' @param min_support lowest support printed at a node
 #' @return patchwork or NULL (skip)
 plot_lineage_trees <- function(trees, traits, clades = NULL, drug = NULL, cols = NULL, top_n = 6,
-                               min_tips = 10, min_support = 0.9) {
+                               min_tips = 10, min_support = 0) {
   cl <- tree_clusters(trees, top_n, min_tips)
   if (!length(cl)) return(skip_figure("lineage_trees", "no lineage tree (run_phylo = false?)"))
   panels <- lapply(cl, function(c) {

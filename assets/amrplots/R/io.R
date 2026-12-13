@@ -36,7 +36,8 @@ CONTRACT_TABLES <- c(
   cluster_summary = "lineages/cluster_summary.tsv",
   phyloamr_clusters = "phylo/phyloamr_clusters.tsv",
   phyloamr_traits = "phylo/phyloamr_traits.tsv",
-  node_support = "phylo/node_support.tsv")
+  node_support = "phylo/node_support.tsv",
+  ne = "phylo/ne.tsv")
 
 #' Find the CONTRACT tables below a directory
 #'
@@ -215,6 +216,7 @@ load_outdir <- function(outdir, fix_us_georgia = FALSE) {
     phyloamr_clusters = read_phyloamr_clusters(p$phyloamr_clusters),
     phyloamr_traits = read_tsv_chr(p$phyloamr_traits),
     node_support = num_cols(read_tsv_chr(p$node_support) %||% NULL, c("node", "support", "n_trees")),
+    ne = num_cols(read_tsv_chr(p$ne) %||% NULL, c("time", "ne", "lower", "upper", "tau", "res", "n_tips")),
     trees = load_trees(outdir),
     gubbins = load_gubbins(outdir))
 }

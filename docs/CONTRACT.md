@@ -70,6 +70,7 @@ format: `unitig1 unitig2 mean_distance aracne mi count sample_variance min_dista
 | assembly_level | `Complete Genome`, `Chromosome`, `Scaffold` or `Contig`. |
 | assembly_status | NCBI status (`current` or `suppressed`). |
 | release_date | Release date as YYYY-MM-DD. |
+| collection_year | Year the isolate was collected (BioSample collection_date, else BV-BRC), '' when unknown. Drives the `oldest_frac` reservation. |
 | n_contigs | Number of contigs. |
 | contig_n50 | Contig N50 in bp. |
 | genome_length | Genome length in bp. |
@@ -373,6 +374,11 @@ BioProjects (PRJNA284954 and PRJNA1034002, ~14k isolates each) hold 32 % of the 
 - `project_max_genomes` (default 0 = off): at most N selected per sample project, a seeded tier-stratified sample
   within each larger project. This is the partial correction: dominant collections are trimmed, small studies are
   kept whole. Removed assemblies count as `project_cap` in `discover_summary.txt`.
+- `oldest_frac` (default 0.1; acts with either cap): before any cap is applied, the oldest `oldest_frac` of
+  what the caps will leave - by `collection_year`, assemblies without one last - is set aside and selected
+  whatever project it belongs to, the rest of the quota being sampled as below.  Public collections are
+  dominated by recent outbreak sequencing; without the reservation a capped sample is a thin slice of the
+  last few years, which leaves the clock and the deeper nodes of each lineage poorly constrained.
 - `project_balance` (default false; acts with `max_genomes`): the `max_genomes` slots are shared equally between
   projects (water-filling: projects smaller than the share keep everything, the rest is shared again). This is the
   full correction; a 3-genome study then weighs as much as a national surveillance programme.
@@ -442,7 +448,15 @@ Outputs per cluster: `<cluster>.dated.nwk` (branch lengths in years), `<cluster>
 (`cluster, node, label, is_tip, date, lower, upper`; `node` is the ape node index of the dated tree) and
 `<cluster>.dating.tsv` (`cluster, parameter, value`: rate per genome and per site per year, sigma, root date
 and its interval, tips, dated tips, alignment length, DIC, settings), collated into `phylo/node_dates.tsv`
-and `phylo/dating.tsv`.
+and `phylo/dating.tsv`.  ape numbers the nodes of a tree in the order the Newick text mentions them, so
+`date_tree.R` writes the table against the tree as it is read back from disk: `node` is the ape node index
+of `<cluster>.dated.nwk`, the root is `n_tips + 1`, and no branch runs backwards in time.
+
+With `run_ne` (default true, needs `run_dating`) SKYGRID fits a maximum-likelihood skygrid to each dated
+tree with mlesky (`mlesky_version`, Didelot et al. 2023, Virus Evolution 9:vead028): `ne_res` grid points
+(0 = `mlesky::suggest_res`), smoothing precision `ne_tau` (0 = cross-validated), `ne_boot` parametric
+bootstrap replicates for the interval, lineages under `ne_min_tips` tips skipped.  Output per cluster:
+`<cluster>.ne.tsv` (`cluster, time, ne, lower, upper, tau, res, n_tips, boot`), collated into `phylo/ne.tsv`.
 
 **Tables** (`outdir/phylo/`, with per-cluster copies in `outdir/phylo/<cluster>/`):
 
@@ -455,6 +469,7 @@ and `phylo/dating.tsv`.
 | cf2_params.tsv | cluster x parameter | ClonalFrame2 posterior mean and 95 % credible interval |
 | node_dates.tsv, dating.tsv | cluster x tree node, cluster x parameter | BactDating node dates with 95 % credible intervals, and the clade support carried onto the dated tree; clock rate, root date and settings |
 | node_support.tsv | cluster x tree node | clade posterior support from the ClonalFrame2 MCMC |
+| ne.tsv | cluster x skygrid point | effective population size through time (mlesky) with its bootstrap interval |
 | phyloamr_traits.tsv, phyloamr_trait_summary.tsv | genome x antibiotic, antibiotic | the states analysed |
 
 A cluster whose ClonalFrame2 or phyloAMR task fails is ignored (`errorStrategy ignore`), so one cluster cannot stop

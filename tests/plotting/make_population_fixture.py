@@ -9,7 +9,7 @@ Gubbins 3.x (per_branch_statistics.csv is tab-separated; GFF attributes node/neg
 
 Usage: python3 tests/plotting/make_population_fixture.py [--out tests/plotting/fixtures/population] [--seed 7]
 """
-import argparse, csv, os, pathlib, random
+import argparse, re, csv, os, pathlib, random
 
 SPECIES, SKEY = "Streptococcus pneumoniae", "Streptococcus_pneumoniae"
 LINEAGES = [("GPSC", "1", 25), ("GPSC", "2", 15), ("GPSC", "3", 12), ("", "", 8)]   # last: no external label -> PP7
@@ -212,14 +212,21 @@ def main():
     label = f"{scheme}{ext}" if ext else "PP7"
     src = pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.medoid.nwk")
     if src.exists():
-        import re
         nwk = re.sub(r":([0-9.e-]+)", lambda m: f":{float(m.group(1)) * 2e5:.3f}", src.read_text().strip())
         pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.dated.nwk").write_text(nwk + "\n")
-        members = sorted(s for s in samples if lin_of[s] == big)
-        rows = [[f"{SKEY}__{label}", i + 1, s, 1, 2015, 2015, 2015] for i, s in enumerate(members)]
-        rows += [[f"{SKEY}__{label}", len(members) + i + 1, "", 0, 2010 - i, 2005 - i, 2013 - i]
-                 for i in range(len(members) - 1)]
-        write(f"{O}/phylo/node_dates.tsv", ["cluster", "node", "label", "is_tip", "date", "lower", "upper"], rows)
+        # ape numbers the tips in the order the Newick text names them, and the renderer checks that the
+        # table indexes the tree (tip labels in that order, no branch running backwards), so follow it here
+        tips = re.findall(r"[(,]([^(),:]+):", nwk)
+        rows = [[f"{SKEY}__{label}", i + 1, s, 1, 2015, 2015, 2015, 0.98] for i, s in enumerate(tips)]
+        rows += [[f"{SKEY}__{label}", len(tips) + i + 1, "", 0, 2000, 1995, 2005, 1 - i / 20]
+                 for i in range(len(tips) - 1)]
+        write(f"{O}/phylo/node_dates.tsv",
+              ["cluster", "node", "label", "is_tip", "date", "lower", "upper", "support"], rows)
+        # mlesky skygrid of the same lineage (modules/phylo.nf SKYGRID)
+        ne = [[f"{SKEY}__{label}", 2000 + 1.5 * i, 20 * 1.35 ** i, 12 * 1.35 ** i, 33 * 1.35 ** i, 10, 11,
+               len(tips), 50] for i in range(11)]
+        write(f"{O}/phylo/ne.tsv",
+              ["cluster", "time", "ne", "lower", "upper", "tau", "res", "n_tips", "boot"], ne)
     # Gubbins for the two largest clusters
     hdr = ["Node", "Total SNPs", "Number of SNPs Inside Recombinations", "Number of SNPs Outside Recombinations",
            "Number of Recombination Blocks", "Bases in Recombinations Including Gaps",

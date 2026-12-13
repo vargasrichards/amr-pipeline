@@ -242,7 +242,7 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
               plot_lineage_dynamics(comp, rot, mt, o$area_group, o$area_palette, ab,
                                     tt$tree, d$phyloamr_traits, tc, tt$dates),
               7.2, function(p) 2.7 * n_panels(p) + 0.035 * max(0, (if (is.null(tt$tree)) 0 else length(tt$tree$tip.label)) - 25),
-              sprintf("Dynamics of %s: %% of isolates per %s and collection-year bin; %% R or I through time per group (cells with >= %d isolates, groups present in >= 2 bins) and over all isolates; with --run_phylo, a Muller plot of the %s clades phyloAMR reconstructed inside each lineage (phylogenetic clusters numbered per lineage, singletons pooled as emergences; %d-year bins over the phylo-subsampled genomes of %s), and %s's clonal genealogy (%s) with each tip's state (lab phenotype where known, else predicted) and its gain event, ladderized, a diamond on each node with ClonalFrame2 clade posterior support >= 0.9.",
+              sprintf("Dynamics of %s: %% of isolates per %s and collection-year bin; %% R or I through time per group (cells with >= %d isolates, groups present in >= 2 bins) and over all isolates; with --run_phylo, a Muller plot of the %s clades phyloAMR reconstructed inside each lineage (phylogenetic clusters numbered per lineage, singletons pooled as emergences; %d-year bins over the phylo-subsampled genomes of %s), and %s's clonal genealogy (%s) with each tip's state (lab phenotype where known, else predicted) and its gain event, ladderized, with the ClonalFrame2 clade posterior support (%%) printed at each node.",
                       if (has_rows(comp)) comp$location[1] else "the busiest location",
                       tolower(unname(COMPOSITION_GROUPS[o$area_group])), o$time_min_n,
                       if (!is.null(mt)) mt$drug else "resistance", mb,
@@ -257,10 +257,16 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
                                  o$tree_min_tips),
               7.2, function(p) 0.9 * n_panels(p) + 0.045 * sum(vapply(tree_clusters(d$trees, o$tree_top, o$tree_min_tips),
                     function(c) length((d$trees$dated[[c]] %||% d$trees$medoid[[c]])$tip.label), 0L)),
-              sprintf("Clonal genealogy of the %d largest lineages with a tree (>= %d genomes): %s, tips coloured by the state phyloAMR analysed and marked with their gain event, a diamond where the ClonalFrame2 clade posterior support is >= 0.9.",
+              sprintf("Clonal genealogy of the %d largest lineages with a tree (>= %d genomes): %s, tips coloured by the state phyloAMR analysed and marked with their gain event, the ClonalFrame2 clade posterior support (%%) printed at each node.",
                       length(tree_clusters(d$trees, o$tree_top, o$tree_min_tips)), o$tree_min_tips,
                       if (length(d$trees$dated)) "BactDating calendar axis with 95% credible intervals" else
                         "ClonalFrame2, substitutions per site"))
+  emit_figure(ctx, "ne_history",
+              plot_ne_history(d$ne, if (is.null(mt)) NULL else muller_colours(mt, o$area_palette),
+                              palette = o$area_palette),
+              7.2, 2.8,
+              "Effective population size of each lineage through time (mlesky skygrid on the BactDating tree; log axis, band = parametric bootstrap 95% interval).")
+  emit_table(ctx, "ne", d$ne, "Per lineage x skygrid point: effective population size with its bootstrap interval.")
   emit_table(ctx, "node_support", d$node_support,
              "Per lineage x tree node: clade posterior support (proportion of post-burn-in ClonalFrame2 trees holding the clade).")
   emit_table(ctx, "muller_populations", if (!is.null(mt)) dplyr::mutate(mt$pop, drug = mt$drug) else NULL,

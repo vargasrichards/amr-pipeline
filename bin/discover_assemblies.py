@@ -54,7 +54,7 @@ import fetch_genomes as fg  # noqa: E402  (shared HTTP layer, rate limiter, NCBI
 # ------------------------------------------------------------------------------------------------ constants
 CAND_COLS = ["accession", "paired_accession", "sources", "organism", "species", "taxid", "strain", "biosample",
              "assembly_level",
-             "assembly_status", "release_date", "n_contigs", "contig_n50", "genome_length", "gc_percent",
+             "assembly_status", "release_date", "collection_year", "n_contigs", "contig_n50", "genome_length", "gc_percent",
              "checkm_completeness", "checkm_contamination", "checkm_source", "ani_status", "atypical",
              "atypical_reasons", "is_mag", "bvbrc_genome_id", "bvbrc_genome_quality", "tier", "tier_reason",
              "selected", "duplicate_of", "bioproject", "sample_project", "sample_project_source", "project_weight"]
@@ -65,7 +65,7 @@ NCBI_PROJECT_COLS = ["ncbi_biosample_bioprojects", "ncbi_biosample_owner"]
 NCBI_REPORT_COLS = NCBI_EXTRA + [c for c in fg.NCBI_COLS if c not in NCBI_EXTRA] + NCBI_PROJECT_COLS
 BV_FIELDS = ["assembly_accession", "genome_id", "genome_name", "species", "genome_quality", "genome_status",
              "contigs", "contig_n50", "genome_length", "gc_content", "checkm_completeness", "checkm_contamination",
-             "taxon_id", "biosample_accession", "bioproject_accession"]
+             "taxon_id", "biosample_accession", "bioproject_accession", "collection_year"]
 TIERS = ["high", "medium_high", "unassessed", "low", "excluded"]
 COMPLETE_LEVELS = {"complete genome", "chromosome"}
 MAG_PACKAGES = ("MIMAG", "MISAG", "MIUVIG")
@@ -385,6 +385,8 @@ def build_candidate(group, target_species):
         "biosample": first(ncbi, "ncbi_biosample", acc) or bv.get("biosample_accession", ""),
         "assembly_level": level, "assembly_status": status,
         "release_date": (first(ncbi, "ncbi_release_date", acc) or "")[:10],
+        "collection_year": fg.parse_year(first(ncbi, "bs_collection_date", acc)) or
+                           fg.parse_year(bv.get("collection_year", "")),
         "n_contigs": first(ncbi, "ncbi_contigs", acc) or bv.get("contigs", ""),
         "contig_n50": first(ncbi, "ncbi_contig_n50", acc) or bv.get("contig_n50", ""),
         "genome_length": first(ncbi, "ncbi_total_length", acc) or bv.get("genome_length", ""),
@@ -586,12 +588,46 @@ def stratified_pick(members, n, seed, label):
     return keep
 
 
+def collection_year(c):
+    """Candidate collection year as an int, or None when it is missing or unparseable."""
+    y = fnum(c.get("collection_year"))
+    return int(y) if y is not None and 1800 <= y <= dt.date.today().year + 1 else None
+
+
+def oldest_quota(frac, pool, max_genomes=0, project_max=0):
+    """How many of the oldest assemblies to keep aside: a share of what the caps will leave.
+
+    With --max-genomes that is the cap itself; with only a project cap it is what the project cap allows
+    (project_max x projects); with no cap at all nothing is dropped, so nothing has to be reserved.
+    """
+    f = float(frac or 0.0)
+    if f <= 0 or not pool:
+        return 0
+    if int(max_genomes or 0) > 0:
+        n = int(max_genomes)
+    elif int(project_max or 0) > 0:
+        n = int(project_max) * len({project_key(c) for c in pool})
+    else:
+        return 0
+    return min(len(pool), int(-(-f * min(n, len(pool)) // 1)))
+
+
+def pick_oldest(pool, n):
+    """The n oldest eligible candidates (by collection year, then accession); those without a year are last."""
+    dated = [c for c in pool if collection_year(c) is not None]
+    dated.sort(key=lambda c: (collection_year(c), c["accession"]))
+    return set(map(id, dated[:n]))
+
+
 def select_candidates(cands, min_tier="medium_high", include_unassessed=True, max_genomes=0, seed=42,
-                      include_suppressed=False, project_max=0, project_balance=False):
+                      include_suppressed=False, project_max=0, project_balance=False, oldest_frac=0.0):
     """Set c['selected'] (and project_weight) in place; returns Counter of non-selection reasons.
 
     Eligible = tier in eligible_tiers(), not a BioSample duplicate, and assembly_status == 'current' (unless
     include_suppressed).  Then, in this order:
+      oldest_frac > 0      the oldest oldest_frac of the quota (by collection year) is reserved first and is
+                           exempt from both caps, so the early isolates that carry the historical signal of a
+                           lineage survive a sample dominated by recent outbreak sequencing.
       project_max > 0      at most project_max assemblies per sample project (seeded, tier-stratified within the
                            project); the rest count as 'project_cap'.  Assemblies without a project are singletons.
       max_genomes > 0      seeded sample of max_genomes: stratified by tier (default), or, with project_balance,
@@ -609,6 +645,14 @@ def select_candidates(cands, min_tier="medium_high", include_unassessed=True, ma
             why[r] += 1
         else:
             pool.append(c)
+    total = int(max_genomes or 0)
+    reserved = pick_oldest(pool, oldest_quota(oldest_frac, pool, total, project_max))
+    if reserved:
+        yrs = [collection_year(c) for c in pool if id(c) in reserved]
+        print(f"[discover] reserved {len(reserved)} of the oldest assemblies for context "
+              f"({min(yrs)}-{max(yrs)}), exempt from the caps", file=sys.stderr, flush=True)
+        pool = [c for c in pool if id(c) not in reserved]
+        total = max(0, total - len(reserved))
     if int(project_max or 0) > 0:
         groups = defaultdict(list)
         for c in pool:
@@ -618,7 +662,6 @@ def select_candidates(cands, min_tier="medium_high", include_unassessed=True, ma
             keep |= stratified_pick(members, int(project_max), seed, "project_max:" + g)
         why["project_cap"] += sum(1 for c in pool if id(c) not in keep)
         pool = [c for c in pool if id(c) in keep]
-    total = int(max_genomes or 0)
     if project_balance and total > 0:
         groups = defaultdict(list)
         for c in pool:
@@ -642,6 +685,9 @@ def select_candidates(cands, min_tier="medium_high", include_unassessed=True, ma
             c["selected"] = "true"
         else:
             why["max_genomes_cap"] += 1
+    for c in cands:
+        if id(c) in reserved:
+            c["selected"] = "true"
     set_project_weights(cands)
     return why
 
@@ -949,6 +995,8 @@ def parse_args(argv=None):
     p.add_argument("--allow-atypical", action="store_true")
     p.add_argument("--max-genomes", type=int, default=0, help="0 = no cap; else seeded tier-stratified sample")
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--oldest-frac", type=float, default=0.0,
+                   help="reserve this share of the quota for the oldest assemblies (by collection year)")
     p.add_argument("--project-max", type=int, default=0,
                    help="max assemblies selected per sample project (0 = no cap); see 'Sample projects' above")
     p.add_argument("--project-balance", default="false",
@@ -1015,7 +1063,7 @@ def main(argv=None):
     thr["allow_atypical"] = a.allow_atypical
     sel = dict(min_tier=a.min_tier, include_unassessed=truthy(a.include_unassessed), max_genomes=a.max_genomes,
                seed=a.seed, include_suppressed=a.include_suppressed, project_max=a.project_max,
-               project_balance=truthy(a.project_balance))
+               project_balance=truthy(a.project_balance), oldest_frac=a.oldest_frac)
     assembly_only = [x.strip() for x in a.assembly_only_projects.split(",") if x.strip()]
     lookup = None
     if a.run_studies_table:
