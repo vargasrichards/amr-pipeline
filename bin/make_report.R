@@ -44,7 +44,13 @@ OPTIONS <- list(
   list("area-group", "lineage", "composition_area grouping: lineage | mlst | serotype"),
   list("area-location", "", "composition_area country (default: the one with most isolates)"),
   list("area-palette", "Sunset2", "composition_area PNWColors palette"),
-  list("area-top", 10, "composition_area groups shown; the rest are collapsed into Other"))
+  list("area-top", 10, "composition_area groups shown; the rest are collapsed into Other"),
+  list("time-drugs", "", "lineage_dynamics antibiotics, comma separated (default: up to --time-max-drugs that vary)"),
+  list("time-min-n", 3, "lineage_dynamics minimum isolates in a group x year bin cell"),
+  list("time-max-drugs", 4, "lineage_dynamics antibiotics chosen automatically"),
+  list("muller-drug", "", "lineage_dynamics Muller panel antibiotic (default: most isolates in spread clades)"),
+  list("muller-location", "", "lineage_dynamics Muller panel country (default: every location)"),
+  list("muller-bin-years", 0, "lineage_dynamics Muller panel year-bin width (0 = max(--bin-years, 5))"))
 
 #' Print usage and exit
 usage <- function(status = 0) {
@@ -89,6 +95,8 @@ main <- function() {
   options(amrplots.dir = file.path(normalizePath(amrplots), "R"))
   source(file.path(getOption("amrplots.dir"), "load.R"))
   num <- function(x) as.numeric(x)
+  # comma-separated flag -> character vector (empty / absent -> NULL, i.e. the report's own default)
+  csv_list <- function(x) { v <- trimws(unlist(strsplit(x %||% "", ","))); if (length(v <- v[nzchar(v)])) v else NULL }
   if (!is.null(a$species) && !nzchar(trimws(a$species))) a$species <- NULL
   opts <- list(
     species = a$species, min_n = num(a$`min-n`), bin_years = num(a$`bin-years`), min_year = num(a$`min-year`),
@@ -97,7 +105,11 @@ main <- function() {
     max_countries = num(a$`max-countries`), map_classes = num(a$`map-classes`),
     max_track_genomes = num(a$`max-track-genomes`), top_lineages = num(a$`top-lineages`), top_mge_clusters = num(a$`top-mge-clusters`),
     max_call_drugs = num(a$`max-call-drugs`), min_completeness = num(a$`min-completeness`),
-    max_contamination = num(a$`max-contamination`), fix_us_georgia = tolower(a$`fix-us-georgia`) %in% c("true", "1", "yes"))
+    max_contamination = num(a$`max-contamination`), fix_us_georgia = tolower(a$`fix-us-georgia`) %in% c("true", "1", "yes"),
+    area_group = a$`area-group`, area_location = a$`area-location`, area_palette = a$`area-palette`,
+    area_top = num(a$`area-top`), time_drugs = csv_list(a$`time-drugs`), time_min_n = num(a$`time-min-n`),
+    time_max_drugs = num(a$`time-max-drugs`), muller_drug = a$`muller-drug`, muller_location = a$`muller-location`,
+    muller_bin_years = num(a$`muller-bin-years`))
   report_dir <- a$`report-dir` %||% file.path(a$outdir, "report")
   ctx <- run_report(a$outdir, report_dir, amrplots, opts)
   w <- ctx$figures$status == "written"

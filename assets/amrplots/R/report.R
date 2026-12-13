@@ -9,7 +9,9 @@ report_defaults <- function() list(
   min_tested_map = 10, top_genes = 30, top_discordant = 20, top_k_states = 5, max_countries = 12,
   map_classes = 6, max_track_genomes = 6, top_lineages = 20, top_mge_clusters = 25, max_call_drugs = 12, fix_us_georgia = FALSE,
   min_completeness = 90, max_contamination = 5,
-  area_group = "lineage", area_location = "", area_palette = "Sunset2", area_top = 10)
+  area_group = "lineage", area_location = "", area_palette = "Sunset2", area_top = 10,
+  time_drugs = NULL, time_min_n = 3, time_max_drugs = 4, muller_drug = "", muller_location = "",
+  muller_bin_years = 0)
 
 #' New report context (records written figures and tables for the index)
 #' @param report_dir output directory
@@ -228,6 +230,22 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
                       if (has_rows(comp)) comp$location[1] else "the busiest location",
                       tolower(unname(COMPOSITION_GROUPS[o$area_group])), o$min_n, o$area_top))
   emit_table(ctx, "composition_over_time", comp, "Per location x year bin x group: isolates, bin total and fraction (composition_area).")
+  rot <- resistance_over_time(ci, calls, o$time_drugs, o$area_location, o$bin_years, o$min_year, o$min_n,
+                              o$area_top, o$time_min_n, o$time_max_drugs)
+  # only the phylo subsample is on the trees, so the Muller panel bins at least 5 years unless told otherwise
+  mb <- if (!is.null(o$muller_bin_years) && o$muller_bin_years > 0) o$muller_bin_years else max(o$bin_years, 5)
+  mt <- muller_tables(d$phyloamr_clusters, d$lineages, meta, o$muller_drug, mb, o$min_year,
+                      o$muller_location, o$area_top)
+  emit_figure(ctx, "lineage_dynamics", plot_lineage_dynamics(comp, rot, mt, o$area_group, o$area_palette, ab),
+              7.2, function(p) 2.7 * n_panels(p),
+              sprintf("Dynamics of %s: %% of isolates per %s and collection-year bin; %% R or I through time per group (cells with >= %d isolates, groups present in >= 2 bins) and over all isolates; with --run_phylo, a Muller plot of the %s clades phyloAMR reconstructed inside each lineage (phylogenetic clusters numbered per lineage, singletons pooled as emergences; %d-year bins over the phylo-subsampled genomes of %s).",
+                      if (has_rows(comp)) comp$location[1] else "the busiest location",
+                      tolower(unname(COMPOSITION_GROUPS[o$area_group])), o$time_min_n,
+                      if (!is.null(mt)) mt$drug else "resistance", mb,
+                      if (nzchar(o$muller_location %||% "")) o$muller_location else "every location"))
+  emit_table(ctx, "resistance_over_time", rot, "Per location x antibiotic x group x year bin: isolates, isolates R or I and %.")
+  emit_table(ctx, "muller_populations", if (!is.null(mt)) dplyr::mutate(mt$pop, drug = mt$drug) else NULL,
+             "Per year bin x Muller identity (lineage background, spread clade or pooled emergences): isolates on the phyloAMR trees.")
   rs <- recombination_summary(d$gubbins, d$cluster_summary)
   emit_figure(ctx, "recombination", plot_recombination(d$gubbins, d$cluster_summary), 7.2,
               function(p) 0.9 + 0.22 * min(25, if (has_rows(rs)) nrow(rs) else 1),

@@ -40,6 +40,8 @@ save_figure(p, "figs", "classes", 7.2, 3)
 | `R/mge_clusters.R` | vclust clusters and length bins: `read_mge_clusters()`, `read_mge_cluster_summary()`, `read_mge_length_bins()`, `plot_mge_length_bins()`, `cluster_lineage_carriage()`, `plot_mge_clusters()`. |
 | `R/calls.R` | `isolate_funnel()` (isolates per pipeline stage), `resistance_calls()` (lab call if known, else genotype prediction), `call_counts()`, `call_drugs()`, `lab_predicted_counts()`, `plot_lab_vs_predicted()`, `plot_isolates_resistance()`. |
 | `R/lineage.R` | PopPUNK: `read_sample_lineages()`, `read_cluster_summary()`, `lineage_tables()`, `plot_lineages()`, `lineage_summary()`. |
+| `R/composition.R` | Composition at one location through time: `composition_input()`, `busiest_location()`, `composition_assign()` (the grouping the dynamics panels share), `composition_over_time()`, `composition_levels()`, `composition_colours()` (PNWColors), `plot_composition_area()`. |
+| `R/dynamics.R` | Resistance through time and ancestry: `read_phyloamr_clusters()`, `resistance_over_time()`, `plot_resistance_time()`, `muller_identities()`, `muller_tables()`, `muller_colours()`, `plot_muller()` (ggmuller), `plot_lineage_dynamics()`. |
 | `R/recombination.R` | Gubbins 3.x: `locate_gubbins()`, `read_gubbins_stats()`, `read_gubbins_gff()`, `load_gubbins()`, `recombination_summary()`, `recombination_density()`, `plot_recombination()`. |
 | `R/maps.R` | `world_geometry()`, `choropleth()`, `country_summary()`, `plot_map_overview()`, `plot_map_classes()`, `country_nonsusceptible()`, `plot_map_phenotype()`. |
 | `R/compare.R` | `frequency_by_country_time()`, `plot_frequency_by_country()`, `resistant_state_shares()`, `plot_resistant_states()`, `resistant_marker_summary()`. |
@@ -72,6 +74,8 @@ inputs are absent or too small. `run_report()` records skipped figures in `repor
 | `isolates_resistance` | candidates, qc_summary, tool matrices, genomad, lineages, gubbins; genotype states, phenotypes | A isolates per pipeline stage (log axis when counts span > 20-fold); B per antibiotic, over the same isolates: lab call (R / I-NS / S / not reported) directly above each genotype source's prediction (R / S); % R inside, isolates on the right |
 | `genotype_performance_country` | genotype states, phenotypes, metadata (country) | sensitivity, specificity and categorical agreement vs lab R/S per antibiotic x source x isolate country (Wilson 95%; All countries row; strip p = chi-squared test for differences between countries); tables `genotype_performance_by_country`, `genotype_performance_country_heterogeneity` |
 | `lineages` | lineages/sample_lineages.tsv (+ calls, class presence) | Largest PopPUNK lineages: genomes; % R or I per antibiotic; % with each drug class |
+| `composition_area` | lineages (or metadata mlst / serotype), metadata | Stacked area on [0, 1]: share of isolates per lineage and collection-year bin at one location (PNWColors; groups outside the top n as Other) |
+| `lineage_dynamics` | the above, plus calls and (with `run_phylo`) phylo/phyloamr_clusters.tsv | A composition_area; B % R or I per group and year bin with an All isolates line; C Muller plot (ggmuller) nesting each phyloAMR phylogenetic cluster and the pooled singletons inside its lineage - phylo-subsampled genomes only |
 | `recombination` | gubbins/<cluster>/*.per_branch_statistics.csv + *.recombination_predictions.gff (+ lineages/cluster_summary.tsv) | r/m per Gubbins cluster; recombination-block density along each cluster's reference-mapped alignment |
 
 ## Definitions and caveats

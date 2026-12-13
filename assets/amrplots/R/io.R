@@ -33,7 +33,8 @@ CONTRACT_TABLES <- c(
   spn_pbp_predictions = "spn_pbp/spn_pbp_predictions.tsv",
   spn_pbp_calls = "spn_pbp/spn_pbp_calls.tsv",
   sample_lineages = "lineages/sample_lineages.tsv",
-  cluster_summary = "lineages/cluster_summary.tsv")
+  cluster_summary = "lineages/cluster_summary.tsv",
+  phyloamr_clusters = "phylo/phyloamr_clusters.tsv")
 
 #' Find the CONTRACT tables below a directory
 #'
@@ -208,6 +209,7 @@ load_outdir <- function(outdir, fix_us_georgia = FALSE) {
     spn_pbp_calls = read_tsv_chr(p$spn_pbp_calls),
     lineages = read_sample_lineages(p$sample_lineages),
     cluster_summary = read_cluster_summary(p$cluster_summary),
+    phyloamr_clusters = read_phyloamr_clusters(p$phyloamr_clusters),
     gubbins = load_gubbins(outdir))
 }
 

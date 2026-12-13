@@ -172,6 +172,19 @@ def main():
                      "run" if run else "skipped_n<10"])
     write(f"{O}/lineages/cluster_summary.tsv", ["cluster", "species", "n_total", "n_used", "subsampled", "reference",
           "status"], summ)
+    # phyloAMR on the clusters large enough for a tree (modules/phylo.nf): every tip of a cluster's tree is
+    # assigned to a gain event - a phylogenetic cluster (spread), a singleton (emergence) or no feature
+    pac = []
+    for li, (scheme, ext, n) in enumerate(LINEAGES):
+        label = f"{scheme}{ext}" if ext else "PP7"
+        members = [s for s in samples if lin_of[s] == li]
+        if len(members) < 10:
+            continue
+        for j, s in enumerate(sorted(members)):
+            res = any(DRUG[g] == "erythromycin" for g in carried[s])
+            asr = "No feature" if not res else ("singleton" if j % 7 == 0 else f"cluster_{20 + li}")
+            pac.append([f"{SKEY}__{label}", "erythromycin", s, asr])
+    write(f"{O}/phylo/phyloamr_clusters.tsv", ["cluster", "drug", "tip_name", "asr_cluster"], pac)
     # Gubbins for the two largest clusters
     hdr = ["Node", "Total SNPs", "Number of SNPs Inside Recombinations", "Number of SNPs Outside Recombinations",
            "Number of Recombination Blocks", "Bases in Recombinations Including Gaps",
