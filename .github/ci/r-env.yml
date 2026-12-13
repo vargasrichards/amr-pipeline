@@ -22,3 +22,4 @@ dependencies:
   - r-ggh4x
   - r-countrycode
   - r-pnwcolors
+  - r-ggmuller

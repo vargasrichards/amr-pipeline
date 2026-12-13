@@ -445,3 +445,25 @@ through time, as a stacked area on [0, 1] in a PNWColors palette. Grouping `repo
 never read off a handful of genomes. The table behind it is `report/tables/composition_over_time.tsv`
 (`location, bin, mid, bin_lab, group, n, total, frac`).
 
+**lineage_dynamics figure (report).** The same location through time, in up to three panels that share one
+grouping (the `report_area_top` largest groups, the rest "Other") and one palette, so a band of panel A, a line
+of panel B and a background of panel C are the same isolates:
+
+- **A** the composition_area stacked area (the standalone figure is kept as well);
+- **B** the percentage of isolates R or I per group and year bin, with an "All isolates" line in black.
+  Antibiotics are `report_time_drugs`, or the `report_time_max_drugs` whose prevalence is closest to 50 %
+  among the isolates shown (a drug at 0 % or 100 % everywhere has no trend). A cell (group x bin) needs
+  `report_time_min_n` isolates and a group needs two such bins, so a line is never drawn through single
+  genomes. Table: `report/tables/resistance_over_time.tsv`
+  (`location, drug, group, bin, mid, bin_lab, k, n, pct, source`).
+- **C** a Muller plot (ggmuller), only with `run_phylo: true`. PopPUNK lineages are a flat partition, so the
+  only reconstructed ancestry is *within* a lineage: every tip of a lineage's ClonalFrame2 tree carries a
+  phyloAMR call (`phylo/phyloamr_clusters.tsv`), and the bands nest each phylogenetic cluster (resistance that
+  spread, numbered per lineage largest first) and the pooled singletons ("emergences") inside their lineage's
+  background; lineages themselves are siblings off one root, not ancestors of one another. Tips that reverted
+  to susceptible are counted in the background. The antibiotic is `report_muller_drug` (default: the one with
+  most isolates in spread clusters) and the location `report_muller_location` (default: all). Only genomes on
+  the trees are counted - `phylo_max_genomes` subsamples each lineage - so panel C is the ancestry-resolved
+  subsample, not every isolate. Table: `report/tables/muller_populations.tsv`
+  (`Generation, Identity, Population, drug`).
+

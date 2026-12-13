@@ -38,16 +38,18 @@ busiest_location <- function(ci) {
   dplyr::count(ci, country, sort = TRUE)$country[1]
 }
 
-#' Composition of one location through time
+#' Isolates of one location in year bins, with the groups outside the top n collapsed into "Other"
 #'
-#' Year bins are those of add_year_bins() (`width`, `min_year`). Bins with fewer than `min_n` isolates are dropped,
-#' so a fraction is never read off a handful of genomes. The `top_n` largest groups at the location are kept, the
-#' rest are collapsed into "Other"; within a bin the fractions sum to 1.
+#' The grouping the composition figures share: `composition_over_time()` counts these rows and
+#' `resistance_over_time()` (dynamics.R) joins resistance calls to them, so a band of the stacked area and a
+#' line of the resistance panel are the same isolates. Year bins are those of add_year_bins() (`width`,
+#' `min_year`); bins with fewer than `min_n` isolates are dropped, so a fraction is never read off a handful
+#' of genomes.
 #' @param ci composition_input() output; @param location country ("" / NULL = busiest_location())
 #' @param width year-bin width; @param min_year earliest year; @param min_n minimum isolates per bin
 #' @param top_n groups kept; the rest become "Other"
-#' @return tibble location, bin, mid, bin_lab, group, n, total, frac; NULL when nothing is left
-composition_over_time <- function(ci, location = NULL, width = 5, min_year = 1990, min_n = 10, top_n = 10) {
+#' @return tibble sample, location, bin, mid, bin_lab, group, total (isolates in the bin); NULL when empty
+composition_assign <- function(ci, location = NULL, width = 5, min_year = 1990, min_n = 10, top_n = 10) {
   if (!has_rows(ci)) return(NULL)
   loc <- if (is.null(location) || !nzchar(location)) busiest_location(ci) else location
   x <- dplyr::filter(ci, country == loc)
@@ -61,9 +63,24 @@ composition_over_time <- function(ci, location = NULL, width = 5, min_year = 199
   top <- dplyr::count(x, group, sort = TRUE)$group
   top <- utils::head(top, top_n)
   x %>% dplyr::mutate(group = ifelse(group %in% top, group, "Other")) %>%
-    dplyr::count(location = country, bin, mid, bin_lab, group, name = "n") %>%
     dplyr::left_join(tot, by = "bin") %>%
+    dplyr::select(sample, location = country, bin, mid, bin_lab, group, total)
+}
+
+#' Composition of one location through time
+#'
+#' The `top_n` largest groups at the location are kept, the rest are collapsed into "Other"; within a bin the
+#' fractions sum to 1. Arguments are those of composition_assign().
+#' @param ci composition_input() output; @param location country ("" / NULL = busiest_location())
+#' @param width year-bin width; @param min_year earliest year; @param min_n minimum isolates per bin
+#' @param top_n groups kept; the rest become "Other"
+#' @return tibble location, bin, mid, bin_lab, group, n, total, frac; NULL when nothing is left
+composition_over_time <- function(ci, location = NULL, width = 5, min_year = 1990, min_n = 10, top_n = 10) {
+  a <- composition_assign(ci, location, width, min_year, min_n, top_n)
+  if (is.null(a)) return(NULL)
+  a %>% dplyr::count(location, bin, mid, bin_lab, group, total, name = "n") %>%
     dplyr::mutate(frac = n / total) %>%
+    dplyr::select(location, bin, mid, bin_lab, group, n, total, frac) %>%
     dplyr::arrange(bin, dplyr::desc(n))
 }
 
@@ -90,12 +107,14 @@ composition_colours <- function(levels, palette = "Sunset2") {
 #' A second axis is not used: bin sizes are in the table written next to the figure.
 #' @param comp composition_over_time() output; @param group group name for the legend title (COMPOSITION_GROUPS)
 #' @param palette PNWColors palette name
+#' @param cols named colours to use (NULL = composition_colours(); lets the dynamics panels share one palette)
 #' @return ggplot or NULL (skip)
-plot_composition_area <- function(comp, group = "lineage", palette = "Sunset2") {
+plot_composition_area <- function(comp, group = "lineage", palette = "Sunset2", cols = NULL) {
   if (!has_rows(comp)) return(skip_figure("composition_area", "no location with enough isolates per year bin"))
   if (dplyr::n_distinct(comp$bin) < 2) return(skip_figure("composition_area", "fewer than 2 year bins"))
   lv <- composition_levels(comp)
-  cols <- composition_colours(lv, palette)
+  cols <- if (is.null(cols)) composition_colours(lv, palette) else
+    c(cols[intersect(lv, names(cols))], composition_colours(setdiff(lv, names(cols)), palette))
   # every group gets a value in every bin (0 where absent), so the areas stack without gaps
   d <- tidyr::complete(comp, tidyr::nesting(bin, mid, bin_lab), group = lv, fill = list(n = 0, frac = 0)) %>%
     dplyr::mutate(group = factor(group, lv))
@@ -105,7 +124,7 @@ plot_composition_area <- function(comp, group = "lineage", palette = "Sunset2") 
     ggplot2::scale_y_continuous(expand = c(0, 0), labels = scales::label_percent(accuracy = 1)) +
     ggplot2::coord_cartesian(ylim = c(0, 1)) +
     ggplot2::scale_x_continuous(breaks = sort(unique(comp$mid)), labels = comp$bin_lab[match(sort(unique(comp$mid)), comp$mid)],
-                                expand = c(0, 0)) +
+                                expand = c(0, 0), guide = ggplot2::guide_axis(check.overlap = TRUE)) +
     ggplot2::labs(x = "Collection year", y = "Isolates") + theme_amr() +
     ggplot2::theme(legend.position = "right", legend.key.size = grid::unit(7, "pt"))
 }

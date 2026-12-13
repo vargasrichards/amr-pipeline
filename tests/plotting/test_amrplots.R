@@ -246,11 +246,50 @@ local({
   check("composition: skips on NULL input", is.null(plot_composition_area(NULL)))
   check("composition: skips with one bin",
         is.null(plot_composition_area(dplyr::filter(comp, bin == min(bin)))))
+
+  # ---- lineage_dynamics: resistance through time and the Muller plot of phyloAMR ancestry -------
+  calls <- tidyr::expand_grid(sample = meta$sample, drug = c("penicillin", "tetracycline")) %>%
+    dplyr::mutate(source = "AMRFinderPlus",
+                  call = ifelse((seq_len(dplyr::n()) + match(drug, c("penicillin", "tetracycline"))) %% 3 == 0, "R", "S"))
+  rot <- resistance_over_time(ci, calls, NULL, "Malawi", 5, 2000, 10, 4, min_cell = 3, max_drugs = 2)
+  check("resistance_over_time: every cell has >= min_cell isolates", all(rot$n >= 3))
+  check("resistance_over_time: pct is k/n", all(abs(rot$pct - 100 * rot$k / rot$n) < 1e-9))
+  check("resistance_over_time: an All isolates line per antibiotic",
+        all(table(rot$drug[rot$group == "All isolates"]) >= 2) && dplyr::n_distinct(rot$drug) == 2)
+  check("resistance_over_time: one location only", all(rot$location == "Malawi"))
+  check("resistance_over_time: chosen antibiotics only",
+        identical(sort(unique(resistance_over_time(ci, calls, "penicillin", "Malawi", 5, 2000, 10, 4)$drug)), "penicillin"))
+  check("resistance_over_time: figure built", inherits(plot_resistance_time(rot), "ggplot"))
+  check("resistance_over_time: skips on NULL input", is.null(plot_resistance_time(NULL)))
+
+  pac <- tibble::tibble(sample = meta$sample, drug = "penicillin",
+                        asr_cluster = rep(c("cluster_11", "cluster_11", "singleton", "No feature"), length.out = n))
+  pac$lineage <- NULL
+  mt <- muller_tables(dplyr::mutate(pac, phylo_cluster = "c"), lin, meta, "penicillin", 5, 2000, NULL, 4)
+  check("muller: a background identity per lineage plus its clades and emergences",
+        all(mt$lineages %in% mt$edges$Identity) && all(mt$edges$Parent[mt$edges$Identity %in% mt$lineages] == MULLER_ROOT) &&
+          any(grepl(" C1$", mt$edges$Identity)) && any(grepl("emergences$", mt$edges$Identity)))
+  check("muller: clades are nested in their lineage",
+        all(sub(" (C[0-9]+|emergences)$", "", setdiff(mt$edges$Identity, mt$lineages)) %in% mt$lineages))
+  check("muller: every identity has a population in every bin",
+        nrow(mt$pop) == dplyr::n_distinct(mt$pop$Generation) * dplyr::n_distinct(mt$pop$Identity))
+  check("muller: only tips on the trees are counted", sum(mt$pop$Population) == nrow(mt$ids))
+  check("muller: a colour per identity, clades darker than their lineage",
+        all(c(MULLER_ROOT, mt$edges$Identity) %in% names(muller_colours(mt, "Sunset2"))))
+  check("muller: figure built", inherits(plot_muller(mt), "ggplot"))
+  check("muller: skips without ancestry", is.null(plot_muller(NULL)) &&
+          is.null(muller_tables(NULL, lin, meta)) && is.null(muller_identities(NULL, lin)))
+  check("lineage_dynamics: panels combined", inherits(plot_lineage_dynamics(comp, rot, mt), "patchwork"))
+  shared <- composition_colours(unique(c(setdiff(composition_levels(comp), "Other"), mt$lineages, "Other")), "Sunset2")
+  check("lineage_dynamics: one palette across the panels",
+        identical(unname(muller_colours(mt, "Sunset2", shared)[mt$lineages]), unname(shared[mt$lineages])))
+  check("lineage_dynamics: skips when no panel can be drawn", is.null(plot_lineage_dynamics(NULL, NULL, NULL)))
 })
 
 pop <- file.path(REPORTS, "population_report")
 if (dir.exists(pop)) {
-  want <- c("mge_genomes", "isolates_resistance", "lineages", "recombination", "mge_replicons", "composition_area")
+  want <- c("mge_genomes", "isolates_resistance", "lineages", "recombination", "mge_replicons", "composition_area",
+            "lineage_dynamics")
   check("population: new figures written (PNG + PDF)",
         all(file.exists(file.path(pop, "figures", paste0(rep(want, each = 2), c(".png", ".pdf"))))))
   stg <- readr::read_tsv(file.path(pop, "tables", "isolate_stages.tsv"), show_col_types = FALSE)
@@ -261,6 +300,10 @@ if (dir.exists(pop)) {
   cmp <- readr::read_tsv(file.path(pop, "tables", "composition_over_time.tsv"), show_col_types = FALSE)
   check("population: composition fractions sum to 1 per bin",
         nrow(cmp) > 0 && all(abs(tapply(cmp$frac, cmp$bin, sum) - 1) < 1e-9) && dplyr::n_distinct(cmp$location) == 1)
+  mp <- readr::read_tsv(file.path(pop, "tables", "muller_populations.tsv"), show_col_types = FALSE)
+  check("population: Muller identities nest clades in their lineage",
+        nrow(mp) > 0 && all(mp$Population >= 0) &&
+          all(sub(" (C[0-9]+|emergences)$", "", unique(mp$Identity)) %in% c(MULLER_ROOT, unique(mp$Identity))))
   fl <- readr::read_tsv(file.path(pop, "tables", "mge_genome_flags.tsv"), show_col_types = FALSE)
   check("population: mge_genomes covers every genome", nrow(fl) == 60)
 }

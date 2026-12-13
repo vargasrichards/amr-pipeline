@@ -42,11 +42,11 @@ classify_site <- function(x) {
 #' @param df tibble with numeric `year`
 #' @param width bin width in years (bins start at multiples of `width`)
 #' @param min_year drop records collected before this year (also drops NA years)
-#' @return df with bin (start year), mid (bin midpoint) and bin_lab ("2005-09")
+#' @return df with bin (start year), mid (bin midpoint) and bin_lab ("2005-09", or "2005" for width 1)
 add_year_bins <- function(df, width = 5, min_year = 1990) {
   df %>% dplyr::filter(!is.na(year), year >= min_year) %>%
     dplyr::mutate(bin = width * floor(year / width), mid = bin + (width - 1) / 2,
-                  bin_lab = sprintf("%d-%02d", bin, (bin + width - 1) %% 100))
+                  bin_lab = if (width == 1) as.character(bin) else sprintf("%d-%02d", bin, (bin + width - 1) %% 100))
 }
 
 #' Species key as in the CONTRACT: every non-alphanumeric run replaced by "_"

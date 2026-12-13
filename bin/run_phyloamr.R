@@ -99,7 +99,17 @@ if (length(tr$tip.label) < min_tips) {
   message(sprintf("ok %s: %d tips (%d resistant)", drug, nrow(df), n_res))
 }
 
-bind <- function(l) if (length(l)) dplyr::bind_rows(lapply(l, as.data.frame)) else data.frame()
+# phyloAMR types a summary column by its content (e.g. cluster_size_range is 1 for one cluster and "1-2" for
+# two), so the same column can be numeric for one antibiotic and character for another: bind as character,
+# which is what the TSV holds anyway, rather than losing the whole cluster to a bind_rows type clash.
+bind <- function(l) {
+  if (!length(l)) return(data.frame())
+  dplyr::bind_rows(lapply(l, function(x) {
+    x <- as.data.frame(x, stringsAsFactors = FALSE)
+    x[] <- lapply(x, function(col) if (is.list(col)) vapply(col, function(v) paste(v, collapse = ";"), "") else as.character(col))
+    x
+  }))
+}
 write_tsv(bind(states), paste0(opt$stem, ".phyloamr_states.tsv"))
 write_tsv(bind(transitions), paste0(opt$stem, ".phyloamr_transitions.tsv"))
 write_tsv(bind(clusters), paste0(opt$stem, ".phyloamr_clusters.tsv"))
