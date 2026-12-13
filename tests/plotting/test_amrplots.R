@@ -305,6 +305,24 @@ local({
                                   "c1")$dates, nd))
     check("tree: without a dated tree the medoid one is used, with no dates",
           is.null(dynamics_tree(list(medoid = list(c1 = tr), dated = list(), dates = NULL), "c1")$dates))
+    trl <- ape::ladderize(tr)
+    check("tree: ladderizing keeps node indices and clades",
+          identical(ape::prop.part(trl), ape::prop.part(tr)) &&
+            isTRUE(all.equal(ape::node.depth.edgelength(trl), ape::node.depth.edgelength(tr))))
+    trs <- tr; trs$node.label <- c("1.000", "0.95", "0.40")
+    check("tree: well-supported nodes marked, weak ones not",
+          inherits(plot_lineage_tree(trs, tstates, min_support = 0.9), "ggplot") &&
+            inherits(plot_lineage_tree(trs, tstates, min_support = NA), "ggplot"))
+    nd2 <- dplyr::mutate(nd, support = c(rep(NA_real_, 4), 1, 0.95, 0.4))
+    check("tree: dated support column used",
+          inherits(plot_lineage_tree(tr, tstates, NULL, "penicillin", "c", NULL, nd2), "ggplot"))
+    tl <- list(medoid = list(a__PP1 = tr, a__PP2 = tr), dated = list(), dates = NULL)
+    check("tree: lineage_trees takes the largest trees above min_tips",
+          identical(tree_clusters(tl, top_n = 2, min_tips = 4), c("a__PP1", "a__PP2")) &&
+            !length(tree_clusters(tl, top_n = 2, min_tips = 99)))
+    check("tree: lineage_trees figure built",
+          inherits(plot_lineage_trees(tl, tstates, min_tips = 4), "patchwork"))
+    check("tree: lineage_trees skips without trees", is.null(plot_lineage_trees(NULL, tstates)))
     check("tree: the dynamics panel takes the Muller's largest lineage",
           identical(dynamics_tree_cluster(mt, stats::setNames(list(tr, tr), c("x__ZZ9", paste0("x__", mt$lineages[1])))),
                     paste0("x__", mt$lineages[1])))

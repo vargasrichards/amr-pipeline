@@ -53,6 +53,7 @@ process REPORT {
         --time-max-drugs ${params.report_time_max_drugs} \\
         --muller-drug '${params.report_muller_drug}' --muller-location '${params.report_muller_location}' \\
         --muller-bin-years ${params.report_muller_bin_years} --tree-cluster '${params.report_tree_cluster}' \\
+        --tree-top ${params.report_tree_top} --tree-min-tips ${params.report_tree_min_tips} \\
         2> report/report.log || { cat report/report.log >&2; exit 1; }
     cat report/report.log >&2
     """

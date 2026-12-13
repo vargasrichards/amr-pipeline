@@ -174,7 +174,7 @@ def main():
           "status"], summ)
     # phyloAMR on the clusters large enough for a tree (modules/phylo.nf): every tip of a cluster's tree is
     # assigned to a gain event - a phylogenetic cluster (spread), a singleton (emergence) or no feature
-    pac = []
+    pac, sup_rows = [], []
     for li, (scheme, ext, n) in enumerate(LINEAGES):
         label = f"{scheme}{ext}" if ext else "PP7"
         members = [s for s in samples if lin_of[s] == li]
@@ -185,6 +185,7 @@ def main():
             asr = "No feature" if not res else ("singleton" if j % 7 == 0 else f"cluster_{20 + li}")
             pac.append([f"{SKEY}__{label}", "erythromycin", s, asr])
     write(f"{O}/phylo/phyloamr_clusters.tsv", ["cluster", "drug", "tip_name", "asr_cluster"], pac)
+    write(f"{O}/phylo/node_support.tsv", ["cluster", "node", "is_root", "n_trees", "support"], sup_rows)
     # the cluster's ClonalFrame2 medoid tree (<cluster>.medoid.nwk) and the states phyloAMR analysed
     traits = []
     for li, (scheme, ext, n) in enumerate(LINEAGES):
@@ -199,6 +200,8 @@ def main():
             nodes.append(f"({a},{b}):{rng.uniform(1e-6, 2e-5):.8f}")
         pathlib.Path(f"{O}/phylo/{SKEY}__{label}").mkdir(parents=True, exist_ok=True)
         pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.medoid.nwk").write_text(nodes[0] + ";\n")
+        sup_rows += [[f"{SKEY}__{label}", len(members) + i + 1, int(i == 0), 500,
+                      round(rng.uniform(0.5, 1.0), 3)] for i in range(len(members) - 1)]
         for s in members:
             res = any(DRUG[g] == "erythromycin" for g in carried[s])
             traits.append([s, "erythromycin", 1 if res else 0, "predicted", "AMRFinderPlus"])

@@ -51,8 +51,8 @@ load_trees <- function(outdir) {
     x <- dplyr::bind_rows(lapply(file.path(outdir, f[!duplicated(basename(f))]), read_tsv_chr))
     if (has_rows(x) && all(c("cluster", "node", "date") %in% names(x))) {
       # the collated phylo/node_dates.tsv and the per-cluster copies hold the same rows: keep one of each
-      x <- dplyr::distinct(num_cols(x, c("node", "date", "lower", "upper", "is_tip")), cluster, node,
-                           .keep_all = TRUE)
+      x <- dplyr::distinct(num_cols(x, c("node", "date", "lower", "upper", "is_tip", "support")),
+                           cluster, node, .keep_all = TRUE)
       nd <- split(x, x$cluster)
     }
   }
@@ -61,15 +61,28 @@ load_trees <- function(outdir) {
 
 #' Rectangular phylogram layout of a tree
 #'
-#' x is the distance from the root along the branches, y the tip order of a cladewise traversal; an internal
-#' node sits at the mean y of its children. Returned as the segments to draw and the tip positions.
+#' The tree is ladderized first (ape::ladderize), which is what makes a large tree readable: sibling clades
+#' are ordered by size, so the backbone runs cleanly down one side instead of zig-zagging. x is then the
+#' distance from the root along the branches (or any per-node value, e.g. BactDating dates), y the tip order
+#' of a cladewise traversal, and an internal node sits at the mean y of its children.
 #' @param tr ape::phylo
 #' @param x x of every node (length tips + internal; NULL = distance from the root), e.g. BactDating dates
-#' @return list(segments = tibble(x, xend, y, yend), tips = tibble(label, x, y), nodes = tibble(node, x, y))
-tree_layout <- function(tr, x = NULL) {
+#' @param ladderize order sibling clades by size before laying out
+#' @return list(segments, tips = tibble(label, x, y), nodes = tibble(node, x, y, is_tip), order = node map
+#'   from the input tree's node indices to the laid-out tree's)
+tree_layout <- function(tr, x = NULL, ladderize = TRUE) {
   n <- length(tr$tip.label)
+  if (!is.null(x)) stopifnot(length(x) == n + tr$Nnode)
+  if (ladderize) {
+    # ladderize() keeps tip indices but reorders edges; carry x by node index through the same tree
+    tr2 <- ape::ladderize(tr)
+    if (!is.null(x)) {
+      # node indices are unchanged by ladderize (it only reorders the edge matrix), so x travels as is
+      stopifnot(identical(tr2$tip.label, tr$tip.label))
+    }
+    tr <- tr2
+  }
   if (is.null(x)) x <- ape::node.depth.edgelength(tr)
-  stopifnot(length(x) == n + tr$Nnode)
   e <- ape::reorder.phylo(tr, "cladewise")$edge
   y <- rep(NA_real_, n + tr$Nnode)
   y[e[e[, 2] <= n, 2]] <- seq_len(n)
@@ -104,11 +117,14 @@ tree_state_label <- function(state, basis) {
 #' @param tr ape::phylo (one medoid tree); @param traits phyloamr_traits.tsv (sample, drug, state, basis)
 #' @param clades muller_identities() output or NULL; @param drug antibiotic to show
 #' @param cluster cluster id of the tree (for the axis label); @param cols Muller identity colours or NULL
-#' @param dates node_dates.tsv rows of this cluster (node, date, lower, upper) or NULL: with them the x axis
-#'   is calendar time and every internal node carries BactDating's 95% credible interval
+#' @param dates node_dates.tsv rows of this cluster (node, date, lower, upper, support) or NULL: with them
+#'   the x axis is calendar time and every internal node carries BactDating's 95% credible interval
+#' @param min_support draw a node point where the clade posterior support is at least this (NA = never);
+#'   support comes from the ClonalFrame2 MCMC (cf2_summary.R), via `dates$support` or the tree's node labels
+#' @param label_tips label the tips (only sensible for a small tree)
 #' @return ggplot or NULL (skip)
 plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = NULL, cols = NULL,
-                              dates = NULL) {
+                              dates = NULL, min_support = 0.9, label_tips = FALSE) {
   if (!inherits(tr, "phylo")) return(skip_figure("lineage_tree", "no ClonalFrame2 tree (run_phylo = false?)"))
   if (!requireNamespace("ape", quietly = TRUE)) return(skip_figure("lineage_tree", "ape is not installed"))
   nn <- length(tr$tip.label) + tr$Nnode
@@ -133,11 +149,22 @@ plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = 
   mark <- dplyr::filter(tips, !is.na(kind), kind != "background")
   ci <- if (dated && all(c("lower", "upper") %in% names(dates)))
     dplyr::inner_join(dplyr::filter(L$nodes, !is_tip), dplyr::select(dates, node, lower, upper), by = "node") else NULL
+  # node support: the dated table's column where there is one, else the tree's own node labels
+  sup <- NULL
+  if (!is.na(min_support)) {
+    sv <- if (dated && "support" %in% names(dates)) dates$support[match(L$nodes$node, dates$node)] else
+      c(rep(NA_real_, length(tr$tip.label)), suppressWarnings(as.numeric(tr$node.label %||% rep(NA, tr$Nnode))))
+    if (length(sv) == nrow(L$nodes) && any(is.finite(sv)))
+      sup <- dplyr::filter(dplyr::mutate(L$nodes, support = sv), !is_tip, is.finite(support),
+                           support >= min_support)
+  }
   p <- ggplot2::ggplot() +
     (if (has_rows(ci)) ggplot2::geom_segment(data = ci, ggplot2::aes(x = lower, xend = upper, y = y, yend = y),
-                                             linewidth = 1.1, colour = "#1f6f8b", alpha = 0.35) else NULL) +
+                                             linewidth = 0.5, colour = "#1f6f8b", alpha = 0.25) else NULL) +
     ggplot2::geom_segment(data = L$segments, ggplot2::aes(x, y, xend = xend, yend = yend),
                           linewidth = 0.25, colour = "grey45") +
+    (if (has_rows(sup)) ggplot2::geom_point(data = sup, ggplot2::aes(x, y), shape = 23, size = 1.1,
+                                            stroke = 0.25, colour = "black", fill = "white") else NULL) +
     ggplot2::geom_point(data = dplyr::filter(tips, !is.na(call)),
                         ggplot2::aes(x, y, colour = factor(call, lv)), size = 1.1) +
     ggplot2::scale_colour_manual(values = CALL_COLOURS[lv], name = NULL, drop = FALSE)
@@ -147,10 +174,53 @@ plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = 
                                  shape = 22, size = 1.4, stroke = 0, show.legend = FALSE) +
       (if (length(mc)) ggplot2::scale_fill_manual(values = mc) else ggplot2::scale_fill_discrete())
   }
+  if (label_tips) p <- p + ggplot2::geom_text(data = tips, ggplot2::aes(x + gap * 0.35, y, label = label),
+                                              hjust = 0, size = 1.5, colour = "black")
   p + ggplot2::scale_y_continuous(breaks = NULL, expand = ggplot2::expansion(add = 0.8)) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.01, 0.1))) +
     ggplot2::labs(x = if (dated) "Year" else "Substitutions per site",
                   y = cluster_label(cluster %||% "")) + theme_amr() +
     ggplot2::theme(axis.line.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank(),
                    legend.position = "right", legend.key.size = grid::unit(7, "pt"))
+}
+
+#' Lineages to draw in the lineage_trees figure: the largest trees first
+#' @param trees load_trees() output; @param top_n lineages kept; @param min_tips smallest tree drawn
+#' @return character vector of cluster ids
+tree_clusters <- function(trees, top_n = 6, min_tips = 10) {
+  if (is.null(trees)) return(character())
+  have <- unique(c(names(trees$dated), names(trees$medoid)))
+  n <- vapply(have, function(c) {
+    tr <- trees$dated[[c]] %||% trees$medoid[[c]]
+    if (is.null(tr)) 0L else length(tr$tip.label)
+  }, 0L)
+  utils::head(have[order(-n)][n[order(-n)] >= min_tips], top_n)
+}
+
+#' Figure: one tree per lineage, the largest first (the same panel as lineage_dynamics C, repeated)
+#'
+#' Panels share the x axis only when every tree is dated; otherwise each keeps its own, because a calendar
+#' year and a substitution distance are not comparable. Panel heights follow the number of tips.
+#' @param trees load_trees() output; @param traits phyloamr_traits.tsv or NULL
+#' @param clades muller_identities() output or NULL; @param drug antibiotic for the tip states
+#' @param cols Muller identity colours or NULL; @param top_n lineages drawn; @param min_tips smallest tree
+#' @param min_support support threshold for a node point
+#' @return patchwork or NULL (skip)
+plot_lineage_trees <- function(trees, traits, clades = NULL, drug = NULL, cols = NULL, top_n = 6,
+                               min_tips = 10, min_support = 0.9) {
+  cl <- tree_clusters(trees, top_n, min_tips)
+  if (!length(cl)) return(skip_figure("lineage_trees", "no lineage tree (run_phylo = false?)"))
+  panels <- lapply(cl, function(c) {
+    tt <- if (!is.null(trees$dated[[c]])) list(tree = trees$dated[[c]], dates = trees$dates[[c]]) else
+      list(tree = trees$medoid[[c]], dates = NULL)
+    p <- plot_lineage_tree(tt$tree, traits, clades, drug, c, cols, tt$dates, min_support)
+    if (!is.null(p)) p + ggplot2::theme(legend.position = "none") else NULL
+  })
+  keep <- !vapply(panels, is.null, TRUE)
+  if (!any(keep)) return(skip_figure("lineage_trees", "no tree could be drawn"))
+  panels <- panels[keep]; cl <- cl[keep]
+  n_tip <- vapply(cl, function(c) length((trees$dated[[c]] %||% trees$medoid[[c]])$tip.label), 0L)
+  # the first panel keeps the legend (the states and the support mark are the same in every panel)
+  panels[[1]] <- panels[[1]] + ggplot2::theme(legend.position = "right")
+  tag_panels(patchwork::wrap_plots(panels, ncol = 1, heights = pmax(1, n_tip)))
 }

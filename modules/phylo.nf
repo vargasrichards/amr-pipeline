@@ -138,6 +138,7 @@ process CF2_SUMMARY {
 
     output:
     tuple val(meta), path("${meta.id}.medoid.nwk"), emit: tree
+    path "${meta.id}.node_support.tsv",             emit: support
     path "${meta.id}.cf2_params.tsv",               emit: params
 
     script:
@@ -149,6 +150,7 @@ process CF2_SUMMARY {
     stub:
     """
     echo '(a:0.1,b:0.1);' > ${meta.id}.medoid.nwk
+    printf 'cluster\\tnode\\tis_root\\tn_trees\\tsupport\\n${meta.id}\\t3\\t1\\t1\\t1\\n' > ${meta.id}.node_support.tsv
     printf 'cluster\\tparameter\\tmean\\tlower\\tupper\\tn_iterations\\tburnin\\tn_tips\\tmedoid_iteration\\n${meta.id}\\tr/m\\t1\\t0.5\\t2\\t1\\t0.5\\t2\\t1\\n' > ${meta.id}.cf2_params.tsv
     """
 }

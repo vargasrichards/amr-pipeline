@@ -423,6 +423,15 @@ per antibiotic with at least `phyloamr_min_state` tips in each state, corHMM anc
 (`phyloamr_model`, `phyloamr_node_states`) followed by `asr_transition_analysis()`, `asr_cluster_detection()` and
 `asr_cluster_analysis()` (Gontjes et al. 2025, J Infect Dis, jiaf478).
 
+**Node support.** `bin/cf2_summary.R` scores every clade of the medoid tree by the proportion of
+post-burn-in ClonalFrame2 trees that contain it (`ape::prop.clades`, unrooted splits) - the clade posterior
+probability, which is the support the MCMC itself provides; the pipeline does not bootstrap, because a
+bootstrap would resample an alignment the point estimate was not built from. The values are written as the
+Newick node labels of `<cluster>.medoid.nwk` and as `<cluster>.node_support.tsv`
+(`cluster, node, is_root, n_trees, support`; `node` is the ape node index of the medoid tree), collated into
+`phylo/node_support.tsv`. BactDating may re-root, so `date_tree.R` carries the support onto the dated tree by
+descendant tip set rather than by node index, into the `support` column of `node_dates.tsv`.
+
 **Dating.** With `run_dating: true` (default), `bin/date_tree.R` puts each cluster's medoid tree on a calendar
 axis with BactDating (`bactdating_version`, Didelot et al. 2018, NAR 46:e134): `dating_iterations` MCMC
 iterations of the `dating_model` clock, tip dates from `metadata.tsv` (`collection_year`), clusters with fewer
@@ -444,7 +453,8 @@ and `phylo/dating.tsv`.
 | phyloamr_cluster_stats.tsv | cluster x antibiotic | number and size of clusters and singletons |
 | phyloamr_states.tsv | cluster x antibiotic x tree node | parent and child states and the transition label |
 | cf2_params.tsv | cluster x parameter | ClonalFrame2 posterior mean and 95 % credible interval |
-| node_dates.tsv, dating.tsv | cluster x tree node, cluster x parameter | BactDating node dates with 95 % credible intervals; clock rate, root date and settings |
+| node_dates.tsv, dating.tsv | cluster x tree node, cluster x parameter | BactDating node dates with 95 % credible intervals, and the clade support carried onto the dated tree; clock rate, root date and settings |
+| node_support.tsv | cluster x tree node | clade posterior support from the ClonalFrame2 MCMC |
 | phyloamr_traits.tsv, phyloamr_trait_summary.tsv | genome x antibiotic, antibiotic | the states analysed |
 
 A cluster whose ClonalFrame2 or phyloAMR task fails is ignored (`errorStrategy ignore`), so one cluster cannot stop
@@ -477,7 +487,14 @@ of panel B and a background of panel C are the same isolates:
   coloured by the state phyloAMR analysed (`phylo/phyloamr_traits.tsv`: laboratory phenotype
   where one exists, else the genotype prediction) and marked, right of the tips, with the gain event it
   belongs to, in panel D's colours. Lineage `report_tree_cluster` (default: the largest in the Muller panel).
-- **D** a Muller plot (ggmuller), only with `run_phylo: true`. PopPUNK lineages are a flat partition, so the
+- **D** a Muller plot (ggmuller), only with `run_phylo: true`.
+
+Trees are ladderized (`ape::ladderize`) before layout, and a grey diamond marks every node whose clade
+posterior support is at least 0.9.
+
+**lineage_trees figure (report).** The same tree panel for the `report_tree_top` largest lineages with at
+least `report_tree_min_tips` genomes, one above the other, panel heights following the number of tips. With
+`phylo_max_genomes` set high enough, every isolate of a lineage is on its tree. PopPUNK lineages are a flat partition, so the
   only reconstructed ancestry is *within* a lineage: every tip of a lineage's ClonalFrame2 tree carries a
   phyloAMR call (`phylo/phyloamr_clusters.tsv`), and the bands nest each phylogenetic cluster (resistance that
   spread, numbered per lineage largest first) and the pooled singletons ("emergences") inside their lineage's

@@ -10,7 +10,9 @@
 #                     ClonalFrame2 tree measures them per site, so branch lengths are scaled by its length
 #          --cluster  cluster id (written into every table)
 # Outputs: <stem>.dated.nwk      the dated tree (branch lengths in years, root at root_date below)
-#          <stem>.node_dates.tsv node, label, is_tip, date, lower, upper (ape node order of the dated tree)
+#          <stem>.node_dates.tsv node, label, is_tip, date, lower, upper, support (ape node order of the
+#                     DATED tree; BactDating may re-root, so the medoid tree's clade posterior support is
+#                     carried across by descendant tip set, not by node index)
 #          <stem>.dating.tsv     cluster, parameter, value: rate, sigma, root date, dated tips, DIC, settings
 # Nothing is written when the tree cannot be dated; the caller treats that as "no dated tree".
 #
@@ -75,6 +77,7 @@ if (!is.null(opt$alignment) && file.exists(opt$alignment)) {
 }
 if (is.na(aln_len)) message("note: no alignment length for ", opt$cluster, "; dating the tree as given")
 
+tr0 <- tr                        # the medoid tree, whose node labels hold the clade posterior support
 set.seed(opt$seed)
 res <- bactdate(tr, dates, nbIts = opt$iterations, model = opt$model, showProgress = FALSE)
 dt <- res$tree
@@ -83,11 +86,36 @@ ci <- res$CI
 if (is.null(ci) || nrow(ci) != length(nd)) ci <- cbind(nd, nd)   # no interval: a point estimate per node
 n <- length(dt$tip.label)
 
+#' Clade posterior support of `from` (node labels written by cf2_summary.R) mapped onto `to` by tip set
+#' @return numeric, one value per internal node of `to` (NA where the clade is absent from `from`)
+map_support <- function(from, to) {
+  out <- rep(NA_real_, to$Nnode)
+  lab <- suppressWarnings(as.numeric(from$node.label))
+  if (is.null(from$node.label) || !any(is.finite(lab))) return(out)
+  key <- function(tr) vapply(ape::prop.part(tr), function(i) paste(sort(tr$tip.label[i]), collapse = "\r"), "")
+  # prop.part is indexed from the root node in cladewise order: node i + ntip <-> element i
+  kf <- key(from); kt <- key(to)
+  m <- match(kt, kf)
+  out[!is.na(m)] <- lab[m[!is.na(m)]]
+  # an unrooted clade and its complement are the same split: try the complement where no match was found
+  miss <- which(is.na(m))
+  if (length(miss)) {
+    allt <- sort(to$tip.label)
+    comp <- vapply(strsplit(kt[miss], "\r", fixed = TRUE),
+                   function(z) paste(setdiff(allt, z), collapse = "\r"), "")
+    m2 <- match(comp, kf)
+    out[miss[!is.na(m2)]] <- lab[m2[!is.na(m2)]]
+  }
+  out
+}
+
 write_tsv <- function(df, path) write.table(df, path, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
 ape::write.tree(dt, paste0(opt$stem, ".dated.nwk"))
+sup <- map_support(tr0, dt)
 write_tsv(data.frame(cluster = opt$cluster, node = seq_along(nd),
                      label = c(dt$tip.label, rep("", dt$Nnode)), is_tip = as.integer(seq_along(nd) <= n),
                      date = round(nd, 4), lower = round(ci[, 1], 4), upper = round(ci[, 2], 4),
+                     support = c(rep(NA_real_, n), round(sup, 4)),
                      stringsAsFactors = FALSE),
           paste0(opt$stem, ".node_dates.tsv"))
 
