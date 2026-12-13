@@ -279,7 +279,26 @@ local({
   check("muller: figure built", inherits(plot_muller(mt), "ggplot"))
   check("muller: skips without ancestry", is.null(plot_muller(NULL)) &&
           is.null(muller_tables(NULL, lin, meta)) && is.null(muller_identities(NULL, lin)))
+  if (requireNamespace("ape", quietly = TRUE)) {
+    tr <- ape::read.tree(text = "((t1:1,t2:1):1,(t3:2,t4:1):0.5);")
+    lay <- tree_layout(tr)
+    check("tree: a position per tip, in traversal order",
+          nrow(lay$tips) == 4 && setequal(lay$tips$y, 1:4) && setequal(lay$tips$label, tr$tip.label))
+    check("tree: tip x is its distance from the root",
+          near(lay$tips$x[match(c("t1", "t3"), lay$tips$label)], c(2, 2.5)))
+    check("tree: every segment is horizontal or vertical",
+          all(abs(lay$segments$x - lay$segments$xend) < 1e-9 | abs(lay$segments$y - lay$segments$yend) < 1e-9))
+    tstates <- tibble::tibble(sample = tr$tip.label, drug = "penicillin", state = c(1, 1, 0, 0),
+                              basis = c("lab", "predicted", "predicted", "lab"))
+    check("tree: figure built", inherits(plot_lineage_tree(tr, tstates, NULL, "penicillin", "spn__PP1"), "ggplot"))
+    check("tree: skips without a tree", is.null(plot_lineage_tree(NULL, tstates)))
+    check("tree: the dynamics panel takes the Muller's largest lineage",
+          identical(dynamics_tree_cluster(mt, stats::setNames(list(tr, tr), c("x__ZZ9", paste0("x__", mt$lineages[1])))),
+                    paste0("x__", mt$lineages[1])))
+  }
   check("lineage_dynamics: panels combined", inherits(plot_lineage_dynamics(comp, rot, mt), "patchwork"))
+  check("resistance_over_time: Wilson interval brackets the estimate",
+        all(rot$lo <= rot$pct + 1e-9) && all(rot$hi >= rot$pct - 1e-9) && all(rot$lo >= 0) && all(rot$hi <= 100))
   shared <- composition_colours(unique(c(setdiff(composition_levels(comp), "Other"), mt$lineages, "Other")), "Sunset2")
   check("lineage_dynamics: one palette across the panels",
         identical(unname(muller_colours(mt, "Sunset2", shared)[mt$lineages]), unname(shared[mt$lineages])))

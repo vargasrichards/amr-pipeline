@@ -11,7 +11,7 @@ report_defaults <- function() list(
   min_completeness = 90, max_contamination = 5,
   area_group = "lineage", area_location = "", area_palette = "Sunset2", area_top = 10,
   time_drugs = NULL, time_min_n = 3, time_max_drugs = 4, muller_drug = "", muller_location = "",
-  muller_bin_years = 0)
+  muller_bin_years = 0, tree_cluster = "")
 
 #' New report context (records written figures and tables for the index)
 #' @param report_dir output directory
@@ -236,13 +236,17 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
   mb <- if (!is.null(o$muller_bin_years) && o$muller_bin_years > 0) o$muller_bin_years else max(o$bin_years, 5)
   mt <- muller_tables(d$phyloamr_clusters, d$lineages, meta, o$muller_drug, mb, o$min_year,
                       o$muller_location, o$area_top)
-  emit_figure(ctx, "lineage_dynamics", plot_lineage_dynamics(comp, rot, mt, o$area_group, o$area_palette, ab),
+  tc <- dynamics_tree_cluster(mt, d$trees, o$tree_cluster)
+  emit_figure(ctx, "lineage_dynamics",
+              plot_lineage_dynamics(comp, rot, mt, o$area_group, o$area_palette, ab,
+                                    if (is.na(tc)) NULL else d$trees[[tc]], d$phyloamr_traits, tc),
               7.2, function(p) 2.7 * n_panels(p),
-              sprintf("Dynamics of %s: %% of isolates per %s and collection-year bin; %% R or I through time per group (cells with >= %d isolates, groups present in >= 2 bins) and over all isolates; with --run_phylo, a Muller plot of the %s clades phyloAMR reconstructed inside each lineage (phylogenetic clusters numbered per lineage, singletons pooled as emergences; %d-year bins over the phylo-subsampled genomes of %s).",
+              sprintf("Dynamics of %s: %% of isolates per %s and collection-year bin; %% R or I through time per group (cells with >= %d isolates, groups present in >= 2 bins) and over all isolates; with --run_phylo, a Muller plot of the %s clades phyloAMR reconstructed inside each lineage (phylogenetic clusters numbered per lineage, singletons pooled as emergences; %d-year bins over the phylo-subsampled genomes of %s), and %s's ClonalFrame2 clonal genealogy with each tip's state (lab phenotype where known, else predicted) and its gain event.",
                       if (has_rows(comp)) comp$location[1] else "the busiest location",
                       tolower(unname(COMPOSITION_GROUPS[o$area_group])), o$time_min_n,
                       if (!is.null(mt)) mt$drug else "resistance", mb,
-                      if (nzchar(o$muller_location %||% "")) o$muller_location else "every location"))
+                      if (nzchar(o$muller_location %||% "")) o$muller_location else "every location",
+                      if (is.na(tc)) "no lineage" else cluster_label(tc)))
   emit_table(ctx, "resistance_over_time", rot, "Per location x antibiotic x group x year bin: isolates, isolates R or I and %.")
   emit_table(ctx, "muller_populations", if (!is.null(mt)) dplyr::mutate(mt$pop, drug = mt$drug) else NULL,
              "Per year bin x Muller identity (lineage background, spread clade or pooled emergences): isolates on the phyloAMR trees.")

@@ -236,8 +236,11 @@ workflow {
             COLLATE_PHYLO_CLUSTERS(PHYLOAMR.out.clusters.collect(sort: true), 'phyloamr_clusters.tsv')
             COLLATE_CLUSTER_STATS(PHYLOAMR.out.cluster_stats.collect(sort: true), 'phyloamr_cluster_stats.tsv')
             COLLATE_CF2_PARAMS(CF2_SUMMARY.out.params.collect(sort: true), 'cf2_params.tsv')
-            ch_phylo_out = COLLATE_TRANSITIONS.out.table.mix(COLLATE_PHYLO_CLUSTERS.out.table,
-                COLLATE_CLUSTER_STATS.out.table, COLLATE_CF2_PARAMS.out.table, PHYLOAMR_TRAITS.out.summary)
+            // the medoid trees travel to the report too (lineage_dynamics tree panel, assets/amrplots/R/tree.R)
+            ch_phylo_out = CF2_SUMMARY.out.tree.map { _m, t -> t }.mix(COLLATE_TRANSITIONS.out.table,
+                COLLATE_PHYLO_CLUSTERS.out.table,
+                COLLATE_CLUSTER_STATS.out.table, COLLATE_CF2_PARAMS.out.table, PHYLOAMR_TRAITS.out.summary,
+                PHYLOAMR_TRAITS.out.traits)
         }
     }
 

@@ -450,13 +450,20 @@ grouping (the `report_area_top` largest groups, the rest "Other") and one palett
 of panel B and a background of panel C are the same isolates:
 
 - **A** the composition_area stacked area (the standalone figure is kept as well);
-- **B** the percentage of isolates R or I per group and year bin, with an "All isolates" line in black.
+- **B** the percentage of isolates R or I per group and year bin, with an "All isolates" line in black and
+  a Wilson 95% interval on every point; each group also carries its own point shape, because neighbouring
+  lineages take neighbouring colours of the shared palette.
   Antibiotics are `report_time_drugs`, or the `report_time_max_drugs` whose prevalence is closest to 50 %
   among the isolates shown (a drug at 0 % or 100 % everywhere has no trend). A cell (group x bin) needs
   `report_time_min_n` isolates and a group needs two such bins, so a line is never drawn through single
   genomes. Table: `report/tables/resistance_over_time.tsv`
-  (`location, drug, group, bin, mid, bin_lab, k, n, pct, source`).
-- **C** a Muller plot (ggmuller), only with `run_phylo: true`. PopPUNK lineages are a flat partition, so the
+  (`location, drug, group, bin, mid, bin_lab, k, n, pct, lo, hi, source`; `lo`/`hi` = Wilson 95%).
+- **C** the clonal genealogy of one lineage (`run_phylo: true`): its ClonalFrame2 medoid tree
+  (`phylo/<cluster>/<cluster>.medoid.nwk`, laid out by `assets/amrplots/R/tree.R`; x = substitutions per
+  site), each tip coloured by the state phyloAMR analysed (`phylo/phyloamr_traits.tsv`: laboratory phenotype
+  where one exists, else the genotype prediction) and marked, right of the tips, with the gain event it
+  belongs to, in panel D's colours. Lineage `report_tree_cluster` (default: the largest in the Muller panel).
+- **D** a Muller plot (ggmuller), only with `run_phylo: true`. PopPUNK lineages are a flat partition, so the
   only reconstructed ancestry is *within* a lineage: every tip of a lineage's ClonalFrame2 tree carries a
   phyloAMR call (`phylo/phyloamr_clusters.tsv`), and the bands nest each phylogenetic cluster (resistance that
   spread, numbered per lineage largest first) and the pooled singletons ("emergences") inside their lineage's

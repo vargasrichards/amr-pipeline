@@ -22,7 +22,7 @@ process REPORT {
     tag "report"
     label 'process_low'
     publishDir "${params.outdir}", mode: params.publish_mode
-    conda 'conda-forge::r-base=4.5 conda-forge::r-tidyverse=2.0.0 conda-forge::r-sf=1.1 conda-forge::r-rnaturalearth=1.2.0 conda-forge::r-rnaturalearthdata=1.0.0 conda-forge::r-countrycode=1.9.0 conda-forge::r-patchwork=1.3.2 conda-forge::r-ggnewscale=0.5.2 conda-forge::r-ggh4x=0.3.1 conda-forge::r-ggrepel=0.9.8 conda-forge::r-pnwcolors=0.1.0 conda-forge::r-ggmuller=0.7.0'
+    conda 'conda-forge::r-base=4.5 conda-forge::r-tidyverse=2.0.0 conda-forge::r-sf=1.1 conda-forge::r-rnaturalearth=1.2.0 conda-forge::r-rnaturalearthdata=1.0.0 conda-forge::r-countrycode=1.9.0 conda-forge::r-patchwork=1.3.2 conda-forge::r-ggnewscale=0.5.2 conda-forge::r-ggh4x=0.3.1 conda-forge::r-ggrepel=0.9.8 conda-forge::r-pnwcolors=0.1.0 conda-forge::r-ggmuller=0.7.0 conda-forge::r-ape=5.8'
 
     input:
     path tables, stageAs: 'tables/*'
@@ -52,7 +52,7 @@ process REPORT {
         --time-drugs '${params.report_time_drugs}' --time-min-n ${params.report_time_min_n} \\
         --time-max-drugs ${params.report_time_max_drugs} \\
         --muller-drug '${params.report_muller_drug}' --muller-location '${params.report_muller_location}' \\
-        --muller-bin-years ${params.report_muller_bin_years} \\
+        --muller-bin-years ${params.report_muller_bin_years} --tree-cluster '${params.report_tree_cluster}' \\
         2> report/report.log || { cat report/report.log >&2; exit 1; }
     cat report/report.log >&2
     """

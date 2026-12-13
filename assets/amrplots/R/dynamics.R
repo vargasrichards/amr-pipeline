@@ -30,14 +30,16 @@ read_phyloamr_clusters <- function(path) {
 #'
 #' Cells (group x year bin) with fewer than `min_cell` isolates are dropped and a group is kept only where it
 #' still has two bins, so a line is never drawn through single genomes. "All isolates" is the same quantity
-#' over every isolate of the bin. Antibiotics default to the `max_drugs` with prevalence closest to 50% among
+#' over every isolate of the bin. Each point carries its Wilson 95% interval, and each group its own shape,
+#' because neighbouring lineages take neighbouring colours of the shared palette. Antibiotics default to the `max_drugs` with prevalence closest to 50% among
 #' the isolates shown (those that vary; a drug at 0% or 100% everywhere has no trend to see).
 #' @param ci composition_input() output; @param calls resistance_calls() output
 #' @param drugs antibiotics to show (character vector / NULL = automatic)
 #' @param location,width,min_year,min_n,top_n passed to composition_assign()
 #' @param min_cell minimum isolates in a group x bin cell; @param max_drugs antibiotics kept automatically
 #' @param source genotype source for the calls (default: AMRFinderPlus, else RGI)
-#' @return tibble location, drug, group, bin, mid, bin_lab, k, n, pct, source; NULL when nothing is left
+#' @return tibble location, drug, group, bin, mid, bin_lab, k, n, pct, lo, hi (Wilson 95%), source; NULL when
+#'   nothing is left
 resistance_over_time <- function(ci, calls, drugs = NULL, location = NULL, width = 5, min_year = 1990,
                                  min_n = 10, top_n = 10, min_cell = 3, max_drugs = 4, source = NULL) {
   a <- composition_assign(ci, location, width, min_year, min_n, top_n)
@@ -61,10 +63,14 @@ resistance_over_time <- function(ci, calls, drugs = NULL, location = NULL, width
     dplyr::group_by(drug, group) %>% dplyr::filter(dplyr::n_distinct(bin) >= 2) %>% dplyr::ungroup()
   all <- x %>% dplyr::group_by(location, drug, bin, mid, bin_lab) %>% res() %>%
     dplyr::mutate(group = "All isolates")
-  dplyr::bind_rows(per, all) %>% dplyr::mutate(pct = 100 * k / n, source = src) %>%
-    dplyr::select(location, drug, group, bin, mid, bin_lab, k, n, pct, source) %>%
+  out <- dplyr::bind_rows(per, all)
+  dplyr::bind_cols(out, wilson_ci(out$k, out$n)) %>% dplyr::mutate(source = src) %>%
+    dplyr::select(location, drug, group, bin, mid, bin_lab, k, n, pct, lo, hi, source) %>%
     dplyr::arrange(drug, group, bin)
 }
+
+#' Point shapes that stay apart in a line plot (recycled when there are more groups)
+DYNAMICS_SHAPES <- c(16, 17, 15, 18, 8, 4, 3, 1, 2, 0, 5, 6)
 
 #' Figure: resistant fraction of each group through time, one panel per antibiotic
 #' @param rot resistance_over_time() output; @param ab antibiotics table (labels) or NULL
@@ -79,10 +85,15 @@ plot_resistance_time <- function(rot, ab = NULL, palette = "Sunset2", levels = N
   cols <- c(if (is.null(cols)) composition_colours(grp, palette) else
               c(cols[intersect(grp, names(cols))], composition_colours(setdiff(grp, names(cols)), palette)),
             stats::setNames("black", "All isolates"))
+  if (!all(c("lo", "hi") %in% names(rot))) rot <- dplyr::mutate(rot, lo = pct, hi = pct)
   d <- dplyr::mutate(rot, group = factor(group, lv), drug = factor(drug, unique(drug)))
   lab <- if (is.null(ab)) stringr::str_to_sentence(levels(d$drug)) else drug_labels(levels(d$drug), ab)
   ggplot2::ggplot(d, ggplot2::aes(mid, pct, colour = group)) +
-    ggplot2::geom_line(linewidth = 0.4) + ggplot2::geom_point(size = 0.7) +
+    ggplot2::geom_linerange(ggplot2::aes(ymin = lo, ymax = hi), linewidth = 0.25, alpha = 0.55,
+                            show.legend = FALSE) +
+    ggplot2::geom_line(linewidth = 0.4) +
+    ggplot2::geom_point(ggplot2::aes(shape = group), size = 1.2) +
+    ggplot2::scale_shape_manual(values = rep_len(DYNAMICS_SHAPES, length(lv)), name = NULL, drop = FALSE) +
     ggplot2::facet_wrap(~ drug, nrow = 1, labeller = ggplot2::as_labeller(stats::setNames(lab, levels(d$drug)))) +
     ggplot2::scale_colour_manual(values = cols, name = NULL, drop = FALSE) +
     ggplot2::scale_x_continuous(breaks = sort(unique(d$mid)),
@@ -197,18 +208,42 @@ plot_muller <- function(mt, palette = "Sunset2", cols = NULL) {
     ggplot2::theme(legend.position = "right", legend.key.size = grid::unit(7, "pt"))
 }
 
-#' Figure: composition (A), resistance through time (B) and, with ancestry, the Muller plot (C)
+#' Lineage whose tree the dynamics figure shows: the one with most tips in the Muller panel
+#' @param mt muller_tables() output or NULL; @param trees load_trees() output or NULL
+#' @param cluster cluster id to force ("" / NULL = automatic)
+#' @return cluster id (name of `trees`) or NA
+dynamics_tree_cluster <- function(mt, trees, cluster = NULL) {
+  if (!length(trees)) return(NA_character_)
+  if (!is.null(cluster) && nzchar(cluster)) {
+    hit <- names(trees)[cluster_label(names(trees)) == cluster_label(cluster)]
+    return(if (length(hit)) hit[1] else NA_character_)
+  }
+  if (is.null(mt)) return(names(trees)[1])
+  for (l in mt$lineages) {
+    hit <- names(trees)[cluster_label(names(trees)) == l]
+    if (length(hit)) return(hit[1])
+  }
+  names(trees)[1]
+}
+
+#' Figure: composition (A), resistance through time (B), the lineage's tree (C) and the Muller plot (D)
 #' @param comp composition_over_time() output; @param rot resistance_over_time() output
 #' @param mt muller_tables() output or NULL; @param group grouping name (COMPOSITION_GROUPS)
 #' @param palette PNWColors palette name; @param ab antibiotics table (labels) or NULL
+#' @param tree ape::phylo of one lineage or NULL; @param traits phyloamr_traits.tsv or NULL
+#' @param tree_cluster cluster id of `tree` (axis label)
 #' @return patchwork or NULL (skip)
-plot_lineage_dynamics <- function(comp, rot, mt = NULL, group = "lineage", palette = "Sunset2", ab = NULL) {
+plot_lineage_dynamics <- function(comp, rot, mt = NULL, group = "lineage", palette = "Sunset2", ab = NULL,
+                                  tree = NULL, traits = NULL, tree_cluster = NULL) {
   # one palette over every lineage any panel shows, so a lineage keeps its colour across the panels
   lv <- if (has_rows(comp)) composition_levels(comp) else character()
   cols <- composition_colours(unique(c(setdiff(lv, "Other"), mt$lineages, if ("Other" %in% lv) "Other")), palette)
   pA <- plot_composition_area(comp, group, palette, cols)
   pB <- plot_resistance_time(rot, ab, palette, if (length(lv)) lv else NULL, cols)
-  pC <- plot_muller(mt, palette, cols)
-  if (is.null(pA) && is.null(pB) && is.null(pC)) return(skip_figure("lineage_dynamics", "no panel could be drawn"))
-  combine_panels(list(pA, pB, pC), ncol = 1)
+  pC <- if (is.null(tree)) NULL else
+    plot_lineage_tree(tree, traits, mt$ids, mt$drug, tree_cluster, muller_colours(mt, palette, cols))
+  pD <- plot_muller(mt, palette, cols)
+  if (all(vapply(list(pA, pB, pC, pD), is.null, TRUE)))
+    return(skip_figure("lineage_dynamics", "no panel could be drawn"))
+  combine_panels(list(pA, pB, pC, pD), ncol = 1)
 }

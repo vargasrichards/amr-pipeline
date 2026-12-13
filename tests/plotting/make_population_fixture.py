@@ -9,7 +9,7 @@ Gubbins 3.x (per_branch_statistics.csv is tab-separated; GFF attributes node/neg
 
 Usage: python3 tests/plotting/make_population_fixture.py [--out tests/plotting/fixtures/population] [--seed 7]
 """
-import argparse, csv, os, random
+import argparse, csv, os, pathlib, random
 
 SPECIES, SKEY = "Streptococcus pneumoniae", "Streptococcus_pneumoniae"
 LINEAGES = [("GPSC", "1", 25), ("GPSC", "2", 15), ("GPSC", "3", 12), ("", "", 8)]   # last: no external label -> PP7
@@ -185,6 +185,24 @@ def main():
             asr = "No feature" if not res else ("singleton" if j % 7 == 0 else f"cluster_{20 + li}")
             pac.append([f"{SKEY}__{label}", "erythromycin", s, asr])
     write(f"{O}/phylo/phyloamr_clusters.tsv", ["cluster", "drug", "tip_name", "asr_cluster"], pac)
+    # the cluster's ClonalFrame2 medoid tree (<cluster>.medoid.nwk) and the states phyloAMR analysed
+    traits = []
+    for li, (scheme, ext, n) in enumerate(LINEAGES):
+        label = f"{scheme}{ext}" if ext else "PP7"
+        members = sorted(s for s in samples if lin_of[s] == li)
+        if len(members) < 10:
+            continue
+        nodes = [f"{s}:{rng.uniform(1e-5, 5e-5):.8f}" for s in members]
+        rng.shuffle(nodes)
+        while len(nodes) > 1:                      # random joins: a tree, not a biological one
+            a, b = nodes.pop(), nodes.pop()
+            nodes.append(f"({a},{b}):{rng.uniform(1e-6, 2e-5):.8f}")
+        pathlib.Path(f"{O}/phylo/{SKEY}__{label}").mkdir(parents=True, exist_ok=True)
+        pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.medoid.nwk").write_text(nodes[0] + ";\n")
+        for s in members:
+            res = any(DRUG[g] == "erythromycin" for g in carried[s])
+            traits.append([s, "erythromycin", 1 if res else 0, "predicted", "AMRFinderPlus"])
+    write(f"{O}/phylo/phyloamr_traits.tsv", ["sample", "drug", "state", "basis", "source"], traits)
     # Gubbins for the two largest clusters
     hdr = ["Node", "Total SNPs", "Number of SNPs Inside Recombinations", "Number of SNPs Outside Recombinations",
            "Number of Recombination Blocks", "Bases in Recombinations Including Gaps",

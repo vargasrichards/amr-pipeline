@@ -50,7 +50,8 @@ OPTIONS <- list(
   list("time-max-drugs", 4, "lineage_dynamics antibiotics chosen automatically"),
   list("muller-drug", "", "lineage_dynamics Muller panel antibiotic (default: most isolates in spread clades)"),
   list("muller-location", "", "lineage_dynamics Muller panel country (default: every location)"),
-  list("muller-bin-years", 0, "lineage_dynamics Muller panel year-bin width (0 = max(--bin-years, 5))"))
+  list("muller-bin-years", 0, "lineage_dynamics Muller panel year-bin width (0 = max(--bin-years, 5))"),
+  list("tree-cluster", "", "lineage_dynamics tree panel lineage (default: the largest in the Muller panel)"))
 
 #' Print usage and exit
 usage <- function(status = 0) {
@@ -109,7 +110,7 @@ main <- function() {
     area_group = a$`area-group`, area_location = a$`area-location`, area_palette = a$`area-palette`,
     area_top = num(a$`area-top`), time_drugs = csv_list(a$`time-drugs`), time_min_n = num(a$`time-min-n`),
     time_max_drugs = num(a$`time-max-drugs`), muller_drug = a$`muller-drug`, muller_location = a$`muller-location`,
-    muller_bin_years = num(a$`muller-bin-years`))
+    muller_bin_years = num(a$`muller-bin-years`), tree_cluster = a$`tree-cluster`)
   report_dir <- a$`report-dir` %||% file.path(a$outdir, "report")
   ctx <- run_report(a$outdir, report_dir, amrplots, opts)
   w <- ctx$figures$status == "written"
