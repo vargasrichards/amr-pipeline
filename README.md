@@ -38,161 +38,199 @@ Optional branches (funcscan, PopPUNK, Gubbins, PAN-GWES) are shown but are off b
 <!-- dag:start -->
 ```mermaid
 flowchart TB
-    p0(["CUTTLEFISH"])
-    p1(["DISCOVER"])
-    p2(["FETCH_DOWNLOAD"])
-    p3(["FETCH_MERGE"])
-    p4(["FETCH_METADATA"])
-    p5(["FETCH_PREPARE"])
-    p6(["FETCH_RESOLVE"])
-    p7(["FUNCSCAN"])
-    p8(["GFA_PARSER"])
-    p9(["GUBBINS"])
-    p10(["MAKE_CLUSTERS"])
-    p11(["PANGWES_BUILD"])
-    p12(["PANGWES_PAIRS"])
-    p13(["PANGWES_PLOT"])
-    p14(["PANGWES_WEIGHTS"])
-    p15(["POPPUNK_ASSIGN"])
-    p16(["POPPUNK_DB"])
-    p17(["POPPUNK_DENOVO"])
-    p18(["REPORT"])
-    p19(["SKA_ALIGN"])
-    p20(["SPYDRPICK"])
-    p21(["UNITIG_DISTANCE"])
+    p0(["CF2_BUILD"])
+    p1(["CF2_SUMMARY"])
+    p2(["CLONALFRAME2"])
+    p3(["COLLATE_CF2_PARAMS"])
+    p4(["COLLATE_CLUSTER_STATS"])
+    p5(["COLLATE_PHYLO_CLUSTERS"])
+    p6(["COLLATE_TRANSITIONS"])
+    p7(["CUTTLEFISH"])
+    p8(["DISCOVER"])
+    p9(["FETCH_DOWNLOAD"])
+    p10(["FETCH_MERGE"])
+    p11(["FETCH_METADATA"])
+    p12(["FETCH_PREPARE"])
+    p13(["FETCH_RESOLVE"])
+    p14(["FUNCSCAN"])
+    p15(["GFA_PARSER"])
+    p16(["GUBBINS"])
+    p17(["MAKE_CLUSTERS"])
+    p18(["PANGWES_BUILD"])
+    p19(["PANGWES_PAIRS"])
+    p20(["PANGWES_PLOT"])
+    p21(["PANGWES_WEIGHTS"])
+    p22(["PHYLOAMR"])
+    p23(["PHYLOAMR_LIB"])
+    p24(["PHYLOAMR_TRAITS"])
+    p25(["PHYLO_ALIGN"])
+    p26(["PHYLO_SUBSAMPLE"])
+    p27(["POPPUNK_ASSIGN"])
+    p28(["POPPUNK_DB"])
+    p29(["POPPUNK_DENOVO"])
+    p30(["REPORT"])
+    p31(["SKA_ALIGN"])
+    p32(["SPYDRPICK"])
+    p33(["UNITIG_DISTANCE"])
     subgraph ANNOTATION
-    p22(["AMRFINDER_ORGANISM"])
-    p23(["AMRFINDER_UPDATE"])
-    p24(["AMRRULES"])
-    p25(["AMRRULES_DB"])
-    p26(["AMR_LOCATIONS"])
-    p27(["CARD_DOWNLOAD"])
-    p28(["COLLATE_AMRFINDER"])
-    p29(["COLLATE_GENOMAD"])
-    p30(["COLLATE_RGI"])
-    p31(["COLLATE_SPN_PBP"])
-    p32(["COMPARE_TOOLS"])
-    p33(["GENOMAD"])
-    p34(["GENOMAD_DB"])
-    p35(["MGE_CLUSTER_SUMMARY"])
-    p36(["MGE_SEQUENCES"])
-    p37(["RGI_DB"])
-    p38(["RGI_MAIN"])
-    p39(["SPN_PBP"])
-    p40(["SPN_PBP_DB"])
-    p41(["VCLUST"])
+    p34(["AMRFINDER_ORGANISM"])
+    p35(["AMRFINDER_UPDATE"])
+    p36(["AMRRULES"])
+    p37(["AMRRULES_DB"])
+    p38(["AMR_LOCATIONS"])
+    p39(["CARD_DOWNLOAD"])
+    p40(["COLLATE_AMRFINDER"])
+    p41(["COLLATE_GENOMAD"])
+    p42(["COLLATE_RGI"])
+    p43(["COLLATE_SPN_PBP"])
+    p44(["COMPARE_TOOLS"])
+    p45(["GENOMAD"])
+    p46(["GENOMAD_DB"])
+    p47(["MGE_CLUSTER_SUMMARY"])
+    p48(["MGE_SEQUENCES"])
+    p49(["RGI_DB"])
+    p50(["RGI_MAIN"])
+    p51(["SPN_PBP"])
+    p52(["SPN_PBP_DB"])
+    p53(["VCLUST"])
     end
     subgraph GENOME_QC
-    p42(["CHECKM2_DATABASE"])
-    p43(["CHECKM2_PREDICT"])
-    p44(["QC_CHECKM2_TODO"])
-    p45(["QC_SUMMARY"])
-    p46(["SEQKIT_STATS"])
+    p54(["CHECKM2_DATABASE"])
+    p55(["CHECKM2_PREDICT"])
+    p56(["QC_CHECKM2_TODO"])
+    p57(["QC_SUMMARY"])
+    p58(["SEQKIT_STATS"])
     end
-    p0 --> p8
-    p1 --> p18
-    p1 --> p44
-    p1 --> p45
-    p1 --> p6
+    p0 --> p2
+    p1 --> p22
+    p1 --> p3
     p10 --> p14
-    p10 --> p18
-    p10 --> p19
-    p11 --> p13
-    p11 --> p21
-    p11 --> p8
-    p14 --> p20
-    p15 --> p10
-    p16 --> p15
-    p17 --> p10
-    p19 --> p9
-    p2 --> p3
-    p20 --> p21
-    p21 --> p12
-    p21 --> p13
-    p22 --> p24
-    p22 --> p28
+    p10 --> p25
+    p10 --> p27
+    p10 --> p28
+    p10 --> p29
+    p10 --> p31
+    p10 --> p34
+    p10 --> p45
+    p10 --> p50
+    p10 --> p51
+    p10 --> p52
+    p10 --> p55
+    p10 --> p56
+    p10 --> p57
+    p10 --> p58
+    p10 --> p7
+    p11 --> p24
+    p11 --> p30
+    p11 --> p56
+    p11 --> p57
+    p12 --> p10
+    p12 --> p9
+    p13 --> p10
+    p13 --> p11
+    p13 --> p12
+    p15 --> p19
+    p15 --> p21
+    p15 --> p32
+    p15 --> p33
+    p16 --> p30
+    p17 --> p21
+    p17 --> p26
+    p17 --> p30
+    p17 --> p31
+    p18 --> p15
+    p18 --> p20
+    p18 --> p33
+    p2 --> p1
+    p21 --> p32
+    p22 --> p4
+    p22 --> p5
+    p22 --> p6
     p23 --> p22
-    p23 --> p25
-    p24 --> p18
-    p24 --> p28
-    p25 --> p24
-    p26 --> p18
-    p26 --> p35
-    p27 --> p37
-    p28 --> p18
-    p28 --> p26
-    p28 --> p32
-    p29 --> p18
-    p29 --> p26
-    p29 --> p35
-    p29 --> p36
-    p3 --> p0
-    p3 --> p15
-    p3 --> p16
-    p3 --> p17
-    p3 --> p19
-    p3 --> p22
-    p3 --> p33
-    p3 --> p38
-    p3 --> p39
-    p3 --> p40
-    p3 --> p43
-    p3 --> p44
-    p3 --> p45
-    p3 --> p46
-    p3 --> p7
-    p30 --> p18
-    p30 --> p26
-    p30 --> p32
-    p31 --> p18
-    p32 --> p18
-    p33 --> p29
-    p33 --> p36
-    p34 --> p33
-    p35 --> p18
-    p36 --> p35
-    p36 --> p41
-    p37 --> p30
-    p37 --> p38
+    p24 --> p22
+    p24 --> p30
+    p25 --> p2
+    p26 --> p25
+    p27 --> p17
+    p28 --> p27
+    p29 --> p17
+    p3 --> p30
+    p31 --> p16
+    p32 --> p33
+    p33 --> p19
+    p33 --> p20
+    p34 --> p36
+    p34 --> p40
+    p35 --> p34
+    p35 --> p37
+    p36 --> p24
+    p36 --> p30
+    p36 --> p40
+    p37 --> p36
     p38 --> p30
-    p39 --> p31
-    p4 --> p18
-    p4 --> p44
-    p4 --> p45
-    p40 --> p31
-    p40 --> p39
-    p41 --> p35
-    p42 --> p43
-    p43 --> p45
-    p44 --> p42
-    p44 --> p43
-    p45 --> p0
-    p45 --> p10
-    p45 --> p15
-    p45 --> p16
-    p45 --> p17
-    p45 --> p18
-    p45 --> p19
-    p45 --> p22
-    p45 --> p28
-    p45 --> p29
-    p45 --> p30
-    p45 --> p33
-    p45 --> p38
-    p45 --> p39
-    p45 --> p40
-    p45 --> p7
+    p38 --> p47
+    p39 --> p49
+    p4 --> p30
+    p40 --> p24
+    p40 --> p30
+    p40 --> p38
+    p40 --> p44
+    p41 --> p30
+    p41 --> p38
+    p41 --> p47
+    p41 --> p48
+    p42 --> p24
+    p42 --> p30
+    p42 --> p38
+    p42 --> p44
+    p43 --> p24
+    p43 --> p30
+    p44 --> p30
+    p45 --> p41
+    p45 --> p48
     p46 --> p45
-    p5 --> p2
-    p5 --> p3
-    p6 --> p3
-    p6 --> p4
-    p6 --> p5
-    p8 --> p12
-    p8 --> p14
-    p8 --> p20
-    p8 --> p21
-    p9 --> p18
+    p47 --> p30
+    p48 --> p47
+    p48 --> p53
+    p49 --> p42
+    p49 --> p50
+    p5 --> p30
+    p50 --> p42
+    p51 --> p43
+    p52 --> p43
+    p52 --> p51
+    p53 --> p47
+    p54 --> p55
+    p55 --> p57
+    p56 --> p54
+    p56 --> p55
+    p57 --> p14
+    p57 --> p17
+    p57 --> p24
+    p57 --> p25
+    p57 --> p27
+    p57 --> p28
+    p57 --> p29
+    p57 --> p30
+    p57 --> p31
+    p57 --> p34
+    p57 --> p40
+    p57 --> p41
+    p57 --> p42
+    p57 --> p45
+    p57 --> p50
+    p57 --> p51
+    p57 --> p52
+    p57 --> p7
+    p58 --> p57
+    p6 --> p30
+    p7 --> p15
+    p8 --> p13
+    p8 --> p26
+    p8 --> p30
+    p8 --> p56
+    p8 --> p57
+    p9 --> p10
 ```
 <!-- dag:end -->
 
@@ -365,6 +403,9 @@ are mostly linkage.
 |---|---|
 | target | `species` / `taxon` / `accessions` / `resolution`, `outdir`, `genome_store` |
 | selection | `sources` (ncbi,bvbrc), `min_tier`, `include_unassessed`, `allow_atypical`, `max_genomes`, `sample_seed`, tier thresholds (`high_*`, `min_completeness`, `max_contamination`, `max_contigs`, `min_n50`) |
+| phylogeny + phyloAMR | `run_phylo` (needs `run_poppunk`), `phylo_max_genomes`, `phylo_min_genomes`, `phylo_by_project`, `clonalframe_version/_iterations/_burnin/_seed/_args`, `phyloamr_version`, `corhmm_version`, `phyloamr_model`, `phyloamr_node_states`, `phyloamr_min_tips/_min_state`, `phylo_trait_source`, `phylo_intermediate`, `phylo_drugs` |
+| report figure | `report_area_group` (lineage / mlst / serotype), `report_area_location`, `report_area_palette` (PNWColors), `report_area_top` |
+| sampling bias | `project_max_genomes` (cap per sample project), `project_balance` (equal share of `max_genomes` per project), `resolve_run_studies` (ENA lookup of the study behind Pathogen Detection re-assemblies), `assembly_only_projects`; see docs/CONTRACT.md "Sample projects" |
 | QC | `checkm2_mode`, `checkm2_db`, `allow_missing_checkm`, `skani_reference`, `skani_min_ani`, `skani_min_af`, `length_tolerance`, `gc_tolerance`, `max_n_fraction`, `qc_batch_size` |
 | AMRFinderPlus | `run_amrfinder`, `amrfinder_db`, `amrfinder_plus` |
 | RGI | `run_rgi`, `card_db`, `card_version`, `rgi_low_quality`, `rgi_include_loose`, `rgi_include_nudge`, `rgi_min_identity`, `rgi_min_coverage`, `rgi_variant_genus` |
@@ -434,6 +475,27 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and eve
   `nextflow.config` re-runs CI, then publishes a GitHub release with a source archive and its SHA-256.
 - `tests/integration/local.config`: a real end-to-end run on a laptop, using pre-built conda environments (see the
   header of that file).
+
+### Phylogeny and phyloAMR (optional)
+```bash
+# per PopPUNK lineage cluster: subsample -> SKA2 alignment -> ClonalFrame2 -> phyloAMR
+nextflow run main.nf -profile ucl_cs,conda -params-file params.ucl_cs.yaml \
+    --run_poppunk true --run_phylo true --phylo_max_genomes 50
+```
+- **ClonalFrame2** ([Didelot & Falush 2007](https://doi.org/10.1534/genetics.106.063305);
+  [repository](https://github.com/xavierdidelot/ClonalFrame2)) estimates the clonal genealogy while accounting for
+  recombination. It is a Bayesian MCMC over trees, so each cluster is subsampled to `phylo_max_genomes`
+  (default 50); `phylo_by_project: true` spreads those slots over sample projects. The medoid tree and the
+  posterior estimates of rho, delta, nu and r/m are written per cluster.
+- **phyloAMR** ([Gontjes et al. 2025](https://doi.org/10.1093/infdis/jiaf478);
+  [repository](https://github.com/kylegontjes/phyloAMR)) reconstructs ancestral resistance states on that tree
+  with corHMM and reports, per antibiotic, how often resistance was gained and lost and which isolates belong to
+  episodes of emergence (singletons) or spread (phylogenetic clusters). The states are the report's own
+  (laboratory phenotype where known, else the genotype prediction).
+- **Software:** ClonalFrame2 is built from source and corHMM + phyloAMR are installed into an R library, both once
+  per version into a `storeDir`, so later runs reuse them. Both steps need internet in the head job.
+- **Cost:** the MCMC dominates. Start with one species, `phylo_max_genomes: 25` and the default
+  `clonalframe_iterations`, then check the traces in `phylo/<cluster>/<cluster>.cf2.log` before scaling up.
 
 ## Caveats
 - Container tags in `conf/base.config` follow current bioconda builds but were not pulled here. The conda specs are the

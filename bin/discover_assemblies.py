@@ -9,6 +9,7 @@ Inputs (network)
                     GET  /taxonomy/taxon/<name|taxid>            (resolves --species to a taxid)
                     GET  /genome/accession/<acc,...>/dataset_report  (BV-BRC-only accessions, batches of 50)
   BV-BRC data API   POST /api/genome/  RQL eq(taxon_lineage_ids,<taxid>)  (paged: limit(25000,offset))
+  ENA portal API    POST /ena/portal/api/search  result=read_run (only with --resolve-run-studies true)
   The NCBI api-key header (env NCBI_API_KEY) is only ever sent to api.ncbi.nlm.nih.gov.
 
 Outputs (in --outdir, default 'discover'; schemas in docs/CONTRACT.md)
@@ -16,8 +17,22 @@ Outputs (in --outdir, default 'discover'; schemas in docs/CONTRACT.md)
   ncbi_reports.tsv        one row per NCBI dataset_report (flattened; found_via = taxon | accession_lookup)
   bvbrc_genomes.tsv       one row per BV-BRC genome record (including plasmid-only records, which are not used)
   selected_accessions.txt one accession per line = input of `fetch_genomes.py resolve`
-  discover_summary.txt    counts per source x tier, source overlap, exclusion / low-tier / non-selection reasons
+  discover_summary.txt    counts per source x tier, source overlap, exclusion / low-tier / non-selection reasons,
+                          sample projects (eligible vs selected, effective number of projects)
+  run_studies.tsv         BioSample -> sequencing-run study (ENA), only with --resolve-run-studies true
   discover_provenance.json
+
+Sample projects (sampling-bias correction; docs/CONTRACT.md "Sample projects")
+  Each assembly gets the BioProject of the study that collected the isolate (sample_project), first match wins:
+    biosample   a BioProject linked to the BioSample (NCBI dataset_report biosample.bioprojects)
+    assembly    the assembly's own BioProject, unless it is an assembly-only project (--assembly-only-projects,
+                default PRJNA514245 = NCBI Pathogen Detection re-assemblies of public reads)
+    run_study   the ENA study of the BioSample's sequencing runs (--resolve-run-studies true; POST to the ENA portal
+                API, only for eligible assemblies still without a project)
+    owner       'owner:<BioSample owner>' (e.g. owner:EBI) when nothing better is known
+  --project-max N caps the assemblies selected from one project; --project-balance true shares --max-genomes
+  equally between projects (water-filling) instead of drawing in proportion to their size.  Selected assemblies get
+  project_weight = (selected / projects) / selected in its project, so a weighted estimate counts every project equally.
 
 Offline modes
   --from-tables NCBI_TSV BVBRC_TSV  rebuild candidates from saved tables (re-tier with new thresholds, no network)
@@ -30,7 +45,7 @@ Tier rules (docs/CONTRACT.md, "Quality tiers"), first match wins:
   unassessed   no reported CheckM
   low          otherwise
 """
-import argparse, csv, datetime as dt, hashlib, json, os, random, re, sys, time, urllib.parse
+import argparse, csv, datetime as dt, hashlib, json, os, random, re, sys, time, urllib.error, urllib.parse, urllib.request
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -42,18 +57,23 @@ CAND_COLS = ["accession", "paired_accession", "sources", "organism", "species", 
              "assembly_status", "release_date", "n_contigs", "contig_n50", "genome_length", "gc_percent",
              "checkm_completeness", "checkm_contamination", "checkm_source", "ani_status", "atypical",
              "atypical_reasons", "is_mag", "bvbrc_genome_id", "bvbrc_genome_quality", "tier", "tier_reason",
-             "selected", "duplicate_of"]
+             "selected", "duplicate_of", "bioproject", "sample_project", "sample_project_source", "project_weight"]
 NCBI_EXTRA = ["accession", "found_via", "ncbi_paired_status", "ncbi_atypical", "ncbi_atypical_reasons",
               "ncbi_is_mag", "ncbi_mag_evidence", "ncbi_suppression_reason", "ncbi_refseq_category",
               "ncbi_biosample_package", "ncbi_gc_from_counts"]
-NCBI_REPORT_COLS = NCBI_EXTRA + [c for c in fg.NCBI_COLS if c not in NCBI_EXTRA]
+NCBI_PROJECT_COLS = ["ncbi_biosample_bioprojects", "ncbi_biosample_owner"]
+NCBI_REPORT_COLS = NCBI_EXTRA + [c for c in fg.NCBI_COLS if c not in NCBI_EXTRA] + NCBI_PROJECT_COLS
 BV_FIELDS = ["assembly_accession", "genome_id", "genome_name", "species", "genome_quality", "genome_status",
              "contigs", "contig_n50", "genome_length", "gc_content", "checkm_completeness", "checkm_contamination",
-             "taxon_id", "biosample_accession"]
+             "taxon_id", "biosample_accession", "bioproject_accession"]
 TIERS = ["high", "medium_high", "unassessed", "low", "excluded"]
 COMPLETE_LEVELS = {"complete genome", "chromosome"}
 MAG_PACKAGES = ("MIMAG", "MISAG", "MIUVIG")
 MAG_ATTRIBUTES = {"metagenome_source", "metagenome-source", "derived_from_metagenome"}
+# BioProjects that hold re-assemblies of other studies' reads, not samples: never a sample project
+ASSEMBLY_ONLY_PROJECTS = ("PRJNA514245",)          # NCBI Pathogen Detection Assembly Project
+PROJECT_SOURCES = ("biosample", "assembly", "run_study", "owner", "none")
+ENA_SEARCH = "https://www.ebi.ac.uk/ena/portal/api/search"
 DEFAULT_THRESHOLDS = dict(high_min_completeness=95.0, high_max_contamination=2.0, high_max_contigs=200,
                           min_completeness=90.0, max_contamination=5.0, max_contigs=500, min_n50=20000,
                           allow_atypical=False)
@@ -173,6 +193,9 @@ def ncbi_flat(rep, found_via):
         "ncbi_refseq_category": fg._s(ai.get("refseq_category")),
         "ncbi_biosample_package": fg._s((ai.get("biosample") or {}).get("package")),
         "ncbi_gc_from_counts": fmt_num(gc_from_counts(rep.get("assembly_stats", {}) or {}), 3),
+        "ncbi_biosample_bioprojects": ";".join(dict.fromkeys(
+            fg._s(p.get("accession")) for p in ((ai.get("biosample") or {}).get("bioprojects") or []) if p.get("accession"))),
+        "ncbi_biosample_owner": fg._s(((ai.get("biosample") or {}).get("owner") or {}).get("name")),
     })
     return {c: row.get(c, "") for c in NCBI_REPORT_COLS}
 
@@ -372,6 +395,11 @@ def build_candidate(group, target_species):
         "is_mag": tf(any(truthy(r.get("ncbi_is_mag")) for r in ncbi)),
         "bvbrc_genome_id": bv.get("genome_id", ""), "bvbrc_genome_quality": bv.get("genome_quality", ""),
         "tier": "", "tier_reason": "", "selected": "false", "duplicate_of": "",
+        "bioproject": first(ncbi, "ncbi_bioproject", acc) or bv.get("bioproject_accession", ""),
+        "sample_project": "", "sample_project_source": "", "project_weight": "",
+        # internal (not written): inputs of assign_sample_projects()
+        "_biosample_projects": [x for x in first(ncbi, "ncbi_biosample_bioprojects", acc).split(";") if x],
+        "_owner": first(ncbi, "ncbi_biosample_owner", acc),
     }
 
 
@@ -501,41 +529,255 @@ def allocate(counts, total):
     return alloc
 
 
-def select_candidates(cands, min_tier="medium_high", include_unassessed=True, max_genomes=0, seed=42,
-                      include_suppressed=False):
-    """Set c['selected'] in place; returns Counter of non-selection reasons.
+def is_eligible(c, ok_tiers, include_suppressed=False):
+    """Reason the candidate cannot be selected ('' = eligible); same order as the non-selection counts."""
+    if c.get("duplicate_of"):
+        return "duplicate_biosample"
+    if c["tier"] not in ok_tiers:
+        return "tier_" + c["tier"]
+    if c.get("assembly_status") != "current" and not include_suppressed:
+        return "not_live_at_ncbi"
+    return ""
 
-    Eligible = tier in eligible_tiers() and (assembly_status == 'current' unless include_suppressed).
-    max_genomes > 0 draws a seeded random sample, stratified by tier (see allocate()).
+
+def project_key(c):
+    """Grouping key for project-aware selection: sample_project, or the accession itself when unknown (singleton)."""
+    return c.get("sample_project") or "unknown:" + c.get("accession", "")
+
+
+def balance_allocate(sizes, total, seed=42):
+    """Equal share of `total` slots over {project: n} (water-filling); never exceeds n.
+
+    Projects smaller than the fair share keep all their members and the rest is shared again between the larger
+    ones; the last indivisible slots go to a seeded random subset of the projects that still have members left.
+    total <= 0 or >= sum(sizes) keeps everything.
+    """
+    sizes = {k: v for k, v in sizes.items() if v > 0}
+    if total <= 0 or total >= sum(sizes.values()):
+        return dict(sizes)
+    alloc, left, todo = {}, total, sorted(sizes, key=lambda k: (sizes[k], k))
+    while todo:
+        share = left // len(todo)
+        small = [k for k in todo if sizes[k] <= share]
+        if not small:
+            break
+        for k in small:
+            alloc[k] = sizes[k]
+            left -= sizes[k]
+        todo = [k for k in todo if k not in small]
+    if todo:
+        share, extra = divmod(left, len(todo))
+        lucky = set(random.Random(f"{seed}:balance").sample(sorted(todo), extra))
+        for k in todo:
+            alloc[k] = share + (k in lucky)
+    return alloc
+
+
+def stratified_pick(members, n, seed, label):
+    """Seeded sample of n members, stratified by tier (allocate()); returns the set of id()s kept."""
+    if n >= len(members):
+        return set(map(id, members))
+    by_tier = defaultdict(list)
+    for c in sorted(members, key=lambda c: c["accession"]):
+        by_tier[c["tier"]].append(c)
+    keep = set()
+    for tier, k in allocate({t: len(v) for t, v in by_tier.items()}, n).items():
+        keep |= set(map(id, random.Random(f"{seed}:{label}:{tier}").sample(by_tier[tier], k)))
+    return keep
+
+
+def select_candidates(cands, min_tier="medium_high", include_unassessed=True, max_genomes=0, seed=42,
+                      include_suppressed=False, project_max=0, project_balance=False):
+    """Set c['selected'] (and project_weight) in place; returns Counter of non-selection reasons.
+
+    Eligible = tier in eligible_tiers(), not a BioSample duplicate, and assembly_status == 'current' (unless
+    include_suppressed).  Then, in this order:
+      project_max > 0      at most project_max assemblies per sample project (seeded, tier-stratified within the
+                           project); the rest count as 'project_cap'.  Assemblies without a project are singletons.
+      max_genomes > 0      seeded sample of max_genomes: stratified by tier (default), or, with project_balance,
+                           shared equally between projects (balance_allocate) and tier-stratified within each.
+    Without project_max / project_balance the result is identical to the tier-only selection.
     """
     ok_tiers = eligible_tiers(min_tier, include_unassessed)
     why = Counter()
-    pool = defaultdict(list)
+    pool = []
     for c in cands:
-        c["selected"] = "false"
-        if c.get("duplicate_of"):
-            why["duplicate_biosample"] += 1
-        elif c["tier"] not in ok_tiers:
-            why["tier_" + c["tier"]] += 1
-        elif c.get("assembly_status") != "current" and not include_suppressed:
-            why["not_live_at_ncbi"] += 1
+        c["selected"], c["project_weight"] = "false", ""
+        r = is_eligible(c, ok_tiers, include_suppressed)
+        c["_eligible"] = not r                          # internal (summary); not written
+        if r:
+            why[r] += 1
         else:
-            pool[c["tier"]].append(c)
-    alloc = allocate({k: len(v) for k, v in pool.items()}, int(max_genomes or 0))
-    for tier, members in pool.items():
-        members = sorted(members, key=lambda c: c["accession"])
-        rng = random.Random(f"{seed}:{tier}")
-        keep = set(id(c) for c in rng.sample(members, alloc[tier])) if alloc[tier] < len(members) else set(map(id, members))
-        for c in members:
-            if id(c) in keep:
-                c["selected"] = "true"
-            else:
-                why["max_genomes_cap"] += 1
+            pool.append(c)
+    if int(project_max or 0) > 0:
+        groups = defaultdict(list)
+        for c in pool:
+            groups[project_key(c)].append(c)
+        keep = set()
+        for g, members in groups.items():
+            keep |= stratified_pick(members, int(project_max), seed, "project_max:" + g)
+        why["project_cap"] += sum(1 for c in pool if id(c) not in keep)
+        pool = [c for c in pool if id(c) in keep]
+    total = int(max_genomes or 0)
+    if project_balance and total > 0:
+        groups = defaultdict(list)
+        for c in pool:
+            groups[project_key(c)].append(c)
+        alloc = balance_allocate({g: len(m) for g, m in groups.items()}, total, seed)
+        keep = set()
+        for g, members in groups.items():
+            keep |= stratified_pick(members, alloc.get(g, 0), seed, "balance:" + g)
+    else:
+        by_tier = defaultdict(list)
+        for c in pool:
+            by_tier[c["tier"]].append(c)
+        alloc = allocate({k: len(v) for k, v in by_tier.items()}, total)
+        keep = set()
+        for tier, members in by_tier.items():
+            members = sorted(members, key=lambda c: c["accession"])
+            rng = random.Random(f"{seed}:{tier}")
+            keep |= set(id(c) for c in rng.sample(members, alloc[tier])) if alloc[tier] < len(members) else set(map(id, members))
+    for c in pool:
+        if id(c) in keep:
+            c["selected"] = "true"
+        else:
+            why["max_genomes_cap"] += 1
+    set_project_weights(cands)
     return why
 
 
-def finalise(groups, target_species, thr, sel_args):
-    """Groups -> sorted list of complete candidate rows (+ non-selection reason counts)."""
+def set_project_weights(cands):
+    """project_weight for selected assemblies = (n selected / n projects) / n selected in the project (mean 1)."""
+    sel = [c for c in cands if c["selected"] == "true"]
+    n_per = Counter(project_key(c) for c in sel)
+    if not sel:
+        return
+    scale = len(sel) / len(n_per)
+    for c in sel:
+        c["project_weight"] = fmt_num(scale / n_per[project_key(c)], 4)
+
+
+# ------------------------------------------------------------------------------------------------ sample projects
+def pick_project(options, freq):
+    """One project from several: the most frequent among the candidates (umbrella study), ties by accession."""
+    return sorted(options, key=lambda p: (-freq.get(p, 0), p))[0]
+
+
+def assign_sample_projects(cands, assembly_only=ASSEMBLY_ONLY_PROJECTS, run_studies=None):
+    """Set sample_project / sample_project_source in place (rule order: module docstring); returns Counter of sources.
+
+    run_studies: {biosample: [study accessions]} from the ENA lookup (or None).
+    """
+    ao = set(assembly_only or ())
+    run_studies = run_studies or {}
+    opts = []
+    for c in cands:
+        bs = [p for p in c.get("_biosample_projects") or [] if p not in ao]
+        asm = c.get("bioproject", "") if c.get("bioproject", "") not in ao else ""
+        rs = [p for p in run_studies.get(c.get("biosample", ""), []) if p not in ao]
+        opts.append((bs, asm, rs))
+    freq = Counter(p for bs, asm, rs in opts for p in set(bs) | ({asm} - {""}) | set(rs))
+    for c, (bs, asm, rs) in zip(cands, opts):
+        if bs:
+            proj, src = pick_project(bs, freq), "biosample"
+        elif asm:
+            proj, src = asm, "assembly"
+        elif rs:
+            proj, src = pick_project(rs, freq), "run_study"
+        elif c.get("_owner"):
+            proj, src = "owner:" + c["_owner"], "owner"
+        else:
+            proj, src = "", "none"
+        c["sample_project"], c["sample_project_source"] = proj, src
+    return Counter(c["sample_project_source"] for c in cands)
+
+
+def needs_run_study(c, assembly_only=ASSEMBLY_ONLY_PROJECTS):
+    """True when neither the BioSample nor the assembly names a usable project (ENA lookup candidates)."""
+    ao = set(assembly_only or ())
+    return bool(c.get("biosample")) and not [p for p in c.get("_biosample_projects") or [] if p not in ao] \
+        and (not c.get("bioproject") or c.get("bioproject") in ao)
+
+
+def parse_ena_runs(text):
+    """ENA portal TSV (run_accession, sample_accession, study_accession[, secondary_sample_accession]) ->
+    {sample_accession: sorted study accessions}.  Pure function."""
+    lines = [l.rstrip("\r") for l in (text or "").splitlines() if l.strip()]
+    if not lines:
+        return {}
+    head = lines[0].split("\t")
+    if "sample_accession" not in head or "study_accession" not in head:
+        raise ValueError(f"unexpected ENA header: {lines[0][:200]}")
+    si, ti = head.index("sample_accession"), head.index("study_accession")
+    out = defaultdict(set)
+    for l in lines[1:]:
+        f = l.split("\t")
+        if len(f) > max(si, ti) and f[si] and f[ti]:
+            out[f[si]].add(f[ti])
+    return {k: sorted(v) for k, v in out.items()}
+
+
+ENA_LIMITER = fg.RateLimiter(1.0)
+
+
+def ena_post(form, retries=6, timeout=600):
+    """POST a form to the ENA portal search API -> response text.  No NCBI key is ever sent here."""
+    data = urllib.parse.urlencode(form).encode()
+    headers = {"User-Agent": fg.UA, "Content-Type": "application/x-www-form-urlencoded"}
+    last = None
+    for attempt in range(retries):
+        ENA_LIMITER.wait()
+        try:
+            req = urllib.request.Request(ENA_SEARCH, data=data, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read().decode()
+        except urllib.error.HTTPError as e:
+            if e.code == 429 or e.code >= 500:
+                last = f"HTTP {e.code}"
+            elif e.code == 204:
+                return ""
+            else:
+                raise RuntimeError(f"ENA HTTP {e.code}: {e.read()[:300]!r}")
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            last = repr(e)
+        time.sleep(min(2 ** attempt * 2, 120) + random.uniform(0, 1.5))
+    raise RuntimeError(f"giving up on ENA after {retries} attempts: {last}")
+
+
+def fetch_run_studies(biosamples, batch=100):
+    """{biosample: [study accessions]} of the sequencing runs of each BioSample (ENA read_run; INSDC-wide, so
+    SAMEA/SAMN/SAMD all resolve).  BioSamples without runs are absent.  A failed batch is logged and skipped."""
+    out, accs = {}, sorted(set(b for b in biosamples if b))
+    for i in range(0, len(accs), batch):
+        part = accs[i:i + batch]
+        try:
+            out.update(parse_ena_runs(ena_post(dict(result="read_run", fields="sample_accession,study_accession",
+                                                    includeAccessionType="sample", includeAccessions=",".join(part),
+                                                    format="tsv"))))
+        except RuntimeError as e:
+            print(f"[discover] WARNING: ENA run lookup failed for {len(part)} BioSamples: {e}", file=sys.stderr, flush=True)
+        if (i // batch) % 20 == 19:
+            print(f"[discover] ENA run studies: {i + len(part)}/{len(accs)} BioSamples queried", file=sys.stderr, flush=True)
+    return out
+
+
+def read_run_studies(path):
+    """run_studies.tsv (biosample, study_accessions ';'-joined) -> dict."""
+    return {r["biosample"]: [x for x in r.get("study_accessions", "").split(";") if x] for r in read_tsv(path)}
+
+
+def effective_n(counter):
+    """Inverse Simpson index of a Counter (effective number of equally sized groups); 0 when empty."""
+    t = sum(counter.values())
+    return 1.0 / sum((v / t) ** 2 for v in counter.values()) if t else 0.0
+
+
+def finalise(groups, target_species, thr, sel_args, assembly_only=ASSEMBLY_ONLY_PROJECTS, run_study_lookup=None):
+    """Groups -> sorted list of complete candidate rows (+ non-selection reason counts, run studies used).
+
+    run_study_lookup: callable(list of BioSamples) -> {biosample: [studies]}, called once for the eligible
+    assemblies that have no project (needs_run_study); None = no lookup.
+    """
     cands = []
     for g in groups:
         if not g["ncbi"] and not any(usable_bvbrc(r) for r in g["bvbrc"]):
@@ -554,8 +796,19 @@ def finalise(groups, target_species, thr, sel_args):
     n_groups, n_marked = deduplicate_biosamples(cands)
     print(f"[discover] BioSample deduplication: {n_groups} BioSamples with >1 assembly; {n_marked} assemblies marked "
           f"as duplicates", file=sys.stderr, flush=True)
+    run_studies = {}
+    if run_study_lookup is not None:
+        ok = eligible_tiers(sel_args.get("min_tier", "medium_high"), sel_args.get("include_unassessed", True))
+        todo = [c["biosample"] for c in cands if not is_eligible(c, ok, sel_args.get("include_suppressed", False))
+                and needs_run_study(c, assembly_only)]
+        print(f"[discover] looking up sequencing-run studies of {len(todo)} eligible BioSamples without a project",
+              file=sys.stderr, flush=True)
+        run_studies = run_study_lookup(todo) if todo else {}
+    src = assign_sample_projects(cands, assembly_only, run_studies)
+    print("[discover] sample project sources: " + ", ".join(f"{k} {src.get(k, 0)}" for k in PROJECT_SOURCES),
+          file=sys.stderr, flush=True)
     why = select_candidates(cands, **sel_args)
-    return cands, why
+    return cands, why, run_studies
 
 
 # ------------------------------------------------------------------------------------------------ I/O
@@ -615,8 +868,28 @@ def summary_lines(meta, ncbi_rows, bv_rows, cands, why):
     for t, n in sorted(Counter(c["tier"] for c in cands if c["selected"] == "true").items()):
         L.append(f"  {t}\t{n}")
     L += ["not selected:"] + [f"  {k}\t{v}" for k, v in why.most_common()]
+    L += project_summary_lines(cands)
     L += ["", "assembly status (unique assemblies):"] + \
          [f"  {k or '(not at NCBI)'}\t{v}" for k, v in Counter(c["assembly_status"] for c in cands).most_common()]
+    return L
+
+
+def project_summary_lines(cands, top=15):
+    """discover_summary.txt section: sample projects among eligible (non-duplicate, live, eligible tier) assemblies
+    and among the selected ones; effective number of projects = inverse Simpson index (unknown = singletons)."""
+    pool = [c for c in cands if c.get("_eligible")]
+    sel = [c for c in cands if c["selected"] == "true"]
+    pe, ps = Counter(project_key(c) for c in pool), Counter(project_key(c) for c in sel)
+    L = ["", "sample projects (study that collected the isolate; docs/CONTRACT.md 'Sample projects'):",
+         "  source\teligible\tselected"]
+    for k in PROJECT_SOURCES:
+        L.append(f"  {k}\t{sum(c['sample_project_source'] == k for c in pool)}\t{sum(c['sample_project_source'] == k for c in sel)}")
+    L += [f"  projects\t{len(pe)}\t{len(ps)}",
+          f"  effective_projects\t{effective_n(pe):.1f}\t{effective_n(ps):.1f}",
+          f"  largest_project_share\t{(max(pe.values()) / len(pool) if pool else 0):.3f}\t{(max(ps.values()) / len(sel) if sel else 0):.3f}",
+          f"  top {top} projects by eligible assemblies\teligible\tselected"]
+    for g, n in pe.most_common(top):
+        L.append(f"    {g}\t{n}\t{ps.get(g, 0)}")
     return L
 
 
@@ -630,7 +903,9 @@ def stub_records():
                  ncbi_organism=org + " strain X", ncbi_tax_id="1313", ncbi_assembly_level=level,
                  ncbi_release_date="2020-01-01", ncbi_contigs=str(ctg), ncbi_contig_n50=str(n50),
                  ncbi_total_length="2100000", ncbi_gc_from_counts="39.7", ncbi_checkm_completeness=comp,
-                 ncbi_checkm_contamination=cont, ncbi_ani_status=ani, ncbi_atypical=atyp, ncbi_is_mag=mag)
+                 ncbi_checkm_contamination=cont, ncbi_ani_status=ani, ncbi_atypical=atyp, ncbi_is_mag=mag,
+                 ncbi_bioproject="PRJNA514245", ncbi_biosample="SAMN9" + acc[4:13],
+                 ncbi_biosample_bioprojects="PRJNA900001", ncbi_biosample_owner="Stub lab")
         return r
     ncbi = [n("GCA_900000001.1", "GCF_900000001.1", "Contig", 40, 95000, "99.5", "0.4"),
             n("GCF_900000001.1", "GCA_900000001.1", "Contig", 40, 95000, "99.5", "0.4"),
@@ -646,7 +921,18 @@ def stub_records():
                checkm_contamination="0.3", taxon_id="1313")]
     lookup = [n("GCA_900000007.1", "", "Contig", 50, 80000, "", "")]
     lookup[0]["found_via"] = "accession_lookup"
+    # one sample-project source each: biosample (default), assembly, run_study (STUB_RUN_STUDIES), owner
+    for r in ncbi + lookup:
+        if r["accession"].endswith("900000002.1"):
+            r.update(ncbi_biosample_bioprojects="", ncbi_bioproject="PRJEB900002")
+        elif r["accession"] == "GCA_900000003.1":
+            r.update(ncbi_biosample_bioprojects="", ncbi_biosample="SAMEA900000003")
+        elif r["accession"] == "GCA_900000006.1":
+            r.update(ncbi_biosample_bioprojects="", ncbi_biosample="SAMEA900000006", ncbi_biosample_owner="EBI")
     return ncbi + lookup, bv
+
+
+STUB_RUN_STUDIES = {"SAMEA900000003": ["PRJEB900003"]}      # stub ENA answer (no network)
 
 
 # ------------------------------------------------------------------------------------------------ main
@@ -663,6 +949,17 @@ def parse_args(argv=None):
     p.add_argument("--allow-atypical", action="store_true")
     p.add_argument("--max-genomes", type=int, default=0, help="0 = no cap; else seeded tier-stratified sample")
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--project-max", type=int, default=0,
+                   help="max assemblies selected per sample project (0 = no cap); see 'Sample projects' above")
+    p.add_argument("--project-balance", default="false",
+                   help="true/false: share --max-genomes equally between sample projects instead of by size")
+    p.add_argument("--resolve-run-studies", default="false",
+                   help="true/false: ENA lookup of the run study for eligible assemblies without a project")
+    p.add_argument("--run-studies-table", metavar="TSV",
+                   help="reuse a run_studies.tsv (biosample, study_accessions) instead of querying ENA")
+    p.add_argument("--assembly-only-projects", default=",".join(ASSEMBLY_ONLY_PROJECTS),
+                   help="comma list of BioProjects that hold re-assemblies, never a sample project")
+    p.add_argument("--ena-rps", type=float, default=1.0, help="max ENA portal requests/s")
     for k, v in DEFAULT_THRESHOLDS.items():
         if k != "allow_atypical":
             p.add_argument("--" + k.replace("_", "-"), type=type(v), default=v)
@@ -685,6 +982,10 @@ def main(argv=None):
     a = parse_args(argv)
     t0 = time.time()
     fg.LIMITER, fg.BV_LIMITER = fg.RateLimiter(a.rps), fg.RateLimiter(a.bvbrc_rps)
+    global ENA_LIMITER
+    ENA_LIMITER = fg.RateLimiter(a.ena_rps)
+    if a.project_max < 0:
+        sys.exit("--project-max must be >= 0")
     sources = {s.strip() for s in a.sources.split(",") if s.strip()}
     if not sources or sources - {"ncbi", "bvbrc"}:
         sys.exit(f"--sources must be a comma list of ncbi,bvbrc (got {a.sources!r})")
@@ -713,13 +1014,25 @@ def main(argv=None):
     thr = {k: getattr(a, k) for k in DEFAULT_THRESHOLDS if k != "allow_atypical"}
     thr["allow_atypical"] = a.allow_atypical
     sel = dict(min_tier=a.min_tier, include_unassessed=truthy(a.include_unassessed), max_genomes=a.max_genomes,
-               seed=a.seed, include_suppressed=a.include_suppressed)
-    cands, why = finalise(group_assemblies(ncbi_rows, bv_rows), target_species, thr, sel)
+               seed=a.seed, include_suppressed=a.include_suppressed, project_max=a.project_max,
+               project_balance=truthy(a.project_balance))
+    assembly_only = [x.strip() for x in a.assembly_only_projects.split(",") if x.strip()]
+    lookup = None
+    if a.run_studies_table:
+        cached = read_run_studies(a.run_studies_table)
+        lookup = lambda bss: {b: cached[b] for b in bss if b in cached}
+    elif truthy(a.resolve_run_studies):
+        lookup = (lambda bss: {b: STUB_RUN_STUDIES[b] for b in bss if b in STUB_RUN_STUDIES}) if a.stub else fetch_run_studies
+    cands, why, run_studies = finalise(group_assemblies(ncbi_rows, bv_rows), target_species, thr, sel,
+                                       assembly_only, lookup)
 
     write_tsv(os.path.join(a.outdir, "candidates.tsv"), CAND_COLS, cands)
     write_tsv(os.path.join(a.outdir, "ncbi_reports.tsv"), NCBI_REPORT_COLS, sorted(ncbi_rows, key=lambda r: r["accession"]))
     write_tsv(os.path.join(a.outdir, "bvbrc_genomes.tsv"), BV_FIELDS,
               sorted(bv_rows, key=lambda r: (r.get("assembly_accession", ""), r.get("genome_id", ""))))
+    if lookup is not None:
+        write_tsv(os.path.join(a.outdir, "run_studies.tsv"), ["biosample", "study_accessions"],
+                  [{"biosample": b, "study_accessions": ";".join(v)} for b, v in sorted(run_studies.items())])
     chosen = [c["accession"] for c in cands if c["selected"] == "true"]
     with open(os.path.join(a.outdir, "selected_accessions.txt"), "w") as fh:
         fh.write("".join(x + "\n" for x in chosen))
@@ -728,7 +1041,9 @@ def main(argv=None):
             "mode": "stub" if a.stub else ("from_tables" if a.from_tables else "live"),
             "sources": ",".join(sorted(sources)), "min_tier": a.min_tier, "include_unassessed": tf(sel["include_unassessed"]),
             "include_suppressed": tf(a.include_suppressed), "allow_atypical": tf(a.allow_atypical),
-            "max_genomes": a.max_genomes, "seed": a.seed, "runtime_s": f"{runtime:.1f}"}
+            "max_genomes": a.max_genomes, "seed": a.seed, "project_max": a.project_max,
+            "project_balance": tf(sel["project_balance"]), "resolve_run_studies": tf(lookup is not None),
+            "assembly_only_projects": ",".join(assembly_only), "runtime_s": f"{runtime:.1f}"}
     lines = summary_lines(meta, ncbi_rows, bv_rows, cands, why)
     with open(os.path.join(a.outdir, "discover_summary.txt"), "w") as fh:
         fh.write("\n".join(lines) + "\n")

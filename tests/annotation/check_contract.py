@@ -149,7 +149,10 @@ SCHEMAS = {
         "atypical_reasons": OPT, "is_mag": BOOL, "bvbrc_genome_id": OPT,
         "bvbrc_genome_quality": OPT, "tier": chk("enum", {"high", "medium_high", "low", "excluded", "unassessed"}),
         "tier_reason": chk("list", None, optional=True), "selected": BOOL,
-        "duplicate_of": chk("accession", optional=True)},
+        "duplicate_of": chk("accession", optional=True),
+        "bioproject": chk("regex", r"PRJ[A-Z]{1,2}\d+", optional=True), "sample_project": OPT,
+        "sample_project_source": chk("enum", {"biosample", "assembly", "run_study", "owner", "none"}),
+        "project_weight": NUM_O},
     # MGE clusters + length bins (run_mge_clusters): mge_clusters/
     "mge_clusters.tsv": {
         "sample": ACC, "element_id": S, "element_class": chk("enum", {"plasmid", "provirus", "virus"}),

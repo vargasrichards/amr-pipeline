@@ -20,11 +20,15 @@ process DISCOVER {
     path 'discover/ncbi_reports.tsv',          emit: ncbi_reports
     path 'discover/bvbrc_genomes.tsv',         emit: bvbrc_genomes
     path 'discover/discover_provenance.json',  emit: provenance
+    path 'discover/run_studies.tsv',           emit: run_studies, optional: true
 
     script:
     def tgt   = params.species ? "--species '${params.species}'" : "--taxon '${params.taxon}'"
     def unass = params.include_unassessed.toString() == 'true' ? 'true' : 'false'
     def atyp  = params.allow_atypical.toString() == 'true' ? '--allow-atypical' : ''
+    def projects = "--project-max ${params.project_max_genomes ?: 0} --project-balance ${params.project_balance ?: false} " +
+                   "--resolve-run-studies ${params.resolve_run_studies ?: false} " +
+                   "--assembly-only-projects '${params.assembly_only_projects ?: 'PRJNA514245'}'"
     """
     discover_assemblies.py ${tgt} \\
         --outdir discover \\
@@ -33,6 +37,7 @@ process DISCOVER {
         --include-unassessed ${unass} ${atyp} \\
         --max-genomes ${params.max_genomes} \\
         --seed ${params.sample_seed} \\
+        ${projects} \\
         --high-min-completeness ${params.high_min_completeness} \\
         --high-max-contamination ${params.high_max_contamination} \\
         --high-max-contigs ${params.high_max_contigs} \\
@@ -46,7 +51,9 @@ process DISCOVER {
     stub:
     // synthetic records through the same tiering/selection code path; no network
     def tgt = params.species ? "--species '${params.species}'" : ''
+    def projects = "--project-max ${params.project_max_genomes ?: 0} --project-balance ${params.project_balance ?: false} " +
+                   "--resolve-run-studies ${params.resolve_run_studies ?: false}"
     """
-    discover_assemblies.py --stub ${tgt} --outdir discover --max-genomes ${params.max_genomes} --seed ${params.sample_seed}
+    discover_assemblies.py --stub ${tgt} --outdir discover --max-genomes ${params.max_genomes} --seed ${params.sample_seed} ${projects}
     """
 }

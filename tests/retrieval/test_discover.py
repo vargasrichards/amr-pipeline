@@ -3,6 +3,7 @@
 Run:  python -m pytest tests/retrieval -q      (or: python -m unittest discover -s tests/retrieval)
 """
 import os, sys, unittest
+from collections import Counter
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bin"))
 import discover_assemblies as da  # noqa: E402
@@ -153,7 +154,7 @@ class PairCollapsing(unittest.TestCase):
         self.assertEqual((c["accession"], c["sources"], c["bvbrc_genome_id"], c["checkm_source"]),
                          ("GCA_000000005.1", "bvbrc", "1313.4", "bvbrc"))
         # a group with nothing but a plasmid record yields no candidate
-        cands, _ = da.finalise(da.group_assemblies([], recs[:1]), None, {}, dict(max_genomes=0))
+        cands, _, _ = da.finalise(da.group_assemblies([], recs[:1]), None, {}, dict(max_genomes=0))
         self.assertEqual(cands, [])
 
     def test_bvbrc_with_different_version_joins_group(self):
@@ -307,3 +308,117 @@ class TestBiosampleDedup(unittest.TestCase):
         self.assertEqual(sorted(x["accession"] for x in (a, b, c) if x["selected"] == "true"),
                          ["GCA_000000041.1", "GCA_000000043.1"])
         self.assertEqual(why["duplicate_biosample"], 1)
+
+
+class TestSampleProjects(unittest.TestCase):
+    """Sample project per assembly (study that collected the isolate) and project-aware selection."""
+
+    def cand(self, acc, bs="", bs_proj=(), asm="", owner="", tier="high"):
+        return {"accession": acc, "biosample": bs, "_biosample_projects": list(bs_proj), "bioproject": asm,
+                "_owner": owner, "tier": tier, "tier_reason": "", "assembly_status": "current",
+                "duplicate_of": "", "selected": "false", "sample_project": "", "sample_project_source": ""}
+
+    def test_ncbi_flat_reads_biosample_projects_and_owner(self):
+        rep = {"accession": "GCA_000000001.1", "assembly_info": {
+            "bioproject_accession": "PRJNA514245",
+            "biosample": {"accession": "SAMN1", "owner": {"name": "NYC DOHMH"},
+                          "bioprojects": [{"accession": "PRJNA1"}, {"accession": "PRJNA1"}, {"accession": "PRJNA2"}]}}}
+        r = da.ncbi_flat(rep, "taxon")
+        self.assertEqual((r["ncbi_bioproject"], r["ncbi_biosample_bioprojects"], r["ncbi_biosample_owner"]),
+                         ("PRJNA514245", "PRJNA1;PRJNA2", "NYC DOHMH"))
+        self.assertEqual(da.NCBI_REPORT_COLS[-2:], ["ncbi_biosample_bioprojects", "ncbi_biosample_owner"])
+
+    def test_rule_order_and_assembly_only_project(self):
+        c = [self.cand("A", "S1", ["PRJNA1"], "PRJNA514245"),          # biosample project
+             self.cand("B", "S2", [], "PRJEB3084"),                    # own assembly project
+             self.cand("C", "SAMEA3", [], "PRJNA514245", owner="EBI"),  # Pathogen Detection: run study
+             self.cand("D", "SAMEA4", [], "PRJNA514245", owner="EBI"),  # no run found: owner
+             self.cand("E", "", [], "")]                               # nothing known
+        src = da.assign_sample_projects(c, run_studies={"SAMEA3": ["PRJEB7"]})
+        self.assertEqual([(x["sample_project"], x["sample_project_source"]) for x in c],
+                         [("PRJNA1", "biosample"), ("PRJEB3084", "assembly"), ("PRJEB7", "run_study"),
+                          ("owner:EBI", "owner"), ("", "none")])
+        self.assertEqual(src["none"], 1)
+        self.assertEqual([da.needs_run_study(x) for x in c], [False, False, True, True, False])
+        # biosample projects listing only the assembly-only project fall through as well
+        x = self.cand("F", "S6", ["PRJNA514245"], "PRJNA514245", owner="Lab")
+        da.assign_sample_projects([x])
+        self.assertEqual(x["sample_project"], "owner:Lab")
+
+    def test_several_projects_pick_the_umbrella(self):
+        c = [self.cand("A", "S1", ["PRJ_SMALL", "PRJ_BIG"]), self.cand("B", "S2", ["PRJ_BIG"]),
+             self.cand("C", "S3", ["PRJ_BIG"])]
+        da.assign_sample_projects(c)
+        self.assertEqual({x["sample_project"] for x in c}, {"PRJ_BIG"})
+
+    def test_parse_ena_runs(self):
+        txt = ("run_accession\tsample_accession\tstudy_accession\n"
+               "ERR1\tSAMEA1\tPRJEB1\nERR2\tSAMEA1\tPRJEB1\nERR3\tSAMEA1\tPRJEB2\nDRR4\tSAMD4\tPRJDB4\n")
+        self.assertEqual(da.parse_ena_runs(txt), {"SAMEA1": ["PRJEB1", "PRJEB2"], "SAMD4": ["PRJDB4"]})
+        self.assertEqual(da.parse_ena_runs(""), {})
+        with self.assertRaises(ValueError):
+            da.parse_ena_runs("something\nelse\n")
+
+    def test_balance_allocate_water_filling(self):
+        a = da.balance_allocate({"big": 100, "small": 5, "mid": 20}, 30, seed=1)
+        self.assertEqual(sum(a.values()), 30)
+        self.assertEqual(a["small"], 5)                                # below the fair share: all kept
+        self.assertEqual(sorted([a["big"], a["mid"]]), [12, 13])       # 25 shared, one extra slot seeded
+        self.assertEqual(a, da.balance_allocate({"big": 100, "small": 5, "mid": 20}, 30, seed=1))
+        self.assertEqual(da.balance_allocate({"a": 3, "b": 4}, 0), {"a": 3, "b": 4})
+        self.assertEqual(da.balance_allocate({"a": 3, "b": 4}, 50), {"a": 3, "b": 4})
+        self.assertEqual(da.balance_allocate({"a": 50, "b": 50, "c": 1}, 7, seed=3)["c"], 1)
+
+    def pool(self):
+        c = [self.cand(f"GCA_{i:09d}.1", f"S{i}", ["PRJ_BIG"]) for i in range(80)]
+        c += [self.cand(f"GCA_1{i:08d}.1", f"T{i}", [f"PRJ_{i % 4}"], tier="medium_high") for i in range(20)]
+        c += [self.cand("GCA_200000000.1", "U0", [], ""), self.cand("GCA_200000001.1", "U1", [], "")]
+        da.assign_sample_projects(c)
+        return c
+
+    def test_project_cap(self):
+        c = self.pool()
+        why = da.select_candidates(c, project_max=3)
+        sel = Counter(da.project_key(x) for x in c if x["selected"] == "true")
+        self.assertEqual(sel["PRJ_BIG"], 3)
+        self.assertTrue(all(v <= 3 for v in sel.values()))
+        self.assertEqual(sum(sel.values()), 3 + 4 * 3 + 2)              # unknown projects are singletons
+        self.assertEqual(why["project_cap"], 77 + 4 * 2)
+        w = [float(x["project_weight"]) for x in c if x["selected"] == "true"]
+        self.assertAlmostEqual(sum(w) / len(w), 1.0, places=3)
+        self.assertTrue(all(x["project_weight"] == "" for x in c if x["selected"] != "true"))
+
+    def test_project_balance_vs_proportional(self):
+        prop, bal = self.pool(), self.pool()
+        da.select_candidates(prop, max_genomes=12, seed=5)
+        da.select_candidates(bal, max_genomes=12, seed=5, project_balance=True)
+        n = lambda cs: Counter(da.project_key(x) for x in cs if x["selected"] == "true")
+        self.assertEqual(sum(n(bal).values()), 12)
+        self.assertEqual(n(bal)["PRJ_BIG"], 2)                          # 7 groups: 12 = 2,2,2,2,2,1,1
+        self.assertGreater(n(prop)["PRJ_BIG"], n(bal)["PRJ_BIG"])
+        self.assertGreater(da.effective_n(n(bal)), da.effective_n(n(prop)))
+
+    def test_off_by_default_matches_tier_only(self):
+        a, b = self.pool(), self.pool()
+        da.select_candidates(a, max_genomes=10, seed=9)
+        da.select_candidates(b, max_genomes=10, seed=9, project_max=0, project_balance=False)
+        self.assertEqual([x["selected"] for x in a], [x["selected"] for x in b])
+
+    def test_stub_run_with_project_options(self):
+        import tempfile, csv
+        with tempfile.TemporaryDirectory() as d:
+            da.main(["--stub", "--outdir", d, "--project-max", "1", "--resolve-run-studies", "true"])
+            with open(os.path.join(d, "candidates.tsv")) as fh:
+                rows = {r["accession"]: r for r in csv.DictReader(fh, delimiter="\t")}
+            self.assertEqual(list(next(iter(rows.values())).keys()), da.CAND_COLS)
+            self.assertEqual((rows["GCA_900000003.1"]["sample_project"], rows["GCA_900000003.1"]["sample_project_source"]),
+                             ("PRJEB900003", "run_study"))
+            self.assertEqual(rows["GCF_900000002.1"]["sample_project"], "PRJEB900002")
+            self.assertEqual(rows["GCA_900000006.1"]["sample_project"], "owner:EBI")
+            sel = [r for r in rows.values() if r["selected"] == "true"]
+            per = Counter(r["sample_project"] for r in sel)
+            self.assertTrue(all(v == 1 for v in per.values()), per)
+            with open(os.path.join(d, "run_studies.tsv")) as fh:
+                self.assertEqual(fh.read().split(), ["biosample", "study_accessions", "SAMEA900000003", "PRJEB900003"])
+            with open(os.path.join(d, "discover_summary.txt")) as fh:
+                self.assertIn("effective_projects", fh.read())

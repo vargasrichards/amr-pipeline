@@ -143,7 +143,8 @@ def main():
           "end", "location", "element_id"], locs)
     # metadata + lab phenotypes for ~40% of genomes (mostly concordant with the genes)
     write(f"{O}/metadata/metadata.tsv", ["requested", "country", "collection_year", "isolation_source", "ncbi_assembly_level"],
-          [[s, rng.choice(["Kenya", "Malawi", "South Africa"]), rng.randint(2005, 2020), "blood",
+          # one country dominates and the years span three 5-year bins, so composition_area has enough per bin
+          [[s, rng.choices(["Malawi", "Kenya", "South Africa"], weights=[0.6, 0.2, 0.2])[0], rng.randint(2005, 2019), "blood",
             "Complete Genome" if ncontig[s] == 1 else "Contig"] for s in samples])
     ph = []
     for s in samples:

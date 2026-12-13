@@ -40,7 +40,11 @@ OPTIONS <- list(
   list("max-call-drugs", 12, "antibiotics shown in isolates_resistance"),
   list("min-completeness", 90, "completeness threshold drawn in qc_overview"),
   list("max-contamination", 5, "contamination threshold drawn in qc_overview"),
-  list("fix-us-georgia", "false", "recode BV-BRC 'Georgia' that means the US state to USA (true/false)"))
+  list("fix-us-georgia", "false", "recode BV-BRC 'Georgia' that means the US state to USA (true/false)"),
+  list("area-group", "lineage", "composition_area grouping: lineage | mlst | serotype"),
+  list("area-location", "", "composition_area country (default: the one with most isolates)"),
+  list("area-palette", "Sunset2", "composition_area PNWColors palette"),
+  list("area-top", 10, "composition_area groups shown; the rest are collapsed into Other"))
 
 #' Print usage and exit
 usage <- function(status = 0) {

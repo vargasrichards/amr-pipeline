@@ -27,6 +27,10 @@ include { REPORT }                                                              
 include { FUNCSCAN }                                                                   from './modules/funcscan'
 include { POPPUNK_DB; POPPUNK_ASSIGN; POPPUNK_DENOVO; MAKE_CLUSTERS }                              from './modules/poppunk'
 include { SKA_ALIGN; GUBBINS }                                                         from './modules/gubbins'
+include { SKA_ALIGN as PHYLO_ALIGN }                                                   from './modules/gubbins'
+include { PHYLO_SUBSAMPLE; CF2_BUILD; CLONALFRAME2; CF2_SUMMARY; PHYLOAMR_LIB; PHYLOAMR_TRAITS; PHYLOAMR
+          COLLATE_PHYLO as COLLATE_TRANSITIONS; COLLATE_PHYLO as COLLATE_PHYLO_CLUSTERS
+          COLLATE_PHYLO as COLLATE_CLUSTER_STATS; COLLATE_PHYLO as COLLATE_CF2_PARAMS }  from './modules/phylo'
 include { PANGWES_BUILD; CUTTLEFISH; GFA_PARSER; PANGWES_WEIGHTS; SPYDRPICK; UNITIG_DISTANCE; PANGWES_PLOT; PANGWES_PAIRS } from './modules/pangwes'
 
 // must match species_key() in bin/qc_summary.py
@@ -49,6 +53,9 @@ workflow {
     }
     if (!(params.pangwes_weights in ['auto', 'poppunk', 'spydrpick', 'none'])) {
         error "--pangwes_weights must be auto, poppunk, spydrpick or none (got '${params.pangwes_weights}')"
+    }
+    if (params.run_phylo && !params.run_poppunk) {
+        error "--run_phylo true needs --run_poppunk true (the phylogenies are built per PopPUNK lineage cluster)"
     }
     if (params.run_pangwes && params.pangwes_weights == 'poppunk' && !params.run_poppunk) {
         error "--pangwes_weights poppunk needs --run_poppunk true (lineages are the weights)"
@@ -195,7 +202,46 @@ workflow {
             GUBBINS(SKA_ALIGN.out.aln)
             ch_gubbins_tables = GUBBINS.out.stats.mix(GUBBINS.out.gff).map { _m, f -> f }
         }
+
+        // ------------------------------------------------------------ optional: ClonalFrame2 + phyloAMR per cluster
+        if (params.run_phylo) {
+            PHYLO_SUBSAMPLE(MAKE_CLUSTERS.out.membership, ch_cand)
+            ch_phylo_clusters = PHYLO_SUBSAMPLE.out.membership
+                .splitCsv(header: true)
+                .map { r -> tuple(r.sample, r.cluster, r.is_reference == '1') }
+                .join(ch_pass.map { m, f -> tuple(m.id, m.species, f) })
+                .map { s, c, isref, sp, f -> tuple(c, [s, f, isref, sp]) }
+                .groupTuple()
+                .map { c, items ->
+                    def its = items.sort(false) { x -> x[0] }
+                    def ref = its.find { x -> x[2] }[0]
+                    tuple([id: c, species: its[0][3], n: its.size(), ref: ref], its.collect { x -> x[1] })
+                }
+            PHYLO_ALIGN(ch_phylo_clusters)
+            CF2_BUILD(params.clonalframe_version)
+            CLONALFRAME2(PHYLO_ALIGN.out.aln, CF2_BUILD.out.tools)
+            CF2_SUMMARY(CLONALFRAME2.out.json)
+            PHYLOAMR_LIB()
+            // the tables genotype_states() + resistance_calls() read (docs/MARKERS.md), staged like REPORT's
+            ch_phylo_tables = channel.empty()
+                .mix(GENOME_QC.out.summary, ch_pheno,
+                     ANNOTATION.out.amrfinder_hits, ANNOTATION.out.amrfinder_presence,
+                     ANNOTATION.out.amrfinder_class_presence,
+                     ANNOTATION.out.rgi_hits, ANNOTATION.out.rgi_presence, ANNOTATION.out.rgi_class_presence,
+                     ANNOTATION.out.amrrules_markers, ANNOTATION.out.card_drugs, ANNOTATION.out.spn_pbp_calls)
+                .collect()
+            PHYLOAMR_TRAITS(ch_phylo_tables, file("${projectDir}/assets/amrplots", checkIfExists: true))
+            PHYLOAMR(CF2_SUMMARY.out.tree, PHYLOAMR_TRAITS.out.traits, PHYLOAMR_LIB.out.lib)
+            COLLATE_TRANSITIONS(PHYLOAMR.out.transitions.collect(sort: true), 'phyloamr_transitions.tsv')
+            COLLATE_PHYLO_CLUSTERS(PHYLOAMR.out.clusters.collect(sort: true), 'phyloamr_clusters.tsv')
+            COLLATE_CLUSTER_STATS(PHYLOAMR.out.cluster_stats.collect(sort: true), 'phyloamr_cluster_stats.tsv')
+            COLLATE_CF2_PARAMS(CF2_SUMMARY.out.params.collect(sort: true), 'cf2_params.tsv')
+            ch_phylo_out = COLLATE_TRANSITIONS.out.table.mix(COLLATE_PHYLO_CLUSTERS.out.table,
+                COLLATE_CLUSTER_STATS.out.table, COLLATE_CF2_PARAMS.out.table, PHYLOAMR_TRAITS.out.summary)
+        }
     }
+
+    ch_phylo_tables_out = (params.run_poppunk && params.run_phylo) ? ch_phylo_out : channel.empty()
 
     // ---------------------------------------------------------------- optional: PAN-GWES per species (modules/pangwes.nf)
     if (params.run_pangwes) {
@@ -258,7 +304,7 @@ workflow {
                  ch_ast, ANNOTATION.out.amrrules_markers, ANNOTATION.out.amrrules_coverage, ANNOTATION.out.card_drugs,
                  ANNOTATION.out.spn_pbp_predictions, ANNOTATION.out.spn_pbp_calls,
                  ANNOTATION.out.mge_clusters, ANNOTATION.out.mge_cluster_summary, ANNOTATION.out.mge_length_bins,
-                 ch_lineage_tables, ch_gubbins_tables)
+                 ch_lineage_tables, ch_gubbins_tables, ch_phylo_tables_out)
             .collect()
         REPORT(ch_tables, file("${projectDir}/assets/amrplots", checkIfExists: true))
     }

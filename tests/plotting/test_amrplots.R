@@ -218,9 +218,39 @@ if (dir.exists(kpn)) {
   loc <- readr::read_tsv(file.path(REPO, "tests", "plotting", "fixtures", "kpn", "mge_amr", "amr_locations.tsv"), show_col_types = FALSE)
   check("kpn: blaKPC-14 located on a plasmid", loc$location[loc$gene == "blaKPC-14"] == "plasmid")
 }
+# ---- composition_area: population composition at one location through time (PNWColors) ----------------
+local({
+  set.seed(4)
+  n <- 400
+  meta <- tibble::tibble(sample = sprintf("S%04d", 1:n), year = sample(2000:2024, n, TRUE),
+                         country = rep(c("Malawi", "Kenya"), c(300, 100)),
+                         mlst = sample(c("ST217", "ST802", "ST63"), n, TRUE))
+  lin <- tibble::tibble(sample = meta$sample, lineage = sample(c(paste0("GPSC", 1:8), NA), n, TRUE))
+  ci <- composition_input(lin, meta, "lineage")
+  check("composition: isolates without a lineage, year or country are dropped",
+        all(!is.na(ci$group)) && nrow(ci) < n && all(ci$sample %in% meta$sample))
+  check("composition: busiest location", busiest_location(ci) == "Malawi")
+  comp <- composition_over_time(ci, NULL, width = 5, min_year = 2000, min_n = 10, top_n = 4)
+  check("composition: fractions sum to 1 per bin", all(abs(tapply(comp$frac, comp$bin, sum) - 1) < 1e-9))
+  check("composition: top_n groups plus Other", dplyr::n_distinct(comp$group) == 5 && "Other" %in% comp$group)
+  check("composition: one location only", all(comp$location == "Malawi"))
+  big <- composition_over_time(ci, "Kenya", 5, 2000, min_n = 1000, top_n = 4)
+  check("composition: min_n drops small bins", is.null(big))
+  check("composition: mlst grouping", !is.null(composition_over_time(composition_input(lin, meta, "mlst"), "Kenya", 5, 2000, 5, 4)))
+  lv <- composition_levels(comp)
+  check("composition: Other is last", utils::tail(lv, 1) == "Other")
+  cols <- composition_colours(lv, "Sunset2")
+  check("composition: a colour per group, Other grey",
+        length(cols) == length(lv) && cols[["Other"]] == "grey75" && all(grepl("^#", cols[setdiff(lv, "Other")])))
+  check("composition: figure built", inherits(plot_composition_area(comp, "lineage", "Sunset2"), "ggplot"))
+  check("composition: skips on NULL input", is.null(plot_composition_area(NULL)))
+  check("composition: skips with one bin",
+        is.null(plot_composition_area(dplyr::filter(comp, bin == min(bin)))))
+})
+
 pop <- file.path(REPORTS, "population_report")
 if (dir.exists(pop)) {
-  want <- c("mge_genomes", "isolates_resistance", "lineages", "recombination", "mge_replicons")
+  want <- c("mge_genomes", "isolates_resistance", "lineages", "recombination", "mge_replicons", "composition_area")
   check("population: new figures written (PNG + PDF)",
         all(file.exists(file.path(pop, "figures", paste0(rep(want, each = 2), c(".png", ".pdf"))))))
   stg <- readr::read_tsv(file.path(pop, "tables", "isolate_stages.tsv"), show_col_types = FALSE)
@@ -228,6 +258,9 @@ if (dir.exists(pop)) {
         stg$n[stg$stage == "QC pass"] == 60 && stg$n[stg$stage == "PopPUNK lineage"] == 60 && stg$n[stg$stage == "Gubbins"] == 40)
   rsum <- readr::read_tsv(file.path(pop, "tables", "recombination_summary.tsv"), show_col_types = FALSE)
   check("population: two Gubbins clusters summarised", nrow(rsum) == 2 && identical(as.numeric(rsum$n_genomes), c(25, 15)))
+  cmp <- readr::read_tsv(file.path(pop, "tables", "composition_over_time.tsv"), show_col_types = FALSE)
+  check("population: composition fractions sum to 1 per bin",
+        nrow(cmp) > 0 && all(abs(tapply(cmp$frac, cmp$bin, sum) - 1) < 1e-9) && dplyr::n_distinct(cmp$location) == 1)
   fl <- readr::read_tsv(file.path(pop, "tables", "mge_genome_flags.tsv"), show_col_types = FALSE)
   check("population: mge_genomes covers every genome", nrow(fl) == 60)
 }
