@@ -1,4 +1,4 @@
-# bacterial-amr-genomes (Nextflow DSL2, Nextflow >= 25.10.4)
+# bacterial-amr-genomes (Nextflow dsl2)
 
 [![CI](https://github.com/vargasrichards/amr-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vargasrichards/amr-pipeline/actions/workflows/ci.yml) [![Project Status: WIP – Initial development is in progress, but there has not yet been a stable, usable release suitable for the public.](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)
 
@@ -7,7 +7,7 @@ For one bacterial species, this pipeline:
 2. downloads the high and medium-high quality assemblies;
 3. runs **fast QC**;
 4. annotates each passing genome with **AMRFinderPlus** (`--organism`, point mutations), **RGI** (CARD, filters adapted to
-   assemblies) and **geNomad** (plasmids, proviruses, viruses);
+   assemblies) and **geNomad** (looks for plasmids, proviruses, viruses);
 5. finds which AMR genes sit on mobile elements, compares RGI with AMRFinderPlus, and draws report figures with a
    modular R library;
 6. optionally places genomes in lineages (PopPUNK), finds recombination within lineages (SKA2 + Gubbins) and scans the
@@ -289,7 +289,6 @@ flowchart TB
   once per species with at least `pangwes_min_genomes` (50) QC-pass genomes. See the PAN-GWES section below.
 - **Batching** keeps a run to about 10^3 scheduler jobs rather than 10^5:
   - QC uses `qc_batch_size` genomes per job (default 250); annotation uses `annot_batch_size` (default 50).
-  - Batches are sorted by accession, so `-resume` hits.
   - Downloads go to a persistent `genome_store` and resume per shard.
 
 ## Running on the HPC
@@ -326,8 +325,6 @@ sbatch $PIPELINE_DIR/run_pipeline.sbatch params.hpc.yaml
 
 ### UCL Computer Science cluster (SGE)
 ```bash
-# from tails.cs.ucl.ac.uk, log in to a bioinformatics login node (pchuckle or morecambe); no computation there.
-# Work from a project store (/SAN/...): CS home is small and not backed up.
 git clone https://github.com/vargasrichards/amr-pipeline.git ~/pipelines/amr-pipeline   # run_pipeline.qsub default
 conda create -n nextflow -c conda-forge -c bioconda 'nextflow>=25.10.4' openjdk=17
 echo 'export NXF_CONDA_CACHEDIR=/SAN/<group>/<you>/nxf/conda' >> ~/.bashrc     # shared env cache off home
@@ -512,7 +509,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and eve
 nextflow run main.nf -profile ucl_cs,conda -params-file params.ucl_cs.yaml \
     --run_poppunk true --run_phylo true --phylo_max_genomes 50
 ```
-- **ClonalFrame2** ([Didelot & Falush 2007](https://doi.org/10.1534/genetics.106.063305);
+- **ClonalFrame2** ([Didelot & Falush 2026]);
   [repository](https://github.com/xavierdidelot/ClonalFrame2)) estimates the clonal genealogy while accounting for
   recombination. It is a Bayesian MCMC over trees, so each cluster is subsampled to `phylo_max_genomes`
   (default 50); `phylo_by_project: true` spreads those slots over sample projects. The medoid tree and the
