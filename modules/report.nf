@@ -54,6 +54,10 @@ process REPORT {
         --muller-drug '${params.report_muller_drug}' --muller-location '${params.report_muller_location}' \\
         --muller-bin-years ${params.report_muller_bin_years} --tree-cluster '${params.report_tree_cluster}' \\
         --tree-top ${params.report_tree_top} --tree-min-tips ${params.report_tree_min_tips} \\
+        --tree-drugs '${params.report_tree_drugs}' --tree-max-drugs ${params.report_tree_max_drugs} \\
+        --tree-classes ${params.report_tree_classes} --tree-origin ${params.report_tree_origin} \\
+        --tree-origin-drug '${params.report_tree_origin_drug}' \\
+        --origin-top-classes ${params.report_origin_top_classes} \\
         2> report/report.log || { cat report/report.log >&2; exit 1; }
     cat report/report.log >&2
     """

@@ -202,9 +202,12 @@ def main():
         pathlib.Path(f"{O}/phylo/{SKEY}__{label}/{SKEY}__{label}.medoid.nwk").write_text(nodes[0] + ";\n")
         sup_rows += [[f"{SKEY}__{label}", len(members) + i + 1, int(i == 0), 500,
                       round(rng.uniform(0.5, 1.0), 3)] for i in range(len(members) - 1)]
+        # several antibiotics, so the tree panels' S/R columns and the origin column are exercised: penicillin
+        # comes from a point mutation (pbp2x_T338A) and the rest from acquired genes, so both origins appear
         for s in members:
-            res = any(DRUG[g] == "erythromycin" for g in carried[s])
-            traits.append([s, "erythromycin", 1 if res else 0, "predicted", "AMRFinderPlus"])
+            for drug in ("erythromycin", "tetracycline", "penicillin", "chloramphenicol"):
+                res = any(DRUG[g] == drug for g in carried[s])
+                traits.append([s, drug, 1 if res else 0, "predicted", "AMRFinderPlus"])
     write(f"{O}/phylo/phyloamr_traits.tsv", ["sample", "drug", "state", "basis", "source"], traits)
     # one cluster also has a BactDating tree: same topology, branch lengths in years, with node intervals
     big = max(range(len(LINEAGES)), key=lambda i: sum(1 for s in samples if lin_of[s] == i))

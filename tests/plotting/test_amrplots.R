@@ -198,6 +198,88 @@ el <- tibble::tibble(sample = c("c1", "c1", "d1"), contig = c("chr", "p1", "x"),
 check("tracks: one non-MGE contig qualifies, drafts do not",
       identical(complete_genomes(el, NULL, tibble::tibble(sample = c("c1", "d1"), n_contigs = c(2, 40))), "c1"))
 
+# ---- origins: the type of genetic change behind each determinant -------------------------------
+oh <- tibble::tibble(
+  sample = c("s1", "s1", "s2", "s2", "s3", "s4"),
+  gene = c("pbp2x_T338A", "erm(B)", "tet(M)", "erm(B)", "cat", "gyrA_S81F"),
+  gene_key = c("pbp2x", "ermb", "tetm", "ermb", "cat", "gyra"),
+  drug_class = c("beta-lactam", "macrolide;lincosamide", "tetracycline", "macrolide", "phenicol", "quinolone"),
+  mechanism = c("point", "gene", "gene", "gene", "gene", "rrna"),
+  contig = c("c1", "c2", "c1", "c3", "c4", "c5"), start = c(1, 10, 20, 30, 40, 50))
+ol <- tibble::tibble(sample = c("s1", "s2", "s2", "s3"), gene_key = c("ermb", "tetm", "ermb", "cat"),
+                     contig = c("c2", "c1", "c3", "c4"), start = c(10, 20, 30, 40),
+                     location = c("plasmid", "chromosome", "provirus", "virus"))
+ho <- hit_origins(oh, ol)
+check("origins: a point mutation is a mutation whatever its contig",
+      as.character(ho$origin[ho$gene == "pbp2x_T338A"]) == "Point mutation")
+check("origins: an rRNA-model hit counts as a mutation too",
+      as.character(ho$origin[ho$gene == "gyrA_S81F"]) == "Point mutation")
+og <- function(s, g) as.character(ho$origin[ho$sample == s & ho$gene == g])
+check("origins: geNomad's call decides plasmid / prophage / no MGE",
+      identical(c(og("s1", "erm(B)"), og("s2", "tet(M)"), og("s2", "erm(B)"), og("s3", "cat")),
+                c("Plasmid", "Acquired gene (no MGE)", "Prophage", "Prophage")))
+check("origins: an acquired gene with no location row is unknown, not native",
+      as.character(hit_origins(oh, NULL)$origin[ho$gene == "erm(B)"][1]) == "Acquired gene (location unknown)")
+oc <- origin_by_class(ho)
+check("origins: the ;-separated classes of one hit each get a row",
+      sum(oc$drug_class == "lincosamide") == 1 && sum(oc$drug_class == "macrolide") == 2)
+check("origins: percentages sum to 100 within a class",
+      all(abs(tapply(oc$pct_hits, oc$drug_class, sum) - 100) < 0.01))
+check("origins: beta-lactam here is entirely mutational",
+      oc$pct_hits[oc$drug_class == "beta-lactam"] == 100)
+check("origins: figure built", inherits(plot_resistance_origins(oc), "ggplot"))
+check("origins: skips with nothing to classify", is.null(plot_resistance_origins(NULL)))
+abx <- tibble::tibble(antibiotic = c("penicillin", "erythromycin", "tetracycline"),
+                      drug_class = c("beta-lactam", "macrolide", "tetracycline"))
+om <- drug_origin_mix(ho, abx, samples = c("s1", "s2", "s9"))
+mix <- function(s, d) as.character(om$origin_mix[om$sample == s & om$drug == d])
+check("origins: a mutation-only drug reads as Mutation", mix("s1", "penicillin") == "Mutation")
+check("origins: a plasmid gene outranks a chromosomal one", mix("s1", "erythromycin") == "Mobile element")
+check("origins: an acquired gene with no MGE is not called mobile", mix("s2", "tetracycline") == "Acquired gene")
+check("origins: a genome with no determinant is kept, not dropped",
+      nrow(om[om$sample == "s9", ]) == 3 && all(as.character(om$origin_mix[om$sample == "s9"]) == "No determinant"))
+check("origins: both kinds for one drug give Mutation + acquisition",
+      as.character(drug_origin_mix(dplyr::mutate(ho, drug_class = "macrolide"), abx)$origin_mix[1]) ==
+        "Mutation + acquisition")
+check("origins: class burden counts the classes, not the columns",
+      identical(class_counts(tibble::tibble(sample = c("a", "b"), macrolide = c(1, 0),
+                                            tetracycline = c(1, 1)))$n_classes, c(2L, 1L)))
+pac <- tibble::tibble(phylo_cluster = "PP1", drug = "penicillin", sample = c("s1", "s2"),
+                      asr_cluster = c("cluster_12", "cluster_12"))
+ge <- gain_event_origins(pac, drug_origin_mix(ho, abx, samples = c("s1", "s2")))
+check("origins: a gain event whose tips agree takes that origin",
+      nrow(ge) == 1 && ge$origin == "Mutation" && ge$n_tips == 1 && ge$kind == "clade")
+
+# ---- tree annotation columns -------------------------------------------------------------------
+tra <- tibble::tibble(sample = rep(c("t1", "t2", "t3"), each = 3),
+                      drug = rep(c("penicillin", "erythromycin", "tetracycline"), 3),
+                      state = c(1, 0, 1, 1, 0, 0, 0, 0, 1), basis = "predicted")
+an <- tree_annotation(tra, max_drugs = 8)
+check("tree annotation: a drug nothing is resistant to gets no column",
+      !("erythromycin" %in% an$drugs) && all(c("penicillin", "tetracycline") %in% an$drugs))
+check("tree annotation: a drug every tip is resistant to is still shown",
+      "vancomycin" %in% tree_annotation(dplyr::bind_rows(tra, tibble::tibble(
+        sample = c("t1", "t2", "t3"), drug = "vancomycin", state = 1, basis = "predicted")))$drugs)
+check("tree annotation: an all-susceptible drug is shown when asked for by name",
+      identical(tree_annotation(tra, drugs = "erythromycin")$drugs, "erythromycin"))
+check("tree annotation: an explicit drug list is honoured in order",
+      identical(tree_annotation(tra, drugs = c("tetracycline", "penicillin"))$drugs,
+                c("tetracycline", "penicillin")))
+check("tree annotation: nothing to draw gives NULL", is.null(tree_annotation(NULL)))
+tips3 <- tibble::tibble(label = c("t1", "t2", "t3"), x = c(1, 1, 1), y = 1:3)
+lay <- tree_annotation_layout(tree_annotation(tra, classes = tibble::tibble(sample = c("t1", "t2", "t3"),
+                                                                            n_classes = c(3, 1, 0))),
+                              tips3, x0 = 1, tw = 0.1)
+check("tree annotation: columns are laid out left to right, then the gain mark",
+      length(unique(lay$tiles$xc)) == 2 && max(lay$tiles$xc) < min(lay$bars$x) && lay$mark_x > max(lay$bars$xend))
+check("tree annotation: the burden bar is proportional and zero stays zero",
+      near(lay$bars$xend[lay$bars$sample == "t2"] - lay$bars$x[1],
+           (lay$bars$xend[lay$bars$sample == "t1"] - lay$bars$x[1]) / 3) &&
+        lay$bars$xend[lay$bars$sample == "t3"] == lay$bars$x[1])
+check("tree annotation: every column gets a header", nrow(lay$headers) == 3)
+check("tree annotation: a tip missing from the tree is not drawn",
+      !any(tree_annotation_layout(tree_annotation(tra), tips3[1:2, ], 1, 0.1)$tiles$sample == "t3"))
+
 # ---- rendered reports ------------------------------------------------------------------------
 idx <- function(r) { f <- file.path(REPORTS, r, "report_index.md"); if (file.exists(f)) readLines(f) else NULL }
 spn <- file.path(REPORTS, "spn_report")
@@ -371,6 +453,18 @@ if (dir.exists(pop)) {
           all(sub(" (C[0-9]+|emergences)$", "", unique(mp$Identity)) %in% c(MULLER_ROOT, unique(mp$Identity))))
   fl <- readr::read_tsv(file.path(pop, "tables", "mge_genome_flags.tsv"), show_col_types = FALSE)
   check("population: mge_genomes covers every genome", nrow(fl) == 60)
+  ro <- readr::read_tsv(file.path(pop, "tables", "resistance_origins.tsv"), show_col_types = FALSE)
+  check("population: resistance_origins written, percentages sum to 100 per class",
+        nrow(ro) > 0 && all(abs(tapply(ro$pct_hits, ro$drug_class, sum) - 100) < 0.01) &&
+          file.exists(file.path(pop, "figures", "resistance_origins.png")))
+  check("population: the only point-mutation determinant (pbp2x) is the beta-lactam one",
+        identical(sort(unique(ro$drug_class[ro$origin == "Point mutation"])), "beta-lactam"))
+  dom <- readr::read_tsv(file.path(pop, "tables", "drug_origin_mix.tsv"), show_col_types = FALSE)
+  check("population: origin mix is bounded to the report's antibiotics, one row per genome x drug",
+        nrow(dom) > 0 && nrow(dom) == dplyr::n_distinct(dom$sample) * dplyr::n_distinct(dom$drug) &&
+          dplyr::n_distinct(dom$drug) <= 12 &&
+          all(as.character(dom$origin_mix[dom$drug == "penicillin" &
+                                            dom$origin_mix != "No determinant"]) == "Mutation"))
 }
 emp <- file.path(REPORTS, "empty_report")
 if (dir.exists(emp)) check("empty input: index written, no figures", file.exists(file.path(emp, "report_index.md")) &&

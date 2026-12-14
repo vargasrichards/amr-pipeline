@@ -125,6 +125,122 @@ tree_state_label <- function(state, basis) {
   ifelse(as.numeric(state) > 0, paste0("R (", b, ")"), paste0("S (", b, ")"))
 }
 
+#' Annotation columns to draw right of the tips: several antibiotics, the origin, the class burden
+#'
+#' One tree can only colour its tips by one antibiotic, which hides the thing a resistance tree is usually
+#' asked about: whether the same tips are resistant to several drugs, and whether that resistance arrived the
+#' same way. These columns carry that - a susceptible/resistant square per antibiotic, the type of genetic
+#' change behind the focal drug's resistance (origins.R), and a bar for the number of drug classes the genome
+#' has a determinant for.
+#'
+#' Antibiotics default to those that VARY across the tips (a drug every tip is resistant to separates
+#' nothing), most informative first, capped at `max_drugs`.
+#' @param traits phyloamr_traits.tsv (sample, drug, state, basis)
+#' @param drugs antibiotics to show, in order (NULL = automatic)
+#' @param max_drugs columns kept when choosing automatically
+#' @param classes class_counts() output (sample, n_classes) or NULL
+#' @param origins drug_origin_mix() output (sample, drug, origin_mix) or NULL
+#' @param origin_drug antibiotic whose origin is shown (NULL = the first annotated drug)
+#' @param ab antibiotics table for the column labels, or NULL
+#' @return list(calls, drugs, labels, classes, origins) or NULL when there is nothing to draw
+tree_annotation <- function(traits, drugs = NULL, max_drugs = 8, classes = NULL, origins = NULL,
+                            origin_drug = NULL, ab = NULL) {
+  calls <- NULL; keep <- character()
+  if (has_rows(traits) && all(c("sample", "drug", "state") %in% names(traits))) {
+    t <- traits
+    if (!"basis" %in% names(t)) t$basis <- "predicted"
+    t <- dplyr::transmute(t, sample = as.character(sample), drug = as.character(drug),
+                          state = suppressWarnings(as.numeric(state)), basis,
+                          call = tree_state_label(state, basis))
+    t <- dplyr::filter(t, !is.na(state))
+    if (has_rows(t)) {
+      # drugs that vary first (they separate the tips), then ones every tip is resistant to - that is a fact
+      # about the lineage worth seeing. A drug no tip is resistant to is left out: an all-susceptible column
+      # says nothing and costs width. Name it in `drugs` to get it anyway.
+      keep <- if (length(drugs)) intersect(drugs, unique(t$drug)) else {
+        o <- t %>% dplyr::group_by(drug) %>%
+          dplyr::summarise(k = sum(state > 0), n = dplyr::n(), .groups = "drop")
+        v <- dplyr::arrange(dplyr::filter(o, k > 0, k < n), abs(k / n - 0.5))
+        u <- dplyr::arrange(dplyr::filter(o, k > 0, k == n), drug)
+        utils::head(c(v$drug, u$drug), max_drugs)
+      }
+      if (length(keep)) calls <- dplyr::filter(t, drug %in% keep)
+    }
+  }
+  om <- NULL
+  if (has_rows(origins) && all(c("sample", "drug", "origin_mix") %in% names(origins))) {
+    od <- origin_drug %||% (if (length(keep)) keep[1] else NULL)
+    om <- if (!is.null(od) && nzchar(od)) dplyr::filter(origins, drug == !!od) else origins
+    om <- if (has_rows(om)) dplyr::transmute(om, sample = as.character(sample), drug,
+                                             origin_mix = as.character(origin_mix)) else NULL
+    if (has_rows(om)) om <- dplyr::distinct(om, sample, .keep_all = TRUE)
+  }
+  cc <- if (has_rows(classes) && all(c("sample", "n_classes") %in% names(classes)))
+    dplyr::transmute(classes, sample = as.character(sample),
+                     n_classes = suppressWarnings(as.numeric(n_classes))) else NULL
+  if (is.null(calls) && is.null(om) && is.null(cc)) return(NULL)
+  # the headers stand on end above narrow columns, so a long drug name is trimmed rather than left to collide
+  lab <- if (length(keep)) {
+    full <- if (is.null(ab)) stringr::str_to_sentence(keep) else unname(drug_labels(keep, ab))
+    ifelse(nchar(full) > 12, paste0(substr(full, 1, 11), "."), full)
+  } else character()
+  list(calls = calls, drugs = keep, labels = lab, classes = cc, origins = om)
+}
+
+#' Place the annotation columns in axis units, right of the tips
+#'
+#' Everything is positioned as a multiple of the column pitch `tw`, itself a fraction of the axis range, so
+#' the same code lays the strip out whether x is a calendar year or substitutions per site. Columns run:
+#' one square per antibiotic, a gap, the origin square, a gap, the class-burden bar, then the gain-event mark.
+#' @param annot tree_annotation() output or NULL; @param tips layout tips (label, x, y)
+#' @param x0 left edge of the strip; @param tw column pitch
+#' @return list(tiles, origins, bars, headers, mark_x, xmax); all-NULL when there is nothing to draw
+tree_annotation_layout <- function(annot, tips, x0, tw) {
+  empty <- list(tiles = NULL, origins = NULL, bars = NULL, headers = NULL, mark_x = NULL, xmax = NULL)
+  if (is.null(annot) || !has_rows(tips)) return(empty)
+  hdr_y <- max(tips$y, na.rm = TRUE) + 0.9
+  head_rows <- list(); tiles <- NULL; orig <- NULL; bars <- NULL
+  k <- length(annot$drugs %||% character())
+  if (k && has_rows(annot$calls)) {
+    pos <- tibble::tibble(drug = annot$drugs, xc = x0 + (seq_len(k) - 0.5) * tw,
+                          label = annot$labels %||% annot$drugs)
+    tiles <- annot$calls %>%
+      dplyr::inner_join(dplyr::select(tips, label_tip = label, y), by = c("sample" = "label_tip")) %>%
+      dplyr::inner_join(dplyr::select(pos, drug, xc), by = "drug") %>%
+      dplyr::select(sample, drug, call, xc, y)
+    head_rows[[length(head_rows) + 1]] <- dplyr::transmute(pos, x = xc, y = hdr_y, label)
+  }
+  nxt <- x0 + k * tw
+  if (has_rows(annot$origins)) {
+    xo <- nxt + 0.9 * tw
+    orig <- annot$origins %>%
+      dplyr::inner_join(dplyr::select(tips, label_tip = label, y), by = c("sample" = "label_tip")) %>%
+      dplyr::mutate(xc = xo) %>% dplyr::select(sample, origin_mix, xc, y)
+    head_rows[[length(head_rows) + 1]] <- tibble::tibble(x = xo, y = hdr_y, label = "Origin")
+    nxt <- xo + 0.5 * tw
+  }
+  if (has_rows(annot$classes)) {
+    blen <- 4 * tw
+    xb <- nxt + 0.9 * tw
+    b <- annot$classes %>%
+      dplyr::inner_join(dplyr::select(tips, label_tip = label, y), by = c("sample" = "label_tip")) %>%
+      dplyr::filter(is.finite(n_classes))
+    if (has_rows(b)) {
+      mx <- max(b$n_classes, na.rm = TRUE)
+      if (!is.finite(mx) || mx <= 0) mx <- 1
+      bars <- dplyr::mutate(b, x = xb, xend = xb + blen * pmin(1, n_classes / mx)) %>%
+        dplyr::select(sample, n_classes, x, xend, y)
+      head_rows[[length(head_rows) + 1]] <- tibble::tibble(x = xb + 0.5 * blen, y = hdr_y,
+                                                           label = class_bar_header(mx))
+      nxt <- xb + blen
+    }
+  }
+  if (is.null(tiles) && is.null(orig) && is.null(bars)) return(empty)
+  list(tiles = tiles, origins = orig, bars = bars,
+       headers = if (length(head_rows)) dplyr::bind_rows(head_rows) else NULL,
+       mark_x = nxt + 0.9 * tw, xmax = nxt + 1.6 * tw)
+}
+
 #' Figure: one lineage's clonal genealogy, tips coloured by resistance state
 #'
 #' The strip right of the tips is the gain event phyloAMR assigned to each tip (phylogenetic cluster or
@@ -138,9 +254,10 @@ tree_state_label <- function(state, basis) {
 #'   this (NA = never); support comes from the ClonalFrame2 MCMC (cf2_summary.R), via `dates$support` or the
 #'   tree's node labels
 #' @param label_tips label the tips (only sensible for a small tree)
+#' @param annot tree_annotation() output or NULL: the S/R columns, the origin column and the class-burden bar
 #' @return ggplot or NULL (skip)
 plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = NULL, cols = NULL,
-                              dates = NULL, min_support = 0, label_tips = FALSE) {
+                              dates = NULL, min_support = 0, label_tips = FALSE, annot = NULL) {
   if (!inherits(tr, "phylo")) return(skip_figure("lineage_tree", "no ClonalFrame2 tree (run_phylo = false?)"))
   if (!requireNamespace("ape", quietly = TRUE)) return(skip_figure("lineage_tree", "ape is not installed"))
   nn <- length(tr$tip.label) + tr$Nnode
@@ -167,6 +284,11 @@ plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = 
   # the strip sits just right of the tips: a fraction of the axis RANGE (x is a date on a dated tree)
   span <- diff(range(c(L$segments$x, L$segments$xend, tips$x), na.rm = TRUE))
   gap <- if (is.finite(span) && span > 0) 0.04 * span else 0.06 * max(c(tips$x, 1e-9))
+  # annotation columns, laid out in axis units so they travel with a date or a distance axis alike
+  x0 <- max(tips$x, na.rm = TRUE) + gap
+  tw <- if (is.finite(span) && span > 0) 0.030 * span else 0.045 * max(c(tips$x, 1e-9))
+  A <- tree_annotation_layout(annot, tips, x0, tw)
+  mark_x <- A$mark_x %||% (max(tips$x, na.rm = TRUE) + gap)
   mark <- dplyr::filter(tips, !is.na(kind), kind != "background")
   ci <- if (dated && all(c("lower", "upper") %in% names(dates)))
     dplyr::inner_join(dplyr::filter(L$nodes, !is_tip), dplyr::select(dates, node, lower, upper), by = "node") else NULL
@@ -189,20 +311,52 @@ plot_lineage_tree <- function(tr, traits, clades = NULL, drug = NULL, cluster = 
     ggplot2::geom_point(data = dplyr::filter(tips, !is.na(call)),
                         ggplot2::aes(x, y, colour = factor(call, lv)), size = 1.1) +
     ggplot2::scale_colour_manual(values = CALL_COLOURS[lv], name = NULL, drop = FALSE)
+  # the per-antibiotic squares repeat the tip vocabulary, so they take no legend of their own
+  if (has_rows(A$tiles)) {
+    tl <- intersect(CALL_LEVELS, unique(A$tiles$call))
+    p <- p + ggplot2::geom_tile(data = A$tiles,
+                                ggplot2::aes(x = xc, y = y, fill = factor(call, tl)),
+                                width = tw * 0.88, height = 0.92) +
+      ggplot2::scale_fill_manual(values = CALL_COLOURS[tl], guide = "none", drop = FALSE) +
+      ggnewscale::new_scale_fill()
+  }
+  if (has_rows(A$origins)) {
+    ol <- intersect(ORIGIN_MIX_LEVELS, unique(A$origins$origin_mix))
+    p <- p + ggplot2::geom_tile(data = A$origins,
+                                ggplot2::aes(x = xc, y = y, fill = factor(origin_mix, ol)),
+                                width = tw * 0.88, height = 0.92) +
+      ggplot2::scale_fill_manual(values = ORIGIN_MIX_COLOURS[ol], name = "Origin", drop = FALSE) +
+      ggnewscale::new_scale_fill()
+  }
+  if (has_rows(A$bars)) {
+    p <- p + ggplot2::geom_segment(data = A$bars,
+                                   ggplot2::aes(x = x, xend = xend, y = y, yend = y),
+                                   linewidth = 0.45, colour = "grey30", lineend = "butt")
+  }
+  if (has_rows(A$headers)) {
+    p <- p + ggplot2::geom_text(data = A$headers, ggplot2::aes(x = x, y = y, label = label),
+                                angle = 90, hjust = 0, vjust = 0.5, size = 1.5, colour = "black")
+  }
   if (nrow(mark)) {
     mc <- if (is.null(cols)) NULL else cols[intersect(unique(mark$identity), names(cols))]
-    p <- p + ggplot2::geom_point(data = mark, ggplot2::aes(x = max(tips$x) + gap, y = y, fill = identity),
+    p <- p + ggplot2::geom_point(data = mark, ggplot2::aes(x = mark_x, y = y, fill = identity),
                                  shape = 22, size = 1.4, stroke = 0, show.legend = FALSE) +
       (if (length(mc)) ggplot2::scale_fill_manual(values = mc) else ggplot2::scale_fill_discrete())
   }
   if (label_tips) p <- p + ggplot2::geom_text(data = tips, ggplot2::aes(x + gap * 0.35, y, label = label),
                                               hjust = 0, size = 1.5, colour = "black")
-  p + ggplot2::scale_y_continuous(breaks = NULL, expand = ggplot2::expansion(add = 0.8)) +
-    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.01, 0.1))) +
-    ggplot2::labs(x = if (dated) "Year" else "Substitutions per site",
-                  y = cluster_label(cluster %||% "")) + theme_amr() +
-    ggplot2::theme(axis.line.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank(),
-                   legend.position = "right", legend.key.size = grid::unit(7, "pt"))
+  # The headers stand on end above the columns. Their height is text, not data, so no y expansion can be
+  # relied on to clear them on a tree of any size: they are drawn into the top margin with clipping off.
+  p <- p + ggplot2::scale_y_continuous(breaks = NULL, expand = ggplot2::expansion(add = 0.8)) +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.01, 0.1)))
+  if (!is.null(A$xmax)) p <- p + ggplot2::expand_limits(x = A$xmax)
+  p <- p + ggplot2::labs(x = if (dated) "Year" else "Substitutions per site",
+                         y = cluster_label(cluster %||% "")) + theme_amr()
+  if (has_rows(A$headers)) p <- p + ggplot2::coord_cartesian(clip = "off")
+  p + ggplot2::theme(axis.line.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank(),
+                   legend.position = "right", legend.key.size = grid::unit(7, "pt"),
+                   plot.margin = if (has_rows(A$headers))
+                     ggplot2::margin(34, 5.5, 5.5, 5.5) else ggplot2::margin(5.5, 5.5, 5.5, 5.5))
 }
 
 #' Lineages to draw in the lineage_trees figure: the largest trees first
@@ -226,15 +380,16 @@ tree_clusters <- function(trees, top_n = 6, min_tips = 10) {
 #' @param clades muller_identities() output or NULL; @param drug antibiotic for the tip states
 #' @param cols Muller identity colours or NULL; @param top_n lineages drawn; @param min_tips smallest tree
 #' @param min_support lowest support printed at a node
+#' @param annot tree_annotation() output or NULL: the same columns beside every lineage's tree
 #' @return patchwork or NULL (skip)
 plot_lineage_trees <- function(trees, traits, clades = NULL, drug = NULL, cols = NULL, top_n = 6,
-                               min_tips = 10, min_support = 0) {
+                               min_tips = 10, min_support = 0, annot = NULL) {
   cl <- tree_clusters(trees, top_n, min_tips)
   if (!length(cl)) return(skip_figure("lineage_trees", "no lineage tree (run_phylo = false?)"))
   panels <- lapply(cl, function(c) {
     tt <- if (!is.null(trees$dated[[c]])) list(tree = trees$dated[[c]], dates = trees$dates[[c]]) else
       list(tree = trees$medoid[[c]], dates = NULL)
-    p <- plot_lineage_tree(tt$tree, traits, clades, drug, c, cols, tt$dates, min_support)
+    p <- plot_lineage_tree(tt$tree, traits, clades, drug, c, cols, tt$dates, min_support, annot = annot)
     if (!is.null(p)) p + ggplot2::theme(legend.position = "none") else NULL
   })
   keep <- !vapply(panels, is.null, TRUE)

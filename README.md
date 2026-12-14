@@ -426,7 +426,7 @@ are mostly linkage.
 | target | `species` / `taxon` / `accessions` / `resolution`, `outdir`, `genome_store` |
 | selection | `sources` (ncbi,bvbrc), `min_tier`, `include_unassessed`, `allow_atypical`, `max_genomes`, `sample_seed`, tier thresholds (`high_*`, `min_completeness`, `max_contamination`, `max_contigs`, `min_n50`) |
 | phylogeny + phyloAMR | `run_phylo` (needs `run_poppunk`), `run_dating`, `bactdating_version`, `dating_iterations`, `dating_model`, `dating_min_dates`, `dating_seed`, `phylo_max_genomes`, `phylo_min_genomes`, `phylo_by_project`, `clonalframe_version/_iterations/_burnin/_seed/_args`, `phyloamr_version`, `corhmm_version`, `phyloamr_model`, `phyloamr_node_states`, `phyloamr_min_tips/_min_state`, `phylo_trait_source`, `phylo_intermediate`, `phylo_drugs`, `run_ne`, `mlesky_version`, `ne_res`, `ne_tau`, `ne_boot`, `ne_min_tips` |
-| report figures | `report_area_group` (lineage / mlst / serotype), `report_area_location`, `report_area_palette` (PNWColors), `report_area_top`; lineage_dynamics: `report_time_drugs`, `report_time_min_n`, `report_time_max_drugs`, `report_muller_drug`, `report_muller_location`, `report_muller_bin_years`, `report_tree_cluster`, `report_tree_top`, `report_tree_min_tips` |
+| report figures | `report_area_group` (lineage / mlst / serotype), `report_area_location`, `report_area_palette` (PNWColors), `report_area_top`; lineage_dynamics: `report_time_drugs`, `report_time_min_n`, `report_time_max_drugs`, `report_muller_drug`, `report_muller_location`, `report_muller_bin_years`, `report_tree_cluster`, `report_tree_top`, `report_tree_min_tips`; tree annotation and origins: `report_tree_drugs`, `report_tree_max_drugs`, `report_tree_classes`, `report_tree_origin`, `report_tree_origin_drug`, `report_origin_top_classes` |
 | sampling bias | `project_max_genomes` (cap per sample project), `project_balance` (equal share of `max_genomes` per project), `oldest_frac` (share of the quota reserved for the earliest isolates), `resolve_run_studies` (ENA lookup of the study behind Pathogen Detection re-assemblies), `assembly_only_projects`; see docs/CONTRACT.md "Sample projects" |
 | QC | `checkm2_mode`, `checkm2_db`, `allow_missing_checkm`, `skani_reference`, `skani_min_ani`, `skani_min_af`, `length_tolerance`, `gc_tolerance`, `max_n_fraction`, `qc_batch_size` |
 | AMRFinderPlus | `run_amrfinder`, `amrfinder_db`, `amrfinder_plus` |
@@ -461,6 +461,12 @@ are mostly linkage.
   composition and resistance through time at one location (`composition_area`, `lineage_dynamics`, `lineage_trees` - the latter
   with the lineage's dated tree (BactDating, credible interval per node) and a ggmuller Muller plot of the phyloAMR resistance clades when `run_phylo` is on) and Gubbins
   recombination (`recombination`); the full list is in `assets/amrplots/README.md`.
+  `resistance_origins` classifies every determinant by the **type of genetic change** behind it - a point
+  mutation, or an acquired gene, split by whether geNomad put it on a plasmid or a prophage - from the
+  `mechanism` column of the hit tables joined to `mge_amr/amr_locations.tsv`; no extra tool is run. The tree
+  panels carry that through to each tip, alongside a susceptible/resistant square per antibiotic and a bar for
+  the number of drug classes the genome has a determinant for (`docs/CONTRACT.md`, v1.5). Note that
+  "acquired gene (no MGE)" means geNomad detected no element on that contig, not that the gene is native.
 - `pangwes/<species_key>/` (`run_pangwes`): SpydrPick couplings, unitig_distance results, GWES Manhattan plots,
   `*.gwes_pairs.tsv`, `*.samples.tsv` and, with PopPUNK weights, `*.sample_weights.tsv`.
 - `pipeline_info/`: trace, timeline, report and DAG.
