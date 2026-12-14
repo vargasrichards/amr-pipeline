@@ -11,7 +11,9 @@ report_defaults <- function() list(
   min_completeness = 90, max_contamination = 5,
   area_group = "lineage", area_location = "", area_palette = "Sunset2", area_top = 10,
   time_drugs = NULL, time_min_n = 3, time_max_drugs = 4, muller_drug = "", muller_location = "",
-  muller_bin_years = 0, tree_cluster = "", tree_top = 6, tree_min_tips = 10)
+  muller_bin_years = 0, tree_cluster = "", tree_top = 6, tree_min_tips = 10,
+  tree_drugs = NULL, tree_max_drugs = 8, tree_classes = TRUE, tree_origin = TRUE, tree_origin_drug = "",
+  origin_top_classes = 14)
 
 #' New report context (records written figures and tables for the index)
 #' @param report_dir output directory
@@ -223,6 +225,30 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
               sprintf("PopPUNK lineages (external designation, else PP<cluster>), %d largest: genomes; %% isolates R or I per antibiotic (lab call where known, else %s prediction); %% genomes with each drug class.",
                       o$top_lineages, intersect(c("AMRFinderPlus", "RGI"), unique(calls$source))[1] %||% "genotype"))
   emit_table(ctx, "lineage_summary", lineage_summary(d$lineages, calls, lin_cp), "Per lineage: genomes, % R or I per antibiotic, % with each drug class.")
+  # Putative origins: the type of genetic change behind each determinant (origins.R). `mechanism` separates a
+  # point mutation from an acquired gene; mge_amr/amr_locations.tsv says whether a mobile element carries it.
+  otool <- intersect(c("AMRFinderPlus", "RGI"), names(d$hits))[1]
+  ho <- if (is.na(otool)) NULL else hit_origins(d$hits[[otool]], d$locations)
+  oc <- origin_by_class(ho)
+  n_ocls <- if (has_rows(oc)) dplyr::n_distinct(oc$drug_class) else 1
+  emit_figure(ctx, "resistance_origins", plot_resistance_origins(oc, o$origin_top_classes), 7.2,
+              1.1 + 0.24 * min(n_ocls, o$origin_top_classes),
+              sprintf("Putative origin of the resistance to each drug class (%s hits that pass the filters, the %d classes in most genomes; genomes carrying the class in brackets): %% of determinants that are point mutations and %% that are acquired genes, split by whether geNomad placed the gene on a plasmid or a prophage. \"No MGE\" means geNomad called no element on that contig, not that the gene is native; \"location unknown\" means geNomad was not run. Intrinsic hits are excluded, as everywhere in the report.",
+                      otool %||% "annotation", o$origin_top_classes))
+  emit_table(ctx, "resistance_origins", oc, "Per drug class x origin: determinants, genomes and % of determinants.")
+  emit_table(ctx, "amr_hit_origins", if (has_rows(ho))
+    dplyr::select(ho, dplyr::any_of(c("sample", "tool", "gene", "gene_key", "drug_class", "mechanism",
+                                      "scope", "contig", "start", "end", "location", "origin"))) else NULL,
+    "One row per passing AMR hit: its mechanism, its geNomad location and the origin class derived from them.")
+  # bounded to the antibiotics the report already works with: the full table would be every genome x every
+  # antibiotic in the reference list, almost all of it "No determinant"
+  odrugs <- unique(c(if (has_rows(d$phyloamr_traits)) as.character(d$phyloamr_traits$drug) else character(),
+                     if (has_rows(calls)) as.character(calls$drug) else character()))
+  om <- drug_origin_mix(ho, ab, drugs = if (length(odrugs)) odrugs else NULL,
+                        samples = if (has_rows(d$qc)) unique(d$qc$sample) else NULL)
+  emit_table(ctx, "drug_origin_mix", om,
+             "Per genome x antibiotic: whether its resistance comes from a mutation, an acquired gene, a mobile element, or both kinds.")
+  cc <- if (isTRUE(o$tree_classes) && !is.na(otool)) class_counts(d$class_presence[[otool]]) else NULL
   ci <- composition_input(d$lineages, meta, o$area_group)
   comp <- composition_over_time(ci, o$area_location, o$bin_years, o$min_year, o$min_n, o$area_top)
   emit_figure(ctx, "composition_area", plot_composition_area(comp, o$area_group, o$area_palette), 7.2, 2.8,
@@ -238,11 +264,18 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
                       o$muller_location, o$area_top)
   tc <- dynamics_tree_cluster(mt, d$trees, o$tree_cluster)
   tt <- dynamics_tree(d$trees, tc)
+  # the columns beside every tree: S/R per antibiotic, the origin of the focal drug, the class burden
+  annot <- tree_annotation(d$phyloamr_traits, o$tree_drugs, o$tree_max_drugs, cc,
+                           if (isTRUE(o$tree_origin)) om else NULL,
+                           origin_drug = if (nzchar(o$tree_origin_drug %||% "")) o$tree_origin_drug else
+                             if (is.null(mt)) NULL else mt$drug, ab = ab)
+  emit_table(ctx, "gain_event_origins", gain_event_origins(d$phyloamr_clusters, om),
+             "Per phyloAMR gain event: its tips, and whether the resistance there is a mutation, an acquisition, or mixed.")
   emit_figure(ctx, "lineage_dynamics",
               plot_lineage_dynamics(comp, rot, mt, o$area_group, o$area_palette, ab,
-                                    tt$tree, d$phyloamr_traits, tc, tt$dates),
+                                    tt$tree, d$phyloamr_traits, tc, tt$dates, annot),
               7.2, function(p) 2.7 * n_panels(p) + 0.035 * max(0, (if (is.null(tt$tree)) 0 else length(tt$tree$tip.label)) - 25),
-              sprintf("Dynamics of %s: %% of isolates per %s and collection-year bin; %% R or I through time per group (cells with >= %d isolates, groups present in >= 2 bins) and over all isolates; with --run_phylo, a Muller plot of the %s clades phyloAMR reconstructed inside each lineage (phylogenetic clusters numbered per lineage, singletons pooled as emergences; %d-year bins over the phylo-subsampled genomes of %s), and %s's clonal genealogy (%s) with each tip's state (lab phenotype where known, else predicted) and its gain event, ladderized, with the ClonalFrame2 clade posterior support (%%) printed at each node.",
+              sprintf("Dynamics of %s: %% of isolates per %s and collection-year bin; %% R or I through time per group (cells with >= %d isolates, groups present in >= 2 bins) and over all isolates; with --run_phylo, a Muller plot of the %s clades phyloAMR reconstructed inside each lineage (phylogenetic clusters numbered per lineage, singletons pooled as emergences; %d-year bins over the phylo-subsampled genomes of %s), and %s's clonal genealogy (%s) with each tip's state (lab phenotype where known, else predicted) and its gain event, ladderized, with the ClonalFrame2 clade posterior support (%%) printed at each node, and beside the tips a susceptible/resistant square per antibiotic, the putative origin of that resistance (point mutation, acquired gene, mobile element, or both kinds) and a bar for the number of drug classes the genome carries a determinant for.",
                       if (has_rows(comp)) comp$location[1] else "the busiest location",
                       tolower(unname(COMPOSITION_GROUPS[o$area_group])), o$time_min_n,
                       if (!is.null(mt)) mt$drug else "resistance", mb,
@@ -254,13 +287,17 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
   emit_figure(ctx, "lineage_trees",
               plot_lineage_trees(d$trees, d$phyloamr_traits, mt$ids, mt$drug,
                                  if (is.null(mt)) NULL else muller_colours(mt, o$area_palette), o$tree_top,
-                                 o$tree_min_tips),
+                                 o$tree_min_tips, annot = annot),
               7.2, function(p) 0.9 * n_panels(p) + 0.045 * sum(vapply(tree_clusters(d$trees, o$tree_top, o$tree_min_tips),
                     function(c) length((d$trees$dated[[c]] %||% d$trees$medoid[[c]])$tip.label), 0L)),
-              sprintf("Clonal genealogy of the %d largest lineages with a tree (>= %d genomes): %s, tips coloured by the state phyloAMR analysed and marked with their gain event, the ClonalFrame2 clade posterior support (%%) printed at each node.",
+              sprintf("Clonal genealogy of the %d largest lineages with a tree (>= %d genomes): %s, tips coloured by the state phyloAMR analysed and marked with their gain event, the ClonalFrame2 clade posterior support (%%) printed at each node. Right of the tips: one susceptible/resistant square per antibiotic (%s; lab phenotype where known, else predicted), the putative origin of %s resistance (point mutation, acquired gene, mobile element, or both kinds), and a bar for the number of drug classes the genome has a determinant for.",
                       length(tree_clusters(d$trees, o$tree_top, o$tree_min_tips)), o$tree_min_tips,
                       if (length(d$trees$dated)) "BactDating calendar axis with 95% credible intervals" else
-                        "ClonalFrame2, substitutions per site"))
+                        "ClonalFrame2, substitutions per site",
+                      if (is.null(annot) || !length(annot$drugs)) "none available" else
+                        paste(annot$labels, collapse = ", "),
+                      if (is.null(annot) || !has_rows(annot$origins)) "that" else
+                        (annot$origins$drug[1] %||% "that")))
   emit_figure(ctx, "ne_history",
               plot_ne_history(d$ne, if (is.null(mt)) NULL else muller_colours(mt, o$area_palette),
                               palette = o$area_palette),

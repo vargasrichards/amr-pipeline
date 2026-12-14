@@ -246,16 +246,19 @@ dynamics_tree <- function(trees, cluster) {
 #' @param tree ape::phylo of one lineage or NULL; @param traits phyloamr_traits.tsv or NULL
 #' @param tree_cluster cluster id of `tree` (axis label)
 #' @param tree_dates node dates of `tree` (BactDating) or NULL: then the tree panel is on a time axis
+#' @param annot tree_annotation() output or NULL: the S/R, origin and class-burden columns of the tree panel
 #' @return patchwork or NULL (skip)
 plot_lineage_dynamics <- function(comp, rot, mt = NULL, group = "lineage", palette = "Sunset2", ab = NULL,
-                                  tree = NULL, traits = NULL, tree_cluster = NULL, tree_dates = NULL) {
+                                  tree = NULL, traits = NULL, tree_cluster = NULL, tree_dates = NULL,
+                                  annot = NULL) {
   # one palette over every lineage any panel shows, so a lineage keeps its colour across the panels
   lv <- if (has_rows(comp)) composition_levels(comp) else character()
   cols <- composition_colours(unique(c(setdiff(lv, "Other"), mt$lineages, if ("Other" %in% lv) "Other")), palette)
   pA <- plot_composition_area(comp, group, palette, cols)
   pB <- plot_resistance_time(rot, ab, palette, if (length(lv)) lv else NULL, cols)
   pC <- if (is.null(tree)) NULL else
-    plot_lineage_tree(tree, traits, mt$ids, mt$drug, tree_cluster, muller_colours(mt, palette, cols), tree_dates)
+    plot_lineage_tree(tree, traits, mt$ids, mt$drug, tree_cluster, muller_colours(mt, palette, cols),
+                      tree_dates, annot = annot)
   pD <- plot_muller(mt, palette, cols)
   if (all(vapply(list(pA, pB, pC, pD), is.null, TRUE)))
     return(skip_figure("lineage_dynamics", "no panel could be drawn"))

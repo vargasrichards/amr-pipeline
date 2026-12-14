@@ -520,3 +520,69 @@ least `report_tree_min_tips` genomes, one above the other, panel heights followi
   subsample, not every isolate. Table: `report/tables/muller_populations.tsv`
   (`Generation, Identity, Population, drug`).
 
+
+## v1.5: putative origins of resistance, and multi-antibiotic tree annotation
+
+### Origin of a determinant: the type of genetic change
+No new tool and no new pipeline step: the origin is a join of two tables the pipeline already writes.
+`mechanism` in the standardised hits separates a point mutation from an acquired gene, and
+`mge_amr/amr_locations.tsv` says whether geNomad placed that gene on a mobile element.
+
+| `origin` | rule |
+|---|---|
+| `Point mutation` | `mechanism` is `point` (AMRFinderPlus POINT) or `rrna` (RGI rRNA model) |
+| `Plasmid` | acquired gene, `location` = `plasmid` |
+| `Prophage` | acquired gene, `location` = `provirus` or `virus` |
+| `Acquired gene (no MGE)` | acquired gene, `location` = `chromosome` |
+| `Acquired gene (location unknown)` | acquired gene with no location row (geNomad not run) |
+
+`mechanism` wins over `location`: a point mutation is a mutation wherever the replicon it sits on came from.
+Two labels carry uncertainty deliberately. **"no MGE" is not evidence the gene is native** - it means geNomad
+called no element on that contig, which also happens for an integrated element it did not detect and for a
+gene on a contig too short to call. **"location unknown"** means geNomad was not run at all. Intrinsic hits
+never appear: they fail `passes_filter`, as everywhere else in the report.
+
+- **`report/tables/amr_hit_origins.tsv`**: `sample, tool, gene, gene_key, drug_class, mechanism, scope,
+  contig, start, end, location, origin`. One row per passing hit.
+- **`report/tables/resistance_origins.tsv`**: `drug_class, origin, n_hits, n_genomes, n_genomes_class,
+  pct_hits`. The `;`-separated classes of one hit each get their own row, so a multi-class gene such as
+  `erm(B)` counts under macrolide, lincosamide and streptogramin alike.
+- **`resistance_origins` figure**: % of determinants by origin per drug class, the `report_origin_top_classes`
+  classes in most genomes, genomes carrying the class in brackets.
+
+### Origin per genome x antibiotic
+A genome can reach the same phenotype by more than one route, so a single label per determinant is not enough
+at the genome level. The antibiotic is mapped to its class through `assets/amrplots/antibiotics.tsv` and the
+genome's determinants for that class are pooled into `origin_mix`: `Mutation`, `Acquired gene`,
+`Mobile element` (any determinant on a plasmid or prophage), `Mutation + acquisition` (both kinds present) or
+`No determinant`.
+
+- **`report/tables/drug_origin_mix.tsv`**: `sample, drug, drug_class, origin_mix`. Bounded to the antibiotics
+  the report already works with, with every QC-pass genome kept, so a genome with nothing is a visible
+  `No determinant` rather than a missing row.
+- **`report/tables/gain_event_origins.tsv`**: `phylo_cluster, drug, asr_cluster, kind, n_tips, origin,
+  n_origins`. phyloAMR says *where on the tree* resistance appeared; this says *what kind of change* it was,
+  by pooling the determinants of that event's tips. An event whose tips disagree is `Mixed`, with `n_origins`
+  giving the count - that is signal, not noise: one clade reached by different routes.
+
+### Tree annotation columns
+`lineage_dynamics` panel C and every panel of `lineage_trees` now carry columns right of the tips:
+
+1. **One square per antibiotic**, in the same susceptible/resistant vocabulary as the tip points (lab
+   phenotype where known, else predicted). Antibiotics are `report_tree_drugs`, or by default up to
+   `report_tree_max_drugs` chosen automatically: those that vary across the tips first (closest to 50%
+   resistant first), then ones every tip is resistant to. A drug no tip is resistant to is left out - an
+   all-susceptible column costs width and says nothing - but naming it in `report_tree_drugs` shows it anyway.
+2. **The origin column** (`report_tree_origin`), the `origin_mix` above for `report_tree_origin_drug`
+   (default: the Muller panel's antibiotic).
+3. **The class-burden bar** (`report_tree_classes`), the number of drug classes the genome has a determinant
+   for, scaled to the largest on that tree; the header gives the range.
+
+Columns are placed as multiples of the axis range, so the same code lays them out whether x is a calendar year
+or substitutions per site. Headers are drawn into the top margin with clipping off, because their height is
+text rather than data and no axis expansion clears them on a tree of every size.
+
+### New params
+`report_tree_drugs` (''), `report_tree_max_drugs` (8), `report_tree_classes` (true), `report_tree_origin`
+(true), `report_tree_origin_drug` (''), `report_origin_top_classes` (14). No new software: `r-ggnewscale` was
+already in the REPORT environment, and the origin tables need only `amr_locations.tsv`, already staged there.

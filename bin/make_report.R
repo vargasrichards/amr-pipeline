@@ -53,7 +53,13 @@ OPTIONS <- list(
   list("muller-bin-years", 0, "lineage_dynamics Muller panel year-bin width (0 = max(--bin-years, 5))"),
   list("tree-cluster", "", "lineage_dynamics tree panel lineage (default: the largest in the Muller panel)"),
   list("tree-top", 6, "lineage_trees: lineages drawn, largest first"),
-  list("tree-min-tips", 10, "lineage_trees: smallest tree drawn"))
+  list("tree-min-tips", 10, "lineage_trees: smallest tree drawn"),
+  list("tree-drugs", "", "tree panels: antibiotics in the S/R columns, comma separated (default: up to --tree-max-drugs that vary)"),
+  list("tree-max-drugs", 8, "tree panels: S/R columns chosen automatically"),
+  list("tree-classes", "true", "tree panels: draw the drug-class burden bar beside each tip"),
+  list("tree-origin", "true", "tree panels: draw the origin column (mutation / acquisition) beside each tip"),
+  list("tree-origin-drug", "", "tree panels: antibiotic the origin column is for (default: the Muller panel's)"),
+  list("origin-top-classes", 14, "resistance_origins: drug classes drawn, most genomes first"))
 
 #' Print usage and exit
 usage <- function(status = 0) {
@@ -113,7 +119,12 @@ main <- function() {
     area_top = num(a$`area-top`), time_drugs = csv_list(a$`time-drugs`), time_min_n = num(a$`time-min-n`),
     time_max_drugs = num(a$`time-max-drugs`), muller_drug = a$`muller-drug`, muller_location = a$`muller-location`,
     muller_bin_years = num(a$`muller-bin-years`), tree_cluster = a$`tree-cluster`, tree_top = num(a$`tree-top`),
-    tree_min_tips = num(a$`tree-min-tips`))
+    tree_min_tips = num(a$`tree-min-tips`), tree_drugs = csv_list(a$`tree-drugs`),
+    tree_max_drugs = num(a$`tree-max-drugs`),
+    tree_classes = tolower(a$`tree-classes`) %in% c("true", "1", "yes"),
+    tree_origin = tolower(a$`tree-origin`) %in% c("true", "1", "yes"),
+    tree_origin_drug = a$`tree-origin-drug`,
+    origin_top_classes = num(a$`origin-top-classes`))
   report_dir <- a$`report-dir` %||% file.path(a$outdir, "report")
   ctx <- run_report(a$outdir, report_dir, amrplots, opts)
   w <- ctx$figures$status == "written"
