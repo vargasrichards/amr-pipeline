@@ -21,7 +21,7 @@
 
 include { DISCOVER }                                                                   from './modules/discover'
 include { FETCH_RESOLVE; FETCH_PREPARE; FETCH_DOWNLOAD; FETCH_MERGE; FETCH_METADATA } from './modules/fetch'
-include { GENOME_QC }                                                                  from './modules/qc'
+include { GENOME_QC; skaniReference }                                                  from './modules/qc'
 include { ANNOTATION }                                                                 from './modules/collate'
 include { REPORT }                                                                     from './modules/report'
 include { FUNCSCAN }                                                                   from './modules/funcscan'
@@ -39,6 +39,32 @@ include { PANGWES_BUILD; CUTTLEFISH; GFA_PARSER; PANGWES_WEIGHTS; SPYDRPICK; UNI
 def speciesKey(s) {
     def k = (s ?: '').toString().replaceAll(/[^A-Za-z0-9]+/, '_').replaceAll(/^_+|_+$/, '')
     return k ?: 'unknown'
+}
+
+// Input files and databases set in the params that this run would use but that do not exist: checked together
+// before any work starts, so one failed launch lists every path to fix. Unset params are not listed (the pipeline
+// downloads those databases or skips the step).
+def missingInputs() {
+    def inputs = [:]
+    if (params.resolution) {
+        inputs.resolution = params.resolution
+    } else if (!params.species && !params.taxon) {
+        inputs.accessions = params.accessions
+    }
+    inputs.skani_reference = skaniReference()
+    if (params.checkm2_mode.toString() != 'none') inputs.checkm2_db = params.checkm2_db
+    if (params.run_amrfinder) inputs.amrfinder_db = params.amrfinder_db
+    if (params.run_rgi)       inputs.card_db      = params.card_db
+    if (params.run_genomad)   inputs.genomad_db   = params.genomad_db
+    if (params.run_poppunk) {
+        inputs.poppunk_db_sheet     = params.poppunk_db_sheet
+        inputs.poppunk_db_catalogue = params.poppunk_db_catalogue
+    }
+    if (params.run_funcscan) {
+        inputs.funcscan_params = params.funcscan_params
+        inputs.funcscan_config = params.funcscan_config
+    }
+    return inputs.findAll { _k, v -> v && !file(v.toString()).exists() }
 }
 
 workflow {
@@ -64,6 +90,13 @@ workflow {
     }
     if (params.run_pangwes && ((params.pangwes_k as Integer) % 2 == 0 || (params.pangwes_k as Integer) > 127)) {
         error "--pangwes_k must be odd and <= 127 (got ${params.pangwes_k})"
+    }
+    def missing = missingInputs()
+    if (missing) {
+        error "Input paths that do not exist (${missing.size()}):\n" +
+            missing.collect { k, v -> "  --${k}  ${v}" }.join('\n') +
+            "\nCorrect them in the params file or put the files there. For *_db, removing the line makes the pipeline" +
+            " download the database; for skani_reference it selects the bundled reference ('auto', S. pneumoniae only)."
     }
     def store     = file(params.genome_store ?: "${params.outdir}/genome_store").toAbsolutePath().toString()
     def seed_dirs = (params.seed_genome_dirs ?: '').toString().tokenize(',').collect { d -> file(d.trim()).toAbsolutePath().toString() }.join(',')

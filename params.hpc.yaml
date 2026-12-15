@@ -21,7 +21,8 @@ max_genomes: 0                   # >0 for a pilot run, e.g. 200
 # ---- fast QC
 checkm2_mode: missing            # CheckM2 only where no CheckM is reported
 # checkm2_db: /home/lsh2503120/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd
-skani_reference: /home/lsh2503120/db/reference/GCF_001457635.1.fna.gz     # S. pneumoniae type strain NCTC 7465
+skani_reference: auto            # bundled S. pneumoniae type strain NCTC 7465; other species: path to a FASTA
+                                 # (bin/fetch_reference.py), or none = no species check
 
 # ---- databases (download once on the login node, then pin here; null = pipeline downloads them)
 amrfinder_db: /home/lsh2503120/db/amrfinder              # amrfinder_update -d /home/lsh2503120/db/amrfinder

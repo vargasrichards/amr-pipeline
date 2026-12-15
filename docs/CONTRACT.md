@@ -270,7 +270,8 @@ accessions           = null      // still supported: skips discover, tiers compu
 high_min_completeness = 95;  high_max_contamination = 2;  high_max_contigs = 200
 min_completeness = 90;  max_contamination = 5;  max_contigs = 500;  min_n50 = 20000
 checkm2_mode         = 'missing' // missing | all | none
-skani_reference      = null      // FASTA of the species type/reference genome; enables skani species check
+skani_reference      = 'auto'    // FASTA of the species type/reference genome for the skani species check;
+                                 // auto = bundled reference (S. pneumoniae; other species: no check) | 'none' = off
 skani_min_ani        = 95;  skani_min_af = 50
 length_tolerance     = 0.25;  gc_tolerance = 1.5;  max_n_fraction = 0.05
 annot_batch_size     = 50

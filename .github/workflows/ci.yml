@@ -98,6 +98,17 @@ jobs:
           python "$GITHUB_WORKSPACE/tests/annotation/check_contract.py" out \
             --require candidates.tsv,qc_summary.tsv,amrfinder_hits.tsv,rgi_hits.tsv,genomad_elements.tsv
           test -s out/report/report_index.md
+      - name: Missing input paths are all reported before any work starts
+        run: |
+          mkdir -p ci_runs/missing && cd ci_runs/missing
+          if nextflow run "$GITHUB_WORKSPACE/main.nf" -stub -profile local --species "$SPECIES" --outdir out \
+            --skani_reference /nonexistent/ref.fna.gz --amrfinder_db /nonexistent/amrfinder \
+            --card_db /nonexistent/card.tar.bz2 --genomad_db /nonexistent/genomad > run.log 2>&1; then
+            echo "expected a failure" >&2; exit 1
+          fi
+          cat run.log
+          for p in skani_reference amrfinder_db card_db genomad_db; do grep -q -- "--$p  /nonexistent/" run.log; done
+          ! grep -q "Submitted process" run.log
       - name: Full pipeline (-stub, sample-project selection)
         run: |
           mkdir -p ci_runs/projects && cd ci_runs/projects

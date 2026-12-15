@@ -16,6 +16,17 @@ def qcBatches(lst, n) {
     return (0..<nb).collect { i -> lst.subList(i * k, Math.min((i + 1) * k, lst.size())) }
 }
 
+// species reference for skani: params.skani_reference, where 'auto' (the default) is the copy bundled with the
+// pipeline when params.species has one, and otherwise null (no skani check). null | false | 'none' switch it off.
+def skaniReference() {
+    def ref = (params.skani_reference ?: 'none').toString().trim()
+    if (ref == 'none') return null
+    if (ref != 'auto') return ref
+    def bundled = ['streptococcus pneumoniae': 'GCF_001457635.1.fna.gz']     // type strain NCTC 7465
+    def name = bundled[(params.species ?: '').toString().trim().toLowerCase()]
+    return name ? "${projectDir}/tests/data/reference/${name}".toString() : null
+}
+
 process QC_CHECKM2_TODO {
     tag "checkm2_mode=${params.checkm2_mode}"
     label 'process_single'
@@ -157,7 +168,7 @@ process QC_SUMMARY {
     input:
     path reports,    stageAs: 'checkm2/report_*.tsv'   // [] when CheckM2 did not run
     path stats,      stageAs: 'seqkit/stats_*.tsv'
-    path skani,      stageAs: 'skani/skani_*.tsv'      // [] without params.skani_reference
+    path skani,      stageAs: 'skani/skani_*.tsv'      // [] without a skani reference
     path manifest
     path candidates                                    // [] in accession mode
     path metadata                                      // [] without FETCH_METADATA
@@ -171,7 +182,8 @@ process QC_SUMMARY {
     script:
     def cand = candidates ? "--candidates ${candidates}" : ''
     def meta = metadata ? "--metadata ${metadata}" : ''
-    def sref = params.skani_reference ? "--skani-ref ${file(params.skani_reference).name}" : ''
+    def ref  = skaniReference()
+    def sref = ref ? "--skani-ref ${file(ref).name}" : ''
     def tsp  = params.species ? "--target-species '${params.species}'" : ''
     def inc  = params.include_species ? "--include-species '${params.include_species}'" : ''
     def exc  = params.exclude_species ? "--exclude-species '${params.exclude_species}'" : ''
@@ -198,7 +210,8 @@ process QC_SUMMARY {
     stub:
     def cand = candidates ? "--candidates ${candidates}" : ''
     def meta = metadata ? "--metadata ${metadata}" : ''
-    def sref = params.skani_reference ? "--skani-ref ${file(params.skani_reference).name}" : ''
+    def ref  = skaniReference()
+    def sref = ref ? "--skani-ref ${file(ref).name}" : ''
     """
     qc_summary.py --manifest ${manifest} ${cand} ${meta} --seqkit seqkit/*.tsv \\
         --checkm2 \$(ls checkm2/*.tsv 2>/dev/null || true) --skani \$(ls skani/*.tsv 2>/dev/null || true) ${sref} \\
@@ -228,8 +241,9 @@ workflow GENOME_QC {
 
     SEQKIT_STATS(ch_batches)
 
-    if (params.skani_reference) {
-        SKANI_DIST(ch_batches, channel.value(file(params.skani_reference, checkIfExists: true)))
+    def skani_ref = skaniReference()
+    if (skani_ref) {
+        SKANI_DIST(ch_batches, channel.value(file(skani_ref, checkIfExists: true)))
         ch_skani = SKANI_DIST.out.tsv.collect(sort: true).ifEmpty([])
     } else {
         ch_skani = channel.value([])

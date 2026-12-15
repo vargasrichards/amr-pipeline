@@ -106,6 +106,7 @@ flowchart TB
     p62(["QC_CHECKM2_TODO"])
     p63(["QC_SUMMARY"])
     p64(["SEQKIT_STATS"])
+    p65(["SKANI_DIST"])
     end
     p0 --> p35
     p0 --> p37
@@ -137,6 +138,7 @@ flowchart TB
     p15 --> p62
     p15 --> p63
     p15 --> p64
+    p15 --> p65
     p16 --> p0
     p16 --> p29
     p16 --> p35
@@ -250,6 +252,7 @@ flowchart TB
     p63 --> p57
     p63 --> p58
     p64 --> p63
+    p65 --> p63
     p7 --> p35
     p8 --> p35
     p9 --> p35
@@ -262,7 +265,8 @@ flowchart TB
   each assembly one tier: `high`, `medium_high`, `low`, `unassessed` or `excluded` (rules in CONTRACT). Only the
   selected tiers are downloaded.
 - **Fast QC.** After download, every genome gets seqkit statistics plus species-relative length and GC checks, which take
-  seconds per batch of 250. An optional skani ANI check against the species reference confirms the species.
+  seconds per batch of 250. A skani ANI check against the species
+  reference confirms the species (on by default for *S. pneumoniae*; other species need `skani_reference`).
   CheckM2, the slow step, runs only on genomes with no reported CheckM (`checkm2_mode = missing`). With the default
   `include_unassessed = false` these genomes are never downloaded, so CheckM2 does not run at all.
   - For *S. pneumoniae*, 67,724 of the 87,385 public assemblies have no reported CheckM. Setting
@@ -310,7 +314,9 @@ mkdir -p ~/db && cd ~/db
 amrfinder_update -d ~/db/amrfinder                                   # needs the amrfinderplus env, or let the pipeline do it
 curl -LO https://card.mcmaster.ca/download/0/broadstreet-v4.0.2.tar.bz2 && mkdir -p card && mv broadstreet-v4.0.2.tar.bz2 card/
 genomad download-database ~/databases                                # ~1.4 GB -> ~/databases/genomad_db
-# skani reference: species type strain, e.g. S. pneumoniae NCTC 7465 = GCF_001457635.1 (tests/data/reference/)
+# skani reference: nothing to do for S. pneumoniae (`skani_reference: auto` uses the bundled type strain NCTC 7465).
+# Other species: download the type strain and set skani_reference to its path, e.g. S. aureus:
+#   python $PIPELINE_DIR/bin/fetch_reference.py GCF_026167765.1 ~/db/reference/GCF_026167765.1.fna.gz
 # PopPUNK database (only with run_poppunk: true; otherwise the pipeline downloads it on first use, see below)
 conda create -n ppdb -c conda-forge python aria2 lbzip2 pigz && conda activate ppdb
 python $PIPELINE_DIR/bin/provision_poppunk_db.py --list                            # species with a published DB
