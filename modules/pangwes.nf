@@ -18,6 +18,8 @@
 // One species = one STEM = <species_key>_k<k>; results in outdir/pangwes/<species_key>/.
 // ---------------------------------------------------------------------------------------------
 
+include { storeRetryGuard } from './store'
+
 process PANGWES_BUILD {
     tag "PAN-GWES v${version}"
     label 'internet'
@@ -32,6 +34,7 @@ process PANGWES_BUILD {
 
     script:
     """
+    ${storeRetryGuard(task, 'pangwes')}
     git clone --quiet --depth 1 --branch v${version} https://github.com/jurikuronen/PANGWES.git src \\
         || { mkdir -p src && curl -fsSL https://github.com/jurikuronen/PANGWES/archive/refs/tags/v${version}.tar.gz \\
              | tar -xz --strip-components 1 -C src; }
@@ -60,6 +63,7 @@ process PANGWES_BUILD {
 
     stub:
     """
+    ${storeRetryGuard(task, 'pangwes')}
     mkdir -p pangwes/bin pangwes/plot_scripts
     touch pangwes/bin/gfa_parser pangwes/bin/unitig_distance pangwes/plot_scripts/gwes_plot.r
     printf 'item\\tversion\\nPAN-GWES\\tv${version}\\n' > pangwes/pangwes_version.txt

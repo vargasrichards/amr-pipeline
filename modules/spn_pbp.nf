@@ -7,6 +7,8 @@
 //   COLLATE_SPN_PBP  bin/collate_spn_pbp.py -> spn_pbp_predictions.tsv, spn_pbp_calls.tsv, spn_pbp_version.txt
 // ---------------------------------------------------------------------------------------------
 
+include { storeRetryGuard } from './store'
+
 process SPN_PBP_DB {
     tag "spn-pbp-amr ${params.spn_pbp_version}"
     label 'internet'
@@ -21,11 +23,13 @@ process SPN_PBP_DB {
 
     script:
     """
+    ${storeRetryGuard(task, 'spn_pbp_amr')}
     provision_spn_pbp.py --version ${params.spn_pbp_version} --dest spn_pbp_amr
     """
 
     stub:
     """
+    ${storeRetryGuard(task, 'spn_pbp_amr')}
     mkdir -p spn_pbp_amr
     printf 'item\\tversion\\turl\\tsha256\\nspn-pbp-amr\\t${params.spn_pbp_version}\\tstub\\tstub\\n' > spn_pbp_amr/provenance.tsv
     """

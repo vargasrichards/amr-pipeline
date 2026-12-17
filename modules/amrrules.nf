@@ -7,6 +7,8 @@
 //                AMRFINDER_ORGANISM writes with --print_node), plus amrrules_markers.tsv and card_drugs.tsv.
 // ---------------------------------------------------------------------------------------------
 
+include { storeRetryGuard } from './store'
+
 process AMRRULES_DB {
     tag "AMRrules ${params.amrrules_version} / AMRFinderPlus db ${dbver}"
     label 'internet'
@@ -21,12 +23,14 @@ process AMRRULES_DB {
 
     script:
     """
+    ${storeRetryGuard(task, 'amrrules_pkg')}
     provision_amrrules.py --amrfinder-db ${db} --amrfinder-db-version ${dbver} \\
         --amrrules-version ${params.amrrules_version} --card-version ${params.amrrules_card_version} --dest amrrules_pkg
     """
 
     stub:
     """
+    ${storeRetryGuard(task, 'amrrules_pkg')}
     mkdir -p amrrules_pkg/amrrules
     printf 'item\\tversion\\turl\\tsha256\\nAMRrules source\\t${params.amrrules_version}\\tstub\\tstub\\n' > amrrules_pkg/provenance.tsv
     """

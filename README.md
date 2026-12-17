@@ -301,7 +301,7 @@ Two clusters have ready-made profiles and launch scripts; other SLURM or SGE clu
 | cluster | scheduler | profile | head job | params template |
 |---|---|---|---|---|
 | LSHTM HPC | SLURM | `lshtm` (= `slurm`) | `sbatch run_pipeline.sbatch` | `params.hpc.yaml` |
-| UCL Computer Science HPC | SGE | `ucl_cs` | `qsub run_pipeline.qsub` | `params.ucl_cs.yaml` |
+| UCL Computer Science HPC | SGE | `ucl_cs` | `bash run.sh` on `askey` | `params.ucl_cs.yaml` |
 
 Executor settings live in `conf/clusters/` (`slurm.config`, `sge.config`, `ucl_cs.config`).
 
@@ -340,7 +340,11 @@ qrsh -l tmem=8G,h_vmem=8G,h_rt=2:0:0
 # each run
 mkdir -p /SAN/<group>/<you>/amr_run/logs && cd /SAN/<group>/<you>/amr_run
 cp ~/pipelines/amr-pipeline/params.ucl_cs.yaml .          # edit species, outdir, database paths
-qsub run_pipeline.qsub params.ucl_cs.yaml                   # or: qsub -v PIPELINE_DIR=...,PROFILE=ucl_cs,singularity ...
+# Nextflow runs on the submit host and submits every task itself; compute nodes cannot submit, so do not qsub it
+ssh askey
+tmux new -s amr                                              # detach: Ctrl-b d; return: tmux attach -t amr
+cd /SAN/<group>/<you>/amr_run
+BASE=/SAN/<group>/<you> PIPELINE_DIR=~/pipelines/amr-pipeline bash ~/pipelines/amr-pipeline/run.sh params.ucl_cs.yaml
 qstat -u $USER                                               # exit status of finished jobs: qacct -j <job id>
 ```
 - **Resources:** every task is submitted with `-pe smp <cpus>`, `-l h_rt=<time>` and memory **per slot**
@@ -351,7 +355,8 @@ qstat -u $USER                                               # exit status of fi
 - **Options:** `sge_queue` (`-q`), `sge_options` (e.g. `-P <project>`), `sge_scratch: /scratch0/<you>` with
   `sge_tscratch: 20G` to run tasks on node-local disk. Generic SGE clusters: `-profile sge` requests `h_rss,mem_free`
   per slot; change the resources with `sge_mem_resources`.
-- **Internet:** discovery and downloads run in the head job (`internet_executor: local`). Check that CS compute nodes
+- **conda:** install it under `/SAN`; the profile puts the launching shell's conda on each task's `PATH`.
+- **Internet:** `run.sh` sends discovery and downloads to SGE (`--internet_executor sge`). Check that CS compute nodes
   reach NCBI (`curl -I https://api.ncbi.nlm.nih.gov` inside `qrsh`); if they do not, run the head job's network steps
   elsewhere and pass `resolution:` or `seed_genome_dirs:`.
 - **funcscan:** with `ucl_cs`, the nested nf-core/funcscan run uses `conf/funcscan_ucl_cs.config` (SGE, same resources).

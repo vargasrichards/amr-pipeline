@@ -23,6 +23,8 @@
 // Results: outdir/phylo/<cluster>/ (alignment, CF2 JSON, medoid tree) and outdir/phylo/*.tsv (collated).
 // ---------------------------------------------------------------------------------------------
 
+include { storeRetryGuard } from './store'
+
 process PHYLO_SUBSAMPLE {
     tag "phylo subsample"
     label 'process_single'
@@ -66,6 +68,7 @@ process CF2_BUILD {
 
     script:
     """
+    ${storeRetryGuard(task, 'clonalframe2')}
     git clone --quiet --depth 1 --branch v${version} https://github.com/xavierdidelot/ClonalFrame2.git src \\
         || { mkdir -p src && curl -fsSL https://github.com/xavierdidelot/ClonalFrame2/archive/refs/tags/v${version}.tar.gz \\
              | tar -xz --strip-components 1 -C src; }
@@ -89,6 +92,7 @@ process CF2_BUILD {
 
     stub:
     """
+    ${storeRetryGuard(task, 'clonalframe2')}
     mkdir -p clonalframe2/bin
     printf '#!/bin/sh\\nexit 0\\n' > clonalframe2/bin/ClonalFrame2
     chmod +x clonalframe2/bin/ClonalFrame2
@@ -169,6 +173,7 @@ process PHYLOAMR_LIB {
 
     script:
     """
+    ${storeRetryGuard(task, 'phyloamr_lib')}
     mkdir -p phyloamr_lib
     Rscript -e '
       lib <- normalizePath("phyloamr_lib")
@@ -195,6 +200,7 @@ process PHYLOAMR_LIB {
 
     stub:
     """
+    ${storeRetryGuard(task, 'phyloamr_lib')}
     mkdir -p phyloamr_lib
     printf 'phyloAMR\\tstub\\tstub\\n' > phyloamr_lib/provenance.tsv
     """

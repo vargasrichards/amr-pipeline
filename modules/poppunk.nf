@@ -10,6 +10,8 @@
 // Published reference database for one species (catalogue: assets/poppunk_db_catalogue.tsv, from
 // https://www.bacpop.org/poppunk-databases/).  storeDir: downloaded once into params.poppunk_db_store/<species_key>/
 // and reused by every later run (the task is skipped when the folder is complete).  Runs where the internet is.
+include { storeRetryGuard } from './store'
+
 process POPPUNK_DB {
     tag "${meta.species}"
     label 'internet'
@@ -29,6 +31,7 @@ process POPPUNK_DB {
     script:
     def ver = params.poppunk_db_version ? "--version ${params.poppunk_db_version}" : ''
     """
+    ${storeRetryGuard(task, 'poppunk_db')}
     python3 "${projectDir}/bin/provision_poppunk_db.py" --species "${meta.species}" --dest poppunk_db --catalogue ${catalogue} \\
         --flavour ${params.poppunk_db_flavour} ${ver} --protocol ${params.poppunk_db_protocol} --threads ${task.cpus}
     rm -f poppunk_db/*.tar.gz poppunk_db/*.tar.bz2
@@ -36,6 +39,7 @@ process POPPUNK_DB {
 
     stub:
     """
+    ${storeRetryGuard(task, 'poppunk_db')}
     mkdir -p poppunk_db/${meta.skey}_stub_refs
     touch poppunk_db/${meta.skey}_stub_refs/${meta.skey}_stub_refs.h5 poppunk_db/external_clusters.csv
     echo '{"species": "${meta.species}", "version": "stub", "db_dir": "${meta.skey}_stub_refs"}' > poppunk_db/poppunk_db.json

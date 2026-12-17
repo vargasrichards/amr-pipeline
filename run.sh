@@ -5,9 +5,9 @@
 #   ssh askey
 #   tmux new -s amr
 #   cd /SAN/ugi/amr-genomic-trajectories/amr_run
-#   bash run_on_askey.sh params.ucl_cs.yaml          # detach: Ctrl-b d; return: tmux attach -t amr
+#   bash run.sh params.ucl_cs.yaml          # detach: Ctrl-b d; return: tmux attach -t amr
 #
-# Extra arguments go to nextflow, e.g.  bash run_on_askey.sh params.ucl_cs.yaml --max_genomes 20
+# Extra arguments go to nextflow, e.g.  bash run.sh params.ucl_cs.yaml --max_genomes 20
 set -euo pipefail
 
 BASE=${BASE:-/SAN/ugi/amr-genomic-trajectories}

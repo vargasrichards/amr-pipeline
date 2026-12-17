@@ -1,5 +1,6 @@
 #!/bin/bash -l
-# Head job for the UCL Computer Science HPC (SGE). LSHTM / SLURM: use run_pipeline.sbatch instead.
+# Head job for SGE clusters whose compute nodes may submit jobs. LSHTM / SLURM: use run_pipeline.sbatch instead.
+# UCL Computer Science HPC: compute nodes may NOT submit; use run.sh on askey instead.
 #$ -N amr-nf-head
 #$ -S /bin/bash
 #$ -cwd
@@ -16,6 +17,11 @@
 # Relaunch after a failure/timeout with the same command: -resume skips finished work and the
 # downloader retries only missing genomes. Monitor: qstat -u $USER; exit codes: qacct -j <job id>.
 set -euo pipefail
+if hosts=$(qconf -ss 2>/dev/null) && ! grep -qiE "^$(hostname -s)(\.|$)" <<<"$hosts"; then
+    echo "ERROR: $(hostname) is not an SGE submit host, so Nextflow cannot submit tasks from here." >&2
+    echo "On the UCL CS cluster: ssh askey, then in tmux: bash run.sh params.ucl_cs.yaml" >&2
+    exit 1
+fi
 PARAMS=${1:-params.ucl_cs.yaml}
 PIPELINE_DIR=${PIPELINE_DIR:-$HOME/pipelines/amr-pipeline}
 PROFILE=${PROFILE:-ucl_cs,conda}     # ucl_cs,singularity / ucl_cs,apptainer if available on the CS nodes
