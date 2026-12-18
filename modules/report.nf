@@ -8,7 +8,8 @@
 //                      amrfinder_{hits,presence,class_presence,genome_summary}.tsv rgi_*.tsv
 //                      genomad_elements.tsv genomad_genome_summary.tsv amr_locations.tsv
 //                      class_concordance.tsv gene_concordance.tsv discordant_calls.tsv
-//                      bvbrc_amr_phenotypes.tsv amrrules_markers.tsv amrrules_coverage.tsv card_drugs.tsv
+//                      bvbrc_amr_phenotypes.tsv amrrules_markers.tsv amrrules_coverage.tsv
+//                      amrrules_genome_summary.tsv card_drugs.tsv
 //                      spn_pbp_predictions.tsv spn_pbp_calls.tsv (genotype vs lab: docs/MARKERS.md)
 //        amrplots    : assets/amrplots (R module + antibiotics.tsv)
 // output figures     : report/figures/<name>.png (300 dpi) + .pdf

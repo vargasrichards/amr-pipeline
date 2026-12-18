@@ -356,7 +356,8 @@ workflow {
                  ANNOTATION.out.genomad_elements, ANNOTATION.out.genomad_summary,
                  ANNOTATION.out.amr_locations,
                  ANNOTATION.out.gene_concordance, ANNOTATION.out.class_concordance, ANNOTATION.out.discordant_calls,
-                 ch_ast, ANNOTATION.out.amrrules_markers, ANNOTATION.out.amrrules_coverage, ANNOTATION.out.card_drugs,
+                 ch_ast, ANNOTATION.out.amrrules_markers, ANNOTATION.out.amrrules_coverage,
+                 ANNOTATION.out.amrrules_summary, ANNOTATION.out.card_drugs,
                  ANNOTATION.out.spn_pbp_predictions, ANNOTATION.out.spn_pbp_calls,
                  ANNOTATION.out.mge_clusters, ANNOTATION.out.mge_cluster_summary, ANNOTATION.out.mge_length_bins,
                  ch_lineage_tables, ch_gubbins_tables, ch_phylo_tables_out)

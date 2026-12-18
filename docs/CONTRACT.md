@@ -148,6 +148,9 @@ coverage, evidence, passes_filter, filter_reason`
 `sample, n_hits, n_genes, n_classes, classes, genes, multidrug_3plus`
 
 `multidrug_3plus` is `true` when there are ≥3 classes, counting macrolide, lincosamide and streptogramin as one.
+For a species with an AMRrules ruleset, AMRFinderPlus calls that every matched rule puts in clinical category S
+are left out of this count (`classes` and `n_classes` still list them); the flag is then a count of classes the
+genome is predicted **resistant** to, not of classes a gene was found for (docs/MARKERS.md).
 
 ### genomad/genomad_elements.tsv: one row per element
 `sample, element_id, contig, element_class, topology, start, end, length, score, fdr, n_genes, n_hallmarks,
@@ -321,8 +324,9 @@ commands with their observed output.
   - `filter_reason` holds the first failing rule only.
   - AMRFinderPlus `tool_class` = `Class|Subclass`.
   - `PARTIAL_CONTIG_END` hits pass; `PARTIAL` and `INTERNAL_STOP` hits do not.
-- **Multidrug and class tables:** `multidrug_3plus` counts groups: MLS = 1, beta-lactam/carbapenem/cephalosporin = 1, and
-  efflux-multidrug is not counted. `*_class_presence.tsv` always lists all 24 classes.
+- **Multidrug and class tables:** `multidrug_3plus` counts groups: MLS = 1, beta-lactam/carbapenem/cephalosporin = 1,
+  efflux-multidrug is not counted, and for AMRFinderPlus calls in a species with an AMRrules ruleset, rule-S calls
+  are not counted either. `*_class_presence.tsv` always lists all 24 classes.
 - **Tool status tables:** each tool also writes `<tool>_status.tsv` (`sample, status, message`) inside its task. Genomes
   whose run failed appear in presence matrices as all-zero rows; check the status tables before reading those zeros
   as absences.

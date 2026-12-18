@@ -65,9 +65,12 @@ def hit_key(sample, r):
 
 
 class AMRrulesIntrinsic:
-    """Intrinsic calls from AMRrules for species that have a ruleset (assets/intrinsic_genes.tsv is then not used
-    for AMRFinderPlus). A hit is intrinsic when it matched at least one rule and every matched rule says
-    gene context 'core' and phenotype 'wildtype' (expected in every wild-type genome of the species)."""
+    """What the AMRrules rules say about each call, for species that have a ruleset (assets/intrinsic_genes.tsv is
+    then not used for AMRFinderPlus). A hit is intrinsic when it matched at least one rule and every matched rule
+    says gene context 'core' and phenotype 'wildtype' (expected in every wild-type genome of the species); it
+    confers no resistance when it matched at least one rule and every matched rule (one per drug) says clinical
+    category 'S'. Both need every matched rule to agree, so a call that an expert rule makes I or R for any drug
+    is neither."""
 
     def __init__(self, interpreted=None, coverage=None):
         self.species, self.rules = set(), {}
@@ -81,14 +84,20 @@ class AMRrulesIntrinsic:
                 if rid in ("", "-"):
                     continue
                 self.rules.setdefault(hit_key(r.get("Name", ""), r), []).append(
-                    ((r.get("gene context") or "").strip(), (r.get("phenotype") or "").strip()))
+                    ((r.get("gene context") or "").strip(), (r.get("phenotype") or "").strip(),
+                     (r.get("clinical category") or "").strip()))
 
     def covers(self, species):
         return species in self.species
 
     def is_intrinsic(self, sample, r):
         m = self.rules.get(hit_key(sample, r), [])
-        return bool(m) and all(ctx == "core" and ph == "wildtype" for ctx, ph in m)
+        return bool(m) and all(ctx == "core" and ph == "wildtype" for ctx, ph, _ in m)
+
+    def no_resistance(self, sample, r):
+        """True when every AMRrules rule the call matched says clinical category S (susceptible)."""
+        m = self.rules.get(hit_key(sample, r), [])
+        return bool(m) and all(cat == "S" for _, _, cat in m)
 
 
 def method_base(method):
@@ -122,13 +131,16 @@ def filter_reason(r, mechanism, intrinsic, a):
 
 
 def standardise(sample, species, r, keyer, mapper, intr, a, ar=None):
-    """One raw AMRFinderPlus row -> one CONTRACT hits row. `ar` (AMRrulesIntrinsic) decides intrinsic calls for
-    species with an AMRrules ruleset; assets/intrinsic_genes.tsv is used for the other species."""
+    """One raw AMRFinderPlus row -> one CONTRACT hits row. `ar` (AMRrulesIntrinsic) decides intrinsic calls, and
+    which calls an expert rule says confer no resistance, for species with an AMRrules ruleset;
+    assets/intrinsic_genes.tsv is used for the other species."""
     sym = (r.get("Element symbol") or "").strip()
     subtype = (r.get("Subtype") or "").strip()
     mechanism = "point" if subtype.upper().startswith("POINT") else "gene"
+    no_res = False
     if ar is not None and ar.covers(species):
         is_intr = ar.is_intrinsic(sample, r)
+        no_res = ar.no_resistance(sample, r)
     else:
         is_intr = intr.is_intrinsic(species, "AMRFinderPlus", sym) or (
             mechanism == "point" and intr.is_intrinsic(species, "AMRFinderPlus", L.strip_point_suffix(sym)))
@@ -145,7 +157,9 @@ def standardise(sample, species, r, keyer, mapper, intr, a, ar=None):
             "contig": (r.get("Contig id") or "").split()[0] if L.clean(r.get("Contig id")) else "",
             "start": start, "end": end, "strand": r.get("Strand"),
             "identity": r.get("% Identity to reference"), "coverage": r.get("% Coverage of reference"),
-            "evidence": r.get("Method"), "passes_filter": reason == "", "filter_reason": reason}
+            "evidence": r.get("Method"), "passes_filter": reason == "", "filter_reason": reason,
+            # not a CONTRACT column: amrlib.write_hit_outputs keeps such a call out of the multidrug_3plus count
+            "no_resistance": no_res}
 
 
 def merge_organism(paths, outpath):

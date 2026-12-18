@@ -109,7 +109,7 @@ Ambiguities left open by CONTRACT were resolved as follows:
   - Aliases include `mef(E)`/`mef(A)`→`mefa`, CARD `mel`→`msrd`, 'Streptococcus suis chloramphenicol acetyltransferase'→`cata`, `Erm(X)`, `APH/AAC/ANT(...)`, `SAT-n`, `lnuX`, `vanY gene in vanB cluster`→`vanyb`, CARD β-lactamase alleles get NCBI's `bla` prefix (`KPC-14`→`blakpc14`), and `MCR-n.m`/`mcr-n.m`→`mcrn`.
   - Family-level keys are used for `aac(6')-Ib` (separate from `-cr`), `aadA`, `dfrA` and `dfrB`.
   - Presence matrices always use the tool's own `gene` name, so allele detail is not lost.
-- **Genome summaries**: `n_classes` counts the listed harmonised labels. `multidrug_3plus` counts groups instead of labels: MLS = 1, beta-lactam/carbapenem/cephalosporin = 1, and `efflux-multidrug` is not counted.
+- **Genome summaries**: `n_classes` counts the listed harmonised labels. `multidrug_3plus` counts groups instead of labels: MLS = 1, beta-lactam/carbapenem/cephalosporin = 1, and `efflux-multidrug` is not counted. In a species with an AMRrules ruleset it also drops AMRFinderPlus calls that every matched rule calls susceptible, so the two columns answer different questions: `classes` says which classes a gene was found for, `multidrug_3plus` which classes the genome is predicted resistant to (docs/MARKERS.md).
 - **Class presence matrices** always contain all 24 harmonised classes in CONTRACT order. Gene presence columns contain every gene with ≥1 passing hit. Rows cover every genome in qc_pass, including genomes whose tool run failed (see open issues).
 - **Coordinates** are written as start ≤ end. RGI reports minus-strand rRNA hits as end..start; these are swapped, and `strand` keeps the orientation.
 - **geNomad elements:**

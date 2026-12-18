@@ -180,6 +180,7 @@ run_report <- function(outdir, report_dir, amrplots_dir, opts = list()) {
     if (has_rows(dm)) emit_table(ctx, "antibiotic_card_map", dm, "Laboratory antibiotic -> CARD drug used to match markers (how: name, synonym or alias; NA = not matched, no genotype state).")
   }
   if (has_rows(d$amrrules_coverage)) emit_table(ctx, "amrrules_coverage", d$amrrules_coverage, "AMRrules ruleset applied per species (none = drug mapping only, every call 'no rule').")
+  if (has_rows(d$amrrules_genome_summary)) emit_table(ctx, "amrrules_genome_summary", d$amrrules_genome_summary, "Copy of amrrules/amrrules_genome_summary.tsv: the AMRrules engine's own per genome x CARD drug/class clinical category (S/I/R), phenotype, evidence grade and the markers behind it. Species without a ruleset get drug mapping only, so every call is listed as 'no rule' and no category is predicted (amrrules_coverage).")
   summ <- resistant_marker_summary(states, d$phenotypes)
   emit_table(ctx, "resistant_marker_summary", summ, "Lab-resistant isolates carrying a marker, per antibiotic and source (Wilson 95%).")
   perf <- genotype_lab_performance(states, d$phenotypes)

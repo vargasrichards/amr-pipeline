@@ -22,11 +22,17 @@ and records. The pipeline itself contains **no hand-written genotype → phenoty
 * `AMRRULES` (`bin/run_amrrules.py`) runs the unmodified engine (`--no-rule-interpretation none`,
   `--annot-opts full`) on all genomes and writes `amrrules_interpreted.tsv`, `amrrules_genome_summary.tsv`,
   the long form `amrrules_markers.tsv` (one row per sample × drug/class × marker with its `basis` and the
-  AMRFinderPlus `Scope` of the call), `amrrules_coverage.tsv` and `card_drugs.tsv`.
+  AMRFinderPlus `Scope` of the call), `amrrules_coverage.tsv` and `card_drugs.tsv`. The engine's own per-genome
+  predictions (`amrrules_genome_summary.tsv`) are copied into the report as table `amrrules_genome_summary`.
 * Species without an AMRrules ruleset (e.g. *S. pneumoniae* in v1.0.1) are run with a single placeholder rule
   whose variation type can never match a call, because the engine only accepts organisms named in a rule. The
   engine then only maps calls to CARD drugs and lists every call as `no rule`. `amrrules_coverage.tsv` says
   which ruleset each species used (`none` = mapping only).
+* Multidrug flag: for species with a ruleset, a call whose every matched rule says clinical category `S` does not
+  count towards `multidrug_3plus` in `amrfinder_genome_summary.tsv` (docs/CONTRACT.md). AMRrules gives one rule per
+  drug, so this needs the call to be susceptible for every drug it has a rule for; a call an expert rule makes I or R
+  for any drug still counts. The call itself stays in the hit, presence and class tables, and `classes`/`n_classes`
+  still list its classes. For species without a ruleset nothing is dropped, so the flag keeps its old meaning there.
 * Intrinsic calls: for species with a ruleset, an AMRFinderPlus call is `scope = intrinsic` (filtered from
   presence tables and prevalence figures) when every AMRrules rule it matches says gene context `core` and
   phenotype `wildtype`. `assets/intrinsic_genes.tsv` is used only for species without a ruleset and for RGI.

@@ -32,6 +32,7 @@ CLASS_ORDER = ["aminoglycoside", "beta-lactam", "carbapenem", "cephalosporin", "
 MDR_GROUPS = {"macrolide": "MLS", "lincosamide": "MLS", "streptogramin": "MLS",
               "beta-lactam": "beta-lactam", "carbapenem": "beta-lactam", "cephalosporin": "beta-lactam"}
 MDR_EXCLUDE = {"efflux-multidrug"}  # a single multidrug efflux pump does not make a genome multidrug-resistant
+# Calls that an AMRrules rule calls susceptible are excluded from the count as well (write_hit_outputs)
 MISSING = {"", "na", "nan", "none", "null", "n/a"}  # "-" is a real strand value; tools do not use it for NA
 
 
@@ -282,18 +283,25 @@ def write_hit_outputs(hits, samples, prefix, outdir):
     """Write <prefix>_hits.tsv, _presence.tsv, _class_presence.tsv and _genome_summary.tsv.
 
     hits: list of dicts with HITS_COLS; samples: ordered list of every genome (rows of every matrix).
+    A hit may carry the extra key `no_resistance` (set by collate_amrfinder.py when every AMRrules rule the call
+    matched says clinical category S): it is written and counted like any other hit, but its drug classes do not
+    count towards multidrug_3plus, which is therefore a count of classes the genome is predicted resistant to
+    wherever AMRrules has a ruleset (docs/MARKERS.md). Keys outside HITS_COLS are not written.
     Returns (n_pass_hits, n_genomes_with_pass_hits).
     """
     write_tsv(os.path.join(outdir, f"{prefix}_hits.tsv"), HITS_COLS, hits)
     passing = [h for h in hits if h["passes_filter"] in (True, "true")]
-    genes, by_sample = set(), {s: {"genes": set(), "classes": set(), "n": 0} for s in samples}
+    genes, by_sample = set(), {s: {"genes": set(), "classes": set(), "mdr_classes": set(), "n": 0} for s in samples}
     for h in passing:
         if h["sample"] not in by_sample:
             continue
         b = by_sample[h["sample"]]
         b["n"] += 1
         b["genes"].add(h["gene"])
-        b["classes"].update(c for c in h["drug_class"].split(";") if c)
+        cl = [c for c in h["drug_class"].split(";") if c]
+        b["classes"].update(cl)
+        if not h.get("no_resistance"):
+            b["mdr_classes"].update(cl)
         genes.add(h["gene"])
     gcols = sorted(genes, key=lambda g: (g.lower(), g))
     write_tsv(os.path.join(outdir, f"{prefix}_presence.tsv"), ["sample"] + gcols,
@@ -306,7 +314,7 @@ def write_hit_outputs(hits, samples, prefix, outdir):
         cl = class_sort(b["classes"])
         summ.append({"sample": s, "n_hits": b["n"], "n_genes": len(b["genes"]), "n_classes": len(cl),
                      "classes": ";".join(cl), "genes": ";".join(sorted(b["genes"], key=str.lower)),
-                     "multidrug_3plus": mdr_count(cl) >= 3})
+                     "multidrug_3plus": mdr_count(class_sort(b["mdr_classes"])) >= 3})
     write_tsv(os.path.join(outdir, f"{prefix}_genome_summary.tsv"), SUMMARY_COLS, summ)
     return len(passing), sum(1 for s in samples if by_sample[s]["n"])
 
