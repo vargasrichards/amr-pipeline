@@ -3,10 +3,11 @@
 //   GENOMAD_DB  `genomad download-database` (only when params.genomad_db is null; ~1.4 GB)
 //   GENOMAD     batched (params.annot_batch_size genomes/task):
 //               `genomad end-to-end --cleanup --splits ${params.genomad_splits} ${params.genomad_mode}`.
-//               Keeps only per_genome/<sample>/<sample>_summary/ (.fna/.faa gzipped) plus
-//               <sample>_contigs.tsv (contig, length, description: FASTA headers for replicon labels and
-//               contig lengths). A failing genome is written to genomad_status.tsv (ok | failed) and never
-//               fails the batch.
+//               Keeps only <sample>/<sample>_summary/ (.fna/.faa gzipped) plus <sample>_contigs.tsv (contig,
+//               length, description: FASTA headers for replicon labels and contig lengths), packed into ONE
+//               batch archive genomad_<species_key>_b<NNNNN>.tar (published in raw/ with params.publish_raw;
+//               read in place by the collation scripts, bin/amrlib.py). A failing genome is written to
+//               genomad_status.tsv (ok | failed) and never fails the batch.
 // Per-genome element tables are built by bin/collate_genomad.py (modules/collate.nf).
 // ---------------------------------------------------------------------------------------------
 
@@ -35,18 +36,19 @@ process GENOMAD {
     tag "${meta.species ?: 'all'} batch ${meta.batch}"
     label 'process_medium'
     publishDir "${params.outdir}/genomad", mode: params.publish_mode,
-        saveAs: { fn -> fn.startsWith('per_genome/') ? fn : null }
+        saveAs: { fn -> fn.endsWith('.tar') && params.publish_raw ? "raw/${fn}" : null }
 
     input:
     tuple val(meta), path(genomes, stageAs: 'genomes/*')
     path db
 
     output:
-    path 'per_genome/*',        emit: results, optional: true
+    path 'genomad_*.tar',       emit: results
     path 'genomad_status.tsv',  emit: status
     path 'genomad_version.txt', emit: version
 
     script:
+    def arc = "genomad_${meta.skey ?: 'all'}_b${String.format('%05d', meta.batch as Integer)}.tar"
     """
     { echo "genomad \$(genomad --version 2>/dev/null | tail -1)"; echo "database \$(cat ${db}/version.txt 2>/dev/null)"; echo "options end-to-end --cleanup --splits ${params.genomad_splits} ${params.genomad_mode}"; } > genomad_version.txt
     printf 'sample\\tstatus\\tmessage\\n' > genomad_status.tsv
@@ -73,9 +75,13 @@ process GENOMAD {
         fi
         rm -rf "\$s.fna" "out_\$s" "\$s.log"
     done
+    # one archive per batch instead of one folder of files per genome (members <sample>/<sample>_summary/...)
+    shopt -s nullglob; set -- per_genome/*; shopt -u nullglob
+    if [ \$# -gt 0 ]; then tar -cf ${arc} -C per_genome "\${@#per_genome/}" && rm -rf per_genome; else head -c 10240 /dev/zero > ${arc}; fi
     """
 
     stub:
+    def arc = "genomad_${meta.skey ?: 'all'}_b${String.format('%05d', meta.batch as Integer)}.tar"
     """
     printf 'genomad stub\\n' > genomad_version.txt
     printf 'sample\\tstatus\\tmessage\\n' > genomad_status.tsv
@@ -87,5 +93,8 @@ process GENOMAD {
         printf 'contig\\tlength\\tdescription\\n' > "\$sd/\${s}_contigs.tsv"
         printf '%s\\tok\\t\\n' "\$s" >> genomad_status.tsv
     done
+    # one archive per batch instead of one folder of files per genome (members <sample>/<sample>_summary/...)
+    shopt -s nullglob; set -- per_genome/*; shopt -u nullglob
+    if [ \$# -gt 0 ]; then tar -cf ${arc} -C per_genome "\${@#per_genome/}" && rm -rf per_genome; else head -c 10240 /dev/zero > ${arc}; fi
     """
 }

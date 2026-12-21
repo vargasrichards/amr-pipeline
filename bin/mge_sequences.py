@@ -3,7 +3,8 @@
 mge_sequences.py - geNomad element sequences of every genome, one FASTA per clustering group (stdlib only).
 
 Inputs
-  --per-genome DIR    GENOMAD per-genome directories: DIR/<sample>/<sample>_summary/<sample>_{plasmid,virus}.fna(.gz)
+  --per-genome DIR    GENOMAD per-genome directories DIR/<sample>/<sample>_summary/<sample>_{plasmid,virus}.fna(.gz),
+                      or the GENOMAD batch archives (DIR/*.tar) that hold them (read in place, bin/amrlib.py)
   --elements FILE     genomad/genomad_elements.tsv (CONTRACT): only elements listed there are written
   --min-length INT    shorter elements are not clustered (default 1000 bp)
 Outputs (--outdir)
@@ -18,19 +19,20 @@ Proviruses come from <sample>_virus.fna (geNomad writes the excised provirus seq
 """
 import argparse
 import csv
-import glob
 import gzip
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import amrlib as L  # noqa: E402  (bin/amrlib.py: batch archives)
 
 GROUP = {"plasmid": "plasmid", "virus": "virus", "provirus": "virus"}
 
 
 def read_fasta(path):
     """(header first word, sequence) records of a FASTA file, gzipped or not."""
-    op = gzip.open if path.endswith(".gz") else open
     name, seq = None, []
-    with op(path, "rt") as fh:
+    with L.open_text(path) as fh:
         for line in fh:
             line = line.rstrip("\r\n")
             if line.startswith(">"):
@@ -43,14 +45,27 @@ def read_fasta(path):
         yield name, "".join(seq)
 
 
-def summary_fasta(per_genome, sample, kind):
+def fasta_index(per_genome):
+    """{(sample, kind): readable path} of <sample>/<prefix>_summary/<prefix>_<kind>.fna(.gz), from folders or batch
+    archives; the sample's own prefix and gzipped files are preferred."""
+    idx = {}
+    for rel, path in L.list_tree(per_genome):
+        parts = rel.split("/")
+        if len(parts) != 3 or not parts[1].endswith("_summary"):
+            continue
+        sample, fname = parts[0], parts[2]
+        for kind in ("plasmid", "virus"):
+            for gz, suffix in ((0, f"_{kind}.fna.gz"), (1, f"_{kind}.fna")):
+                if fname.endswith(suffix):
+                    rank = (fname != f"{sample}{suffix}", gz, rel)
+                    if (sample, kind) not in idx or rank < idx[(sample, kind)][0]:
+                        idx[(sample, kind)] = (rank, path)
+    return {k: v[1] for k, v in idx.items()}
+
+
+def summary_fasta(per_genome, sample, kind, index=None):
     """Path of <sample>_<kind>.fna(.gz) in the sample's summary directory, or None."""
-    for pat in (f"{sample}/{sample}_summary/{sample}_{kind}.fna.gz", f"{sample}/{sample}_summary/{sample}_{kind}.fna",
-                f"{sample}/*_summary/*_{kind}.fna.gz", f"{sample}/*_summary/*_{kind}.fna"):
-        hit = sorted(glob.glob(os.path.join(per_genome, pat)))
-        if hit:
-            return hit[0]
-    return None
+    return (index if index is not None else fasta_index(per_genome)).get((sample, kind))
 
 
 def main(argv=None):
@@ -71,12 +86,13 @@ def main(argv=None):
     os.makedirs(a.outdir, exist_ok=True)
     out = {g: open(os.path.join(a.outdir, f"{g}.fna"), "w") for g in ("plasmid", "virus")}
     n, short, missing_files, seen = 0, 0, 0, set()
+    index = fasta_index(a.per_genome)
     with open(os.path.join(a.outdir, "mge_ids.tsv"), "w", newline="") as idf:
         w = csv.writer(idf, delimiter="\t", lineterminator="\n")
         w.writerow(["seq_id", "sample", "element_id", "element_class", "group", "length"])
         for s in samples:
             for kind in ("plasmid", "virus"):
-                path = summary_fasta(a.per_genome, s, kind)
+                path = summary_fasta(a.per_genome, s, kind, index)
                 if path is None:
                     missing_files += 1
                     continue

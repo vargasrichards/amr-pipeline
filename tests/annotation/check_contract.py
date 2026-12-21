@@ -23,10 +23,12 @@ CLASSES = ["aminoglycoside", "beta-lactam", "carbapenem", "cephalosporin", "coli
            "glycopeptide", "lincosamide", "macrolide", "mupirocin", "nitrofuran", "oxazolidinone", "phenicol",
            "pleuromutilin", "quinolone", "rifamycin", "streptogramin", "streptothricin", "sulfonamide", "tetracycline",
            "trimethoprim", "efflux-multidrug", "other"]
-ACCESSION = re.compile(r"^GC[AF]_\d{9}\.\d+$")
+# NCBI assembly accessions, or BioSample accessions (AllTheBacteria assemblies are named by their BioSample)
+ACCESSION = re.compile(r"^(GC[AF]_\d{9}\.\d+|SAM(N|EA|D)\d+)$")
 BAD_CELLS = {"na", "none", "nan", "null"}
 # (column, value) where the word is a documented level, not a missing value
-ENUM_WORDS = {("checkm_source", "none"), ("evidence_grade", "none"), ("ruleset", "none")}
+ENUM_WORDS = {("checkm_source", "none"), ("evidence_grade", "none"), ("ruleset", "none"),
+              ("sample_project_source", "none")}
 AMR_METHODS = re.compile(r"^(ALLELE|EXACT|BLAST|PARTIAL|PARTIAL_CONTIG_END|POINT|POINT_DISRUPT|INTERNAL_STOP)[XPN]?$|^HMM$")
 
 
@@ -67,7 +69,7 @@ def chk(kind, *args, optional=False):
             if args and args[0] is not None and any(x not in args[0] for x in items):
                 return f"list item outside {sorted(args[0])[:6]}..."
         if kind == "accession" and not ACCESSION.match(v):
-            return "not a GCA_/GCF_ accession"
+            return "not a GCA_/GCF_ (or BioSample) accession"
         if kind == "regex" and not re.fullmatch(args[0], v):
             return f"does not match {args[0]}"
         if kind == "01" and v not in ("0", "1"):
@@ -139,13 +141,13 @@ SCHEMAS = {
         "phenotype": chk("enum", {"Resistant", "Intermediate", "Susceptible", "Nonsusceptible", "conflict"}),
         "n_records": INT},
     "candidates.tsv": {
-        "accession": ACC, "paired_accession": chk("accession", optional=True), "sources": chk("list", {"ncbi", "bvbrc"}),
+        "accession": ACC, "paired_accession": chk("accession", optional=True), "sources": chk("list", {"ncbi", "bvbrc", "atb"}),
         "organism": OPT, "species": OPT, "taxid": INT_O, "strain": OPT, "biosample": OPT,
         "assembly_level": chk("enum", {"Complete Genome", "Chromosome", "Scaffold", "Contig"}, optional=True),
         "assembly_status": OPT, "release_date": chk("regex", r"\d{4}-\d{2}-\d{2}", optional=True),
         "collection_year": chk("regex", r"\d{4}", optional=True), "n_contigs": INT_O,
         "contig_n50": INT_O, "genome_length": INT_O, "gc_percent": NUM_O, "checkm_completeness": NUM_O,
-        "checkm_contamination": NUM_O, "checkm_source": chk("enum", {"ncbi", "bvbrc"}, optional=True),
+        "checkm_contamination": NUM_O, "checkm_source": chk("enum", {"ncbi", "bvbrc", "atb"}, optional=True),
         "ani_status": chk("enum", {"OK", "Inconclusive", "Failed"}, optional=True), "atypical": BOOL,
         "atypical_reasons": OPT, "is_mag": BOOL, "bvbrc_genome_id": OPT,
         "bvbrc_genome_quality": OPT, "tier": chk("enum", {"high", "medium_high", "low", "excluded", "unassessed"}),

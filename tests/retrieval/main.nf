@@ -25,7 +25,7 @@ workflow {
         def store     = file(params.genome_store ?: "${params.outdir}/genome_store").toAbsolutePath().toString()
         def seed_dirs = (params.seed_genome_dirs ?: '').toString()
         if (params.species || params.taxon) {
-            DISCOVER(params.species ?: params.taxon)
+            DISCOVER(params.species ?: params.taxon, channel.value([]))
             ch_acc  = DISCOVER.out.accessions
             ch_cand = DISCOVER.out.candidates
         } else {

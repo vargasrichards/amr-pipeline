@@ -10,6 +10,7 @@ genome_store: /SAN/<group>/<you>/amr_run/genome_store       # shared, resumable 
 
 # ---- selection (quality tiers, docs/CONTRACT.md)
 min_tier: medium_high            # high | medium_high
+assembly_levels: complete,chromosome   # whole, closed genomes; add scaffold,contig (or all) for drafts
 include_unassessed: false        # true adds assemblies without reported CheckM -> CheckM2 on each
 max_genomes: 200                 # pilot first; 0 = all
 

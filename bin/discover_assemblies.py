@@ -10,13 +10,18 @@ Inputs (network)
                     GET  /genome/accession/<acc,...>/dataset_report  (BV-BRC-only accessions, batches of 50)
   BV-BRC data API   POST /api/genome/  RQL eq(taxon_lineage_ids,<taxid>)  (paged: limit(25000,offset))
   ENA portal API    POST /ena/portal/api/search  result=read_run (only with --resolve-run-studies true)
+  AllTheBacteria    --atb-table atb_genomes.tsv (bin/atb_genomes.py, from `atb query` in ATB_QUERY), with
+                    --sources ...,atb: ATB's uniform short-read assemblies become candidates (accession = BioSample,
+                    assembly level Contig, CheckM2 from ATB).  An isolate that also has an NCBI assembly keeps the
+                    NCBI one (BioSample deduplication).
   The NCBI api-key header (env NCBI_API_KEY) is only ever sent to api.ncbi.nlm.nih.gov.
 
 Outputs (in --outdir, default 'discover'; schemas in docs/CONTRACT.md)
   candidates.tsv          one row per unique assembly (GCA/GCF pair collapsed) with tier, tier_reason, selected
   ncbi_reports.tsv        one row per NCBI dataset_report (flattened; found_via = taxon | accession_lookup)
   bvbrc_genomes.tsv       one row per BV-BRC genome record (including plasmid-only records, which are not used)
-  selected_accessions.txt one accession per line = input of `fetch_genomes.py resolve`
+  selected_accessions.txt one accession per line = input of `fetch_genomes.py resolve` (NCBI assemblies only)
+  selected_atb.tsv        sample, url: selected AllTheBacteria assemblies (input of `atb_genomes.py download`)
   discover_summary.txt    counts per source x tier, source overlap, exclusion / low-tier / non-selection reasons,
                           sample projects (eligible vs selected, effective number of projects)
   run_studies.tsv         BioSample -> sequencing-run study (ENA), only with --resolve-run-studies true
@@ -40,16 +45,23 @@ Offline modes
 
 Tier rules (docs/CONTRACT.md, "Quality tiers"), first match wins:
   excluded     atypical (unless --allow-atypical), MAG/metagenome-derived, NCBI ANI check Failed, species != target
-  high         assembly level Complete Genome/Chromosome, or completeness>=95, contamination<=2, contigs<=200
+  high         assembly level Complete Genome/Chromosome (unless a reported CheckM fails --min-completeness /
+               --max-contamination: then low), or completeness>=95, contamination<=2, contigs<=200
   medium_high  completeness>=90, contamination<=5, contigs<=500, N50>=20000
   unassessed   no reported CheckM
   low          otherwise
+
+Assembly levels (--assembly-levels, default complete,chromosome): only assemblies at these NCBI levels are selected
+  (complete = Complete Genome, chromosome, scaffold, contig; 'all' = no level filter).  The default keeps whole,
+  closed genomes and leaves scaffold- and contig-level drafts out; they are still tiered and listed in candidates.tsv
+  (not-selected reason level_<level>, or level_unknown when no level is reported).
 """
 import argparse, csv, datetime as dt, hashlib, json, os, random, re, sys, time, urllib.error, urllib.parse, urllib.request
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import fetch_genomes as fg  # noqa: E402  (shared HTTP layer, rate limiter, NCBI flattening, BV-BRC POST)
+import atb_genomes as atb  # noqa: E402  (AllTheBacteria records)
 
 # ------------------------------------------------------------------------------------------------ constants
 CAND_COLS = ["accession", "paired_accession", "sources", "organism", "species", "taxid", "strain", "biosample",
@@ -68,6 +80,9 @@ BV_FIELDS = ["assembly_accession", "genome_id", "genome_name", "species", "genom
              "taxon_id", "biosample_accession", "bioproject_accession", "collection_year"]
 TIERS = ["high", "medium_high", "unassessed", "low", "excluded"]
 COMPLETE_LEVELS = {"complete genome", "chromosome"}
+LEVEL_TOKENS = {"complete": "complete genome", "complete_genome": "complete genome", "chromosome": "chromosome",
+                "scaffold": "scaffold", "contig": "contig"}
+DEFAULT_LEVELS = "complete,chromosome"     # whole, closed genomes; drafts only when asked for
 MAG_PACKAGES = ("MIMAG", "MISAG", "MIUVIG")
 MAG_ATTRIBUTES = {"metagenome_source", "metagenome-source", "derived_from_metagenome"}
 # BioProjects that hold re-assemblies of other studies' reads, not samples: never a sample project
@@ -405,6 +420,35 @@ def build_candidate(group, target_species):
     }
 
 
+def atb_candidate(r, target_species=None):
+    """atb_genomes.tsv row -> candidate dict (CAND_COLS + internal _url).  Pure function.
+
+    AllTheBacteria assemblies are named by their BioSample and are short-read drafts (assembly level Contig); their
+    CheckM2, contig count, N50, length and GC come from ATB.  assembly_status stays empty (not an NCBI assembly)."""
+    sp = r.get("species") or atb.gtdb_species(r.get("sylph_species", ""))
+    return {
+        "accession": r["sample"], "paired_accession": "", "sources": "atb",
+        "organism": r.get("sylph_species", "") or sp, "species": normalise_species(sp), "taxid": "", "strain": "",
+        "biosample": r["sample"], "assembly_level": "Contig", "assembly_status": "", "release_date": "",
+        "collection_year": fg.parse_year(r.get("collection_date", "")),
+        "n_contigs": r.get("n_contigs", ""), "contig_n50": r.get("contig_n50", ""),
+        "genome_length": r.get("genome_length", ""), "gc_percent": r.get("gc_percent", ""),
+        "checkm_completeness": fmt_num(fnum(r.get("checkm_completeness"))),
+        "checkm_contamination": fmt_num(fnum(r.get("checkm_contamination"))),
+        "checkm_source": "atb" if fnum(r.get("checkm_completeness")) is not None
+                                  and fnum(r.get("checkm_contamination")) is not None else "",
+        "ani_status": "", "atypical": "false", "atypical_reasons": "", "is_mag": "false",
+        "bvbrc_genome_id": "", "bvbrc_genome_quality": "",
+        "tier": "", "tier_reason": "", "selected": "false", "duplicate_of": "", "bioproject": "",
+        "sample_project": "", "sample_project_source": "", "project_weight": "",
+        "_biosample_projects": [], "_owner": "", "_url": r.get("url", ""), "_atb_hq": r.get("hq_filter", ""),
+    }
+
+
+def is_atb(c):
+    return c.get("sources") == "atb"
+
+
 # ------------------------------------------------------------------------------------------------ tiers
 def assign_tier(c, target_species=None, thr=None):
     """Quality tier from reported metrics -> (tier, [rule labels]).  Pure function; CONTRACT 'Quality tiers'.
@@ -428,7 +472,11 @@ def assign_tier(c, target_species=None, thr=None):
     ctg, n50 = fnum(c.get("n_contigs")), fnum(c.get("contig_n50"))
     has_ck = comp is not None and cont is not None
     if str(c.get("assembly_level", "")).strip().lower() in COMPLETE_LEVELS:
-        return "high", ["complete_level"]
+        # a closed genome is high quality unless its own reported CheckM says it is incomplete or contaminated
+        bad = ([] if not has_ck else
+               (["completeness"] if comp < t["min_completeness"] else []) +
+               (["contamination"] if cont > t["max_contamination"] else []))
+        return ("low", ["complete_level"] + bad) if bad else ("high", ["complete_level"])
     if has_ck and comp >= t["high_min_completeness"] and cont <= t["high_max_contamination"] \
             and ctg is not None and ctg <= t["high_max_contigs"]:
         return "high", ["checkm_high"]
@@ -459,25 +507,29 @@ LEVEL_RANK = {"complete genome": 0, "chromosome": 1, "scaffold": 2, "contig": 3}
 def representative_key(c):
     """Sort key (lower = better) for choosing one assembly per BioSample.
 
-    Order: best tier > current at NCBI > RefSeq (GCF) > assembly level (complete first) > CheckM quality
+    Order: best tier > current at NCBI (an AllTheBacteria re-assembly counts as current) > NCBI over ATB > RefSeq (GCF)
+    > assembly level (complete first) > CheckM quality
     (completeness - 5 x contamination; missing = worst) > larger contig N50 > fewer contigs > accession (stable).
     """
     tier = TIERS.index(c.get("tier")) if c.get("tier") in TIERS else len(TIERS)
     comp, cont = fnum(c.get("checkm_completeness")), fnum(c.get("checkm_contamination"))
     quality = comp - 5 * cont if comp is not None and cont is not None else float("-inf")
-    return (tier, c.get("assembly_status") != "current", not c.get("accession", "").startswith("GCF_"),
+    return (tier, c.get("assembly_status") != "current" and not is_atb(c), is_atb(c),
+            not c.get("accession", "").startswith("GCF_"),
             LEVEL_RANK.get((c.get("assembly_level") or "").lower(), 9), -quality,
             -(fnum(c.get("contig_n50")) or 0), fnum(c.get("n_contigs")) or float("inf"), c.get("accession", ""))
 
 
-def deduplicate_biosamples(cands):
+def deduplicate_biosamples(cands, levels=None):
     """Keep one assembly per BioSample (in place).
 
     Different assemblies of one isolate (e.g. a submitter's assembly and NCBI Pathogen Detection's re-assembly of the
     same reads) share a BioSample but not a GCA/GCF pair, so pair collapsing alone does not remove them.  Every
     candidate except the representative (representative_key) gets duplicate_of = <representative accession> and the
     tier_reason label 'duplicate_biosample'; select_candidates() never selects them.  Candidates without a BioSample
-    are left alone.  Returns (n_biosamples_with_duplicates, n_assemblies_marked).
+    are left alone.  With `levels` (parse_levels()), an assembly at an allowed level always wins over one at a
+    level that would not be selected, so an isolate is never lost to a draft that the level filter then drops.
+    Returns (n_biosamples_with_duplicates, n_assemblies_marked).
     """
     groups = defaultdict(list)
     for c in cands:
@@ -489,7 +541,7 @@ def deduplicate_biosamples(cands):
         if len(members) < 2:
             continue
         n_groups += 1
-        members.sort(key=representative_key)
+        members.sort(key=lambda c: (not level_ok(c, levels),) + representative_key(c))
         keep = members[0]["accession"]
         for c in members[1:]:
             c["duplicate_of"] = keep
@@ -531,13 +583,38 @@ def allocate(counts, total):
     return alloc
 
 
-def is_eligible(c, ok_tiers, include_suppressed=False):
+def parse_levels(spec):
+    """--assembly-levels -> set of lower-case NCBI assembly levels, or None (= every level, no filter)."""
+    toks = [t.strip().lower().replace(" ", "_") for t in str(spec or "").split(",") if t.strip()]
+    if not toks or "all" in toks:
+        return None
+    bad = [t for t in toks if t not in LEVEL_TOKENS]
+    if bad:
+        raise ValueError(f"assembly levels must be from {sorted(set(LEVEL_TOKENS) - {'complete_genome'})} or all, "
+                         f"not {bad}")
+    return {LEVEL_TOKENS[t] for t in toks}
+
+
+def level_ok(c, levels):
+    """True when the candidate's assembly level is allowed (levels None = no filter)."""
+    return levels is None or (c.get("assembly_level") or "").strip().lower() in levels
+
+
+def level_reason(c):
+    """Non-selection label for a level outside --assembly-levels."""
+    lv = (c.get("assembly_level") or "").strip().lower()
+    return "level_" + (lv.replace(" ", "_") if lv else "unknown")
+
+
+def is_eligible(c, ok_tiers, include_suppressed=False, levels=None):
     """Reason the candidate cannot be selected ('' = eligible); same order as the non-selection counts."""
     if c.get("duplicate_of"):
         return "duplicate_biosample"
+    if not level_ok(c, levels):
+        return level_reason(c)
     if c["tier"] not in ok_tiers:
         return "tier_" + c["tier"]
-    if c.get("assembly_status") != "current" and not include_suppressed:
+    if c.get("assembly_status") != "current" and not include_suppressed and not is_atb(c):
         return "not_live_at_ncbi"
     return ""
 
@@ -620,11 +697,12 @@ def pick_oldest(pool, n):
 
 
 def select_candidates(cands, min_tier="medium_high", include_unassessed=True, max_genomes=0, seed=42,
-                      include_suppressed=False, project_max=0, project_balance=False, oldest_frac=0.0):
+                      include_suppressed=False, project_max=0, project_balance=False, oldest_frac=0.0,
+                      assembly_levels=None):
     """Set c['selected'] (and project_weight) in place; returns Counter of non-selection reasons.
 
-    Eligible = tier in eligible_tiers(), not a BioSample duplicate, and assembly_status == 'current' (unless
-    include_suppressed).  Then, in this order:
+    Eligible = tier in eligible_tiers(), not a BioSample duplicate, assembly level in assembly_levels (a set from
+    parse_levels(); None = any level) and assembly_status == 'current' (unless include_suppressed).  Then, in this order:
       oldest_frac > 0      the oldest oldest_frac of the quota (by collection year) is reserved first and is
                            exempt from both caps, so the early isolates that carry the historical signal of a
                            lineage survive a sample dominated by recent outbreak sequencing.
@@ -639,7 +717,7 @@ def select_candidates(cands, min_tier="medium_high", include_unassessed=True, ma
     pool = []
     for c in cands:
         c["selected"], c["project_weight"] = "false", ""
-        r = is_eligible(c, ok_tiers, include_suppressed)
+        r = is_eligible(c, ok_tiers, include_suppressed, assembly_levels)
         c["_eligible"] = not r                          # internal (summary); not written
         if r:
             why[r] += 1
@@ -818,34 +896,44 @@ def effective_n(counter):
     return 1.0 / sum((v / t) ** 2 for v in counter.values()) if t else 0.0
 
 
-def finalise(groups, target_species, thr, sel_args, assembly_only=ASSEMBLY_ONLY_PROJECTS, run_study_lookup=None):
+def finalise(groups, target_species, thr, sel_args, assembly_only=ASSEMBLY_ONLY_PROJECTS, run_study_lookup=None,
+             atb_rows=()):
     """Groups -> sorted list of complete candidate rows (+ non-selection reason counts, run studies used).
 
     run_study_lookup: callable(list of BioSamples) -> {biosample: [studies]}, called once for the eligible
     assemblies that have no project (needs_run_study); None = no lookup.
+    atb_rows: atb_genomes.tsv rows (AllTheBacteria), tiered with the same rules.
     """
     cands = []
+    built = []
     for g in groups:
         if not g["ncbi"] and not any(usable_bvbrc(r) for r in g["bvbrc"]):
             continue                                   # BV-BRC plasmid-only record without an assembly
         c = build_candidate(g, target_species)
-        if not c["accession"]:
-            continue
+        if c["accession"]:
+            built.append(c)
+    known = {c["accession"] for c in built}
+    built += [atb_candidate(r, target_species) for r in atb_rows if r.get("sample") and r["sample"] not in known]
+    for c in built:
         tier, reasons = assign_tier(c, target_species, thr)
-        if c["assembly_status"] and c["assembly_status"] != "current":
+        if is_atb(c):
+            if c["_atb_hq"] and c["_atb_hq"].upper() != "PASS":
+                reasons = reasons + ["atb_not_hq"]
+        elif c["assembly_status"] and c["assembly_status"] != "current":
             reasons = reasons + ["ncbi_" + c["assembly_status"]]
         elif not c["assembly_status"]:
             reasons = reasons + ["not_at_ncbi"]
         c.update(tier=tier, tier_reason=";".join(reasons))
         cands.append(c)
     cands.sort(key=lambda c: c["accession"])
-    n_groups, n_marked = deduplicate_biosamples(cands)
+    n_groups, n_marked = deduplicate_biosamples(cands, sel_args.get("assembly_levels"))
     print(f"[discover] BioSample deduplication: {n_groups} BioSamples with >1 assembly; {n_marked} assemblies marked "
           f"as duplicates", file=sys.stderr, flush=True)
     run_studies = {}
     if run_study_lookup is not None:
         ok = eligible_tiers(sel_args.get("min_tier", "medium_high"), sel_args.get("include_unassessed", True))
-        todo = [c["biosample"] for c in cands if not is_eligible(c, ok, sel_args.get("include_suppressed", False))
+        todo = [c["biosample"] for c in cands if not is_eligible(c, ok, sel_args.get("include_suppressed", False),
+                                                                 sel_args.get("assembly_levels"))
                 and needs_run_study(c, assembly_only)]
         print(f"[discover] looking up sequencing-run studies of {len(todo)} eligible BioSamples without a project",
               file=sys.stderr, flush=True)
@@ -896,9 +984,10 @@ def summary_lines(meta, ncbi_rows, bv_rows, cands, why):
           f"unique_assemblies\t{len(cands)}", "", "source overlap (unique assemblies):"]
     for s, n in sorted(Counter(c["sources"] or "(lookup only)" for c in cands).items()):
         L.append(f"  {s}\t{n}")
-    L += ["", "tier x source\t" + "\t".join(["ncbi", "bvbrc", "ncbi;bvbrc", "total"])]
+    L += ["", "tier x source\t" + "\t".join(["ncbi", "bvbrc", "ncbi;bvbrc", "atb", "total"])]
     for t in TIERS:
-        row = [sum(1 for c in cands if c["tier"] == t and c["sources"] == s) for s in ("ncbi", "bvbrc", "ncbi;bvbrc")]
+        row = [sum(1 for c in cands if c["tier"] == t and c["sources"] == s)
+               for s in ("ncbi", "bvbrc", "ncbi;bvbrc", "atb")]
         L.append(f"  {t}\t" + "\t".join(map(str, row + [sum(1 for c in cands if c['tier'] == t)])))
     for title, tier in (("exclusion reasons", "excluded"), ("low-tier reasons", "low")):
         L += ["", f"{title} (an assembly can have several):"]
@@ -915,6 +1004,9 @@ def summary_lines(meta, ncbi_rows, bv_rows, cands, why):
         L.append(f"  {t}\t{n}")
     L += ["not selected:"] + [f"  {k}\t{v}" for k, v in why.most_common()]
     L += project_summary_lines(cands)
+    L += ["", "assembly level (unique assemblies; selected):"] + \
+         [f"  {k or '(unknown)'}\t{v}\t{sum(1 for c in cands if c['assembly_level'] == k and c['selected'] == 'true')}"
+          for k, v in Counter(c["assembly_level"] for c in cands).most_common()]
     L += ["", "assembly status (unique assemblies):"] + \
          [f"  {k or '(not at NCBI)'}\t{v}" for k, v in Counter(c["assembly_status"] for c in cands).most_common()]
     return L
@@ -960,7 +1052,15 @@ def stub_records():
             n("GCA_900000003.1", "", "Contig", 300, 25000, "93", "3"),
             n("GCA_900000004.1", "", "Contig", 900, 4000, "80", "9"),
             n("GCA_900000005.1", "", "Contig", 60, 60000, "99", "0.5", atyp="true"),
-            n("GCA_900000006.1", "", "Contig", 60, 60000, "", "")]
+            n("GCA_900000006.1", "", "Contig", 60, 60000, "", ""),
+            # closed genomes (selected under the default --assembly-levels complete,chromosome) and drafts that the
+            # level filter leaves out: a high-CheckM scaffold, and a 'complete' genome whose CheckM fails
+            n("GCA_900000008.1", "GCF_900000008.1", "Complete Genome", 2, 2080000, "99.8", "0.3"),
+            n("GCF_900000008.1", "GCA_900000008.1", "Complete Genome", 2, 2080000, "99.8", "0.3"),
+            n("GCA_900000009.1", "", "Chromosome", 1, 2110000, "", ""),
+            n("GCA_900000010.1", "", "Complete Genome", 1, 2050000, "99.1", "0.6"),
+            n("GCA_900000011.1", "", "Scaffold", 12, 400000, "99.6", "0.2"),
+            n("GCA_900000012.1", "", "Complete Genome", 3, 2300000, "97", "8.5")]
     bv = [dict(assembly_accession="GCA_900000007.1", genome_id="1313.9", genome_name="Streptococcus pneumoniae S7",
                species="Streptococcus pneumoniae", genome_quality="Good", genome_status="WGS", contigs="50",
                contig_n50="80000", genome_length="2050000", gc_content="39.6", checkm_completeness="99",
@@ -988,10 +1088,13 @@ def parse_args(argv=None):
     tgt.add_argument("--species", help="species name, e.g. 'Streptococcus pneumoniae'")
     tgt.add_argument("--taxon", help="NCBI taxid (or name) of any rank; the species rule applies only at species rank")
     p.add_argument("--outdir", default="discover")
-    p.add_argument("--sources", default="ncbi,bvbrc", help="comma list of ncbi, bvbrc")
+    p.add_argument("--sources", default="ncbi,bvbrc", help="comma list of ncbi, bvbrc, atb")
+    p.add_argument("--atb-table", help="atb_genomes.tsv (bin/atb_genomes.py) for --sources ...,atb")
     p.add_argument("--min-tier", default="medium_high", choices=["high", "medium_high"])
     p.add_argument("--include-unassessed", default="true", help="true/false: also select assemblies without CheckM")
     p.add_argument("--include-suppressed", action="store_true", help="also select assemblies not current at NCBI")
+    p.add_argument("--assembly-levels", default=DEFAULT_LEVELS,
+                   help="comma list of complete, chromosome, scaffold, contig, or all (default: %(default)s)")
     p.add_argument("--allow-atypical", action="store_true")
     p.add_argument("--max-genomes", type=int, default=0, help="0 = no cap; else seeded tier-stratified sample")
     p.add_argument("--seed", type=int, default=42)
@@ -1035,8 +1138,14 @@ def main(argv=None):
     if a.project_max < 0:
         sys.exit("--project-max must be >= 0")
     sources = {s.strip() for s in a.sources.split(",") if s.strip()}
-    if not sources or sources - {"ncbi", "bvbrc"}:
-        sys.exit(f"--sources must be a comma list of ncbi,bvbrc (got {a.sources!r})")
+    if not sources or sources - {"ncbi", "bvbrc", "atb"}:
+        sys.exit(f"--sources must be a comma list of ncbi,bvbrc,atb (got {a.sources!r})")
+    if "atb" in sources and not a.atb_table and not a.stub:
+        sys.exit("--sources atb needs --atb-table (atb_genomes.tsv from bin/atb_genomes.py)")
+    atb_rows = []
+    if "atb" in sources:
+        atb_rows = (atb.normalise_rows(atb.stub_rows(a.species or "Streptococcus pneumoniae"))
+                    if a.stub and not a.atb_table else atb.read_tsv(a.atb_table))
     os.makedirs(a.outdir, exist_ok=True)
 
     if a.stub:
@@ -1061,9 +1170,13 @@ def main(argv=None):
 
     thr = {k: getattr(a, k) for k in DEFAULT_THRESHOLDS if k != "allow_atypical"}
     thr["allow_atypical"] = a.allow_atypical
+    try:
+        levels = parse_levels(a.assembly_levels)
+    except ValueError as e:
+        sys.exit(f"--assembly-levels: {e}")
     sel = dict(min_tier=a.min_tier, include_unassessed=truthy(a.include_unassessed), max_genomes=a.max_genomes,
                seed=a.seed, include_suppressed=a.include_suppressed, project_max=a.project_max,
-               project_balance=truthy(a.project_balance), oldest_frac=a.oldest_frac)
+               project_balance=truthy(a.project_balance), oldest_frac=a.oldest_frac, assembly_levels=levels)
     assembly_only = [x.strip() for x in a.assembly_only_projects.split(",") if x.strip()]
     lookup = None
     if a.run_studies_table:
@@ -1071,8 +1184,10 @@ def main(argv=None):
         lookup = lambda bss: {b: cached[b] for b in bss if b in cached}
     elif truthy(a.resolve_run_studies):
         lookup = (lambda bss: {b: STUB_RUN_STUDIES[b] for b in bss if b in STUB_RUN_STUDIES}) if a.stub else fetch_run_studies
+    if a.stub and "ncbi" not in sources:
+        ncbi_rows, bv_rows = [], []
     cands, why, run_studies = finalise(group_assemblies(ncbi_rows, bv_rows), target_species, thr, sel,
-                                       assembly_only, lookup)
+                                       assembly_only, lookup, atb_rows)
 
     write_tsv(os.path.join(a.outdir, "candidates.tsv"), CAND_COLS, cands)
     write_tsv(os.path.join(a.outdir, "ncbi_reports.tsv"), NCBI_REPORT_COLS, sorted(ncbi_rows, key=lambda r: r["accession"]))
@@ -1083,12 +1198,16 @@ def main(argv=None):
                   [{"biosample": b, "study_accessions": ";".join(v)} for b, v in sorted(run_studies.items())])
     chosen = [c["accession"] for c in cands if c["selected"] == "true"]
     with open(os.path.join(a.outdir, "selected_accessions.txt"), "w") as fh:
-        fh.write("".join(x + "\n" for x in chosen))
+        fh.write("".join(c["accession"] + "\n" for c in cands if c["selected"] == "true" and not is_atb(c)))
+    if "atb" in sources:
+        write_tsv(os.path.join(a.outdir, "selected_atb.tsv"), ["sample", "url"],
+                  [{"sample": c["accession"], "url": c["_url"]} for c in cands if c["selected"] == "true" and is_atb(c)])
     runtime = time.time() - t0
     meta = {"target": name, "taxid": taxid, "rank": rank, "species_rule": target_species or "(off: not species rank)",
             "mode": "stub" if a.stub else ("from_tables" if a.from_tables else "live"),
             "sources": ",".join(sorted(sources)), "min_tier": a.min_tier, "include_unassessed": tf(sel["include_unassessed"]),
             "include_suppressed": tf(a.include_suppressed), "allow_atypical": tf(a.allow_atypical),
+            "assembly_levels": ",".join(sorted(levels)) if levels else "all",
             "max_genomes": a.max_genomes, "seed": a.seed, "project_max": a.project_max,
             "project_balance": tf(sel["project_balance"]), "resolve_run_studies": tf(lookup is not None),
             "assembly_only_projects": ",".join(assembly_only), "runtime_s": f"{runtime:.1f}"}
@@ -1101,7 +1220,8 @@ def main(argv=None):
         json.dump(prov, fh, indent=2, default=str)
     print("\n".join(lines))
     if not chosen and not a.allow_empty:
-        sys.exit("[discover] no assembly selected - relax --min-tier / --include-unassessed or check the species name")
+        sys.exit("[discover] no assembly selected - relax --assembly-levels / --min-tier / --include-unassessed "
+                 "or check the species name")
 
 
 if __name__ == "__main__":

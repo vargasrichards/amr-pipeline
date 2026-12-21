@@ -94,7 +94,12 @@ class Tiers(unittest.TestCase):
         self.assertEqual(self.tier(), ("high", ["checkm_high"]))
         self.assertEqual(self.tier(assembly_level="Complete Genome", checkm_completeness="", checkm_contamination=""),
                          ("high", ["complete_level"]))
-        self.assertEqual(self.tier(assembly_level="Chromosome", checkm_completeness="50")[0], "high")
+        self.assertEqual(self.tier(assembly_level="Chromosome", checkm_completeness="94")[0], "high")
+        # a closed genome whose own CheckM fails the medium thresholds is not high quality
+        self.assertEqual(self.tier(assembly_level="Chromosome", checkm_completeness="50"),
+                         ("low", ["complete_level", "completeness"]))
+        self.assertEqual(self.tier(assembly_level="Complete Genome", checkm_contamination="8.5"),
+                         ("low", ["complete_level", "contamination"]))
         # boundaries are inclusive
         self.assertEqual(self.tier(checkm_completeness="95", checkm_contamination="2", n_contigs="200")[0], "high")
 
@@ -289,9 +294,17 @@ class StubEndToEnd(unittest.TestCase):
             self.assertEqual(tiers["GCA_900000004.1"], "low")
             self.assertEqual(tiers["GCA_900000005.1"], "excluded")
             self.assertEqual(tiers["GCA_900000006.1"], "unassessed")
+            self.assertEqual(tiers["GCA_900000012.1"], "low")              # complete, but CheckM contamination 8.5
             with open(os.path.join(d, "selected_accessions.txt")) as fh:
                 sel = fh.read().split()
-            self.assertEqual(len(sel), 5)
+            # default --assembly-levels complete,chromosome: only closed genomes are selected
+            self.assertEqual(sorted(sel), ["GCA_900000009.1", "GCA_900000010.1", "GCF_900000002.1", "GCF_900000008.1"])
+            level = {r["accession"]: r["assembly_level"] for r in rows}
+            self.assertTrue(all(level[a] in ("Complete Genome", "Chromosome") for a in sel))
+            with open(os.path.join(d, "discover_summary.txt")) as fh:
+                summ = fh.read()
+            self.assertIn("level_contig", summ)
+            self.assertIn("level_scaffold", summ)
             for r in rows:                                   # contract: no NA/None, booleans true/false
                 for k in ("atypical", "is_mag", "selected"):
                     self.assertIn(r[k], ("true", "false"))
@@ -448,7 +461,8 @@ class TestSampleProjects(unittest.TestCase):
     def test_stub_run_with_project_options(self):
         import tempfile, csv
         with tempfile.TemporaryDirectory() as d:
-            da.main(["--stub", "--outdir", d, "--project-max", "1", "--resolve-run-studies", "true"])
+            da.main(["--stub", "--outdir", d, "--project-max", "1", "--resolve-run-studies", "true",
+                     "--assembly-levels", "all"])
             with open(os.path.join(d, "candidates.tsv")) as fh:
                 rows = {r["accession"]: r for r in csv.DictReader(fh, delimiter="\t")}
             self.assertEqual(list(next(iter(rows.values())).keys()), da.CAND_COLS)
@@ -463,3 +477,44 @@ class TestSampleProjects(unittest.TestCase):
                 self.assertEqual(fh.read().split(), ["biosample", "study_accessions", "SAMEA900000003", "PRJEB900003"])
             with open(os.path.join(d, "discover_summary.txt")) as fh:
                 self.assertIn("effective_projects", fh.read())
+
+
+class AssemblyLevels(unittest.TestCase):
+    def test_parse_levels(self):
+        self.assertEqual(da.parse_levels("complete,chromosome"), {"complete genome", "chromosome"})
+        self.assertEqual(da.parse_levels(" Complete_Genome , contig"), {"complete genome", "contig"})
+        self.assertIsNone(da.parse_levels("all"))
+        self.assertIsNone(da.parse_levels(""))
+        with self.assertRaises(ValueError):
+            da.parse_levels("complete,draft")
+
+    def pool(self):
+        out = []
+        for i, lv in enumerate(["Complete Genome", "Chromosome", "Scaffold", "Contig", ""]):
+            out.append(dict(accession=f"GCA_{i:09d}.1", tier="high", assembly_status="current", assembly_level=lv,
+                            selected=""))
+        return out
+
+    def test_default_keeps_closed_genomes_only(self):
+        c = self.pool()
+        why = da.select_candidates(c, assembly_levels=da.parse_levels(da.DEFAULT_LEVELS))
+        self.assertEqual([x["assembly_level"] for x in c if x["selected"] == "true"], ["Complete Genome", "Chromosome"])
+        self.assertEqual(why, {"level_scaffold": 1, "level_contig": 1, "level_unknown": 1})
+
+    def test_all_levels_is_the_old_behaviour(self):
+        a, b = self.pool(), self.pool()
+        da.select_candidates(a, assembly_levels=None)
+        da.select_candidates(b)
+        self.assertEqual([x["selected"] for x in a], [x["selected"] for x in b])
+        self.assertTrue(all(x["selected"] == "true" for x in a))
+
+    def test_dedup_prefers_an_allowed_level(self):
+        # same isolate: a RefSeq contig-level assembly would normally win over a GenBank complete genome
+        draft = dict(accession="GCF_000000001.1", biosample="SAMN1", tier="high", assembly_status="current",
+                     assembly_level="Contig", checkm_completeness="99.9", checkm_contamination="0.1")
+        closed = dict(accession="GCA_000000002.1", biosample="SAMN1", tier="high", assembly_status="current",
+                      assembly_level="Complete Genome", checkm_completeness="99", checkm_contamination="0.5")
+        da.deduplicate_biosamples([draft, closed])
+        self.assertEqual(closed["duplicate_of"], "GCF_000000001.1")          # no level filter: RefSeq first
+        da.deduplicate_biosamples([draft, closed], da.parse_levels("complete"))
+        self.assertEqual((draft["duplicate_of"], closed["duplicate_of"]), ("GCA_000000002.1", ""))

@@ -7,6 +7,10 @@ It implements the conventions of docs/CONTRACT.md:
 * TSV I/O: tab-separated, one header, empty string for missing values (never NA/None/-), booleans true/false,
   `;`-separated lists without spaces.  Inputs may be gzipped; stray carriage returns are stripped
   (RGI writes `\\r` at the end of its header line).
+* Batch archives: the annotation tasks write one uncompressed tar per batch (`<tool>_<species>_b<NNNNN>.tar`)
+  instead of one file (or folder) per genome.  list_files() and list_tree() see the members of every `*.tar` in a
+  directory as if they were files there, addressed as `<archive>::<member>`; open_text()/open_binary() read them
+  in place (no extraction, so no per-genome files are ever written to disk).
 * gene_key: tool name -> alias (assets/gene_aliases.tsv) -> lower case alphanumerics only; point-mutation
   suffixes (`parC_S79F` -> `parc`) and organism prefixes of CARD variant models are removed first.
 * drug classes: tool class strings -> harmonised labels via assets/drug_class_map.tsv.
@@ -18,7 +22,9 @@ import gzip
 import io
 import os
 import re
+import atexit
 import sys
+import tarfile
 
 # ----------------------------------------------------------------------------------------------- constants
 HITS_COLS = ["sample", "tool", "gene", "gene_key", "drug_class", "tool_class", "mechanism", "scope", "contig",
@@ -37,11 +43,84 @@ MISSING = {"", "na", "nan", "none", "null", "n/a"}  # "-" is a real strand value
 
 
 # ----------------------------------------------------------------------------------------------- I/O
+ARCHIVE_SUFFIXES = (".tar",)
+MEMBER_SEP = "::"
+_TARS = {}            # archive path -> open TarFile (small LRU: archives are read batch by batch)
+_TARS_MAX = 16
+
+
+def is_member(path):
+    """True for an `<archive>::<member>` address (see list_files)."""
+    return MEMBER_SEP in str(path)
+
+
+def close_archives():
+    """Close every cached batch archive (also run at exit)."""
+    while _TARS:
+        _TARS.pop(next(iter(_TARS))).close()
+
+
+atexit.register(close_archives)
+
+
+def _tar(path):
+    """Open TarFile for an archive path, cached (least recently used closed beyond _TARS_MAX)."""
+    tf = _TARS.pop(path, None)
+    if tf is None:
+        tf = tarfile.open(path, "r:")           # uncompressed: members are read by seeking, not streaming
+        while len(_TARS) >= _TARS_MAX:
+            _TARS.pop(next(iter(_TARS))).close()
+    _TARS[path] = tf
+    return tf
+
+
+def open_binary(path):
+    """Open a file or an `<archive>::<member>` for binary reading (gzip is NOT undone)."""
+    path = str(path)
+    if is_member(path):
+        arc, member = path.split(MEMBER_SEP, 1)
+        fh = _tar(arc).extractfile(member)
+        if fh is None:
+            raise FileNotFoundError(path)
+        return fh
+    return open(path, "rb")
+
+
 def open_text(path):
-    """Open a plain or gzipped text file for reading (UTF-8, universal newlines)."""
-    if str(path).endswith(".gz"):
-        return io.TextIOWrapper(gzip.open(path, "rb"), encoding="utf-8", newline="")
+    """Open a plain or gzipped text file, or an archive member, for reading (UTF-8, universal newlines)."""
+    path = str(path)
+    if is_member(path) or path.endswith(".gz"):
+        raw = open_binary(path)
+        if path.endswith(".gz"):
+            raw = gzip.GzipFile(fileobj=raw, mode="rb")
+        return io.TextIOWrapper(raw, encoding="utf-8", newline="")
     return open(path, encoding="utf-8", newline="")
+
+
+def _archives(directory):
+    """Sorted batch archives directly in `directory`."""
+    return sorted(os.path.join(directory, f) for f in os.listdir(directory) if f.endswith(ARCHIVE_SUFFIXES))
+
+
+def list_tree(directory):
+    """Every regular file below `directory`, recursively, and every member of the `*.tar` archives directly in it:
+    sorted list of (relative path, readable path).  A member's relative path is its name in the archive, so an
+    archive of `<sample>/<sample>_summary/...` folders lists exactly like the unpacked folders would."""
+    if not directory or not os.path.isdir(directory):
+        return []
+    out = []
+    for root, _dirs, files in os.walk(directory, followlinks=True):
+        for f in files:
+            full = os.path.join(root, f)
+            if root == str(directory).rstrip("/") and f.endswith(ARCHIVE_SUFFIXES):
+                continue
+            out.append((os.path.relpath(full, directory), full))
+    for arc in _archives(directory):
+        for m in _tar(arc).getmembers():
+            if m.isfile():
+                name = m.name[2:] if m.name.startswith("./") else m.name
+                out.append((name, arc + MEMBER_SEP + m.name))
+    return sorted(out)
 
 
 def read_tsv(path):
@@ -104,8 +183,8 @@ def ordered_coords(start, end):
 
 
 def sample_from_path(path, suffixes):
-    """Sample name = file basename with the first matching suffix removed."""
-    b = os.path.basename(path)
+    """Sample name = file (or archive member) basename with the first matching suffix removed."""
+    b = os.path.basename(str(path).split(MEMBER_SEP)[-1])
     for s in suffixes:
         if b.endswith(s):
             return b[: -len(s)]
@@ -113,10 +192,17 @@ def sample_from_path(path, suffixes):
 
 
 def list_files(directory, suffixes):
-    """Sorted files in `directory` (non-recursive, symlinks followed) whose name ends with any suffix."""
+    """Sorted files in `directory` (non-recursive, symlinks followed) whose name ends with any suffix, followed by
+    the members of the batch archives (`*.tar`) in `directory` whose base name ends with any suffix, as
+    `<archive>::<member>` addresses."""
     if not directory or not os.path.isdir(directory):
         return []
-    return sorted(os.path.join(directory, f) for f in os.listdir(directory) if f.endswith(tuple(suffixes)))
+    suffixes = tuple(suffixes)
+    plain = sorted(os.path.join(directory, f) for f in os.listdir(directory)
+                   if f.endswith(suffixes) and not f.endswith(ARCHIVE_SUFFIXES))
+    members = [arc + MEMBER_SEP + m.name for arc in _archives(directory) for m in _tar(arc).getmembers()
+               if m.isfile() and os.path.basename(m.name).endswith(suffixes)]
+    return plain + members
 
 
 def load_samples(path):
