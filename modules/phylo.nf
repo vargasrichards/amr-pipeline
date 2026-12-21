@@ -13,6 +13,9 @@
 //   PHYLOAMR_LIB     corHMM (CRAN, pinned) + phyloAMR + BactDating + mlesky (GitHub commits) in one R
 //                    library; storeDir
 //   SKYGRID          mlesky skygrid: the effective population size of each lineage through time
+//   TREE_STRUCTURE   bin/tree_structure.R: population structure within a lineage, by treestructure
+//                    (Volz et al. 2020: a coalescent test for structure, with a false discovery rate)
+//                    and by cod (coalescent odds along the tree, cut into clusters)
 //   PHYLOAMR_TRAITS  bin/phyloamr_traits.R: per-genome resistant/susceptible states from the CONTRACT tables
 //                    (laboratory phenotype where known, else the genotype prediction; docs/MARKERS.md)
 //   PHYLOAMR         bin/run_phyloamr.R: corHMM ancestral state reconstruction per cluster x antibiotic ->
@@ -164,9 +167,10 @@ process CF2_SUMMARY {
 process PHYLOAMR_LIB {
     tag "phyloAMR ${params.phyloamr_version}"
     label 'internet'
-    storeDir { "${params.phyloamr_store}/${workflow.stubRun ? 'stub/' : ''}${params.phyloamr_version}_corHMM${params.corhmm_version}_BactDating${params.bactdating_version.take(7)}_mlesky${params.mlesky_version.take(7)}" }
+    storeDir { "${params.phyloamr_store}/${workflow.stubRun ? 'stub/' : ''}${params.phyloamr_version}_corHMM${params.corhmm_version}_BactDating${params.bactdating_version.take(7)}_mlesky${params.mlesky_version.take(7)}_treestructure${params.treestructure_version}_cod${params.cod_version.take(7)}" }
     // BactDating has compiled code, so this library needs a C++ toolchain to build it
-    conda 'conda-forge::cxx-compiler conda-forge::r-rcpp conda-forge::r-coda'
+    // treestructure has Rcpp code; cod needs Matrix, mgcv and glue at run time
+    conda 'conda-forge::cxx-compiler conda-forge::r-rcpp conda-forge::r-coda conda-forge::r-rlang conda-forge::r-matrix conda-forge::r-mgcv conda-forge::r-glue'
 
     output:
     path 'phyloamr_lib', emit: lib
@@ -190,11 +194,20 @@ process PHYLOAMR_LIB {
       # mlesky (Volz & Didelot 2020): the effective population size through time of each lineage
       remotes::install_github("emvolz-phylodynamics/mlesky", ref = "${params.mlesky_version}", lib = lib,
                               upgrade = "never", dependencies = FALSE, build_vignettes = FALSE)
-      suppressPackageStartupMessages({ library(phyloAMR); library(BactDating); library(mlesky) })
+      # treestructure (Volz et al. 2020): a coalescent test for population structure within a lineage
+      remotes::install_version("treestructure", version = "${params.treestructure_version}", lib = lib,
+                               upgrade = "never", dependencies = FALSE, type = "source")
+      # cod (Volz): coalescent odds along the tree, and the clusters cut from them
+      remotes::install_github("emvolz/cod", ref = "${params.cod_version}", lib = lib,
+                              upgrade = "never", dependencies = FALSE, build_vignettes = FALSE)
+      suppressPackageStartupMessages({ library(phyloAMR); library(BactDating); library(mlesky)
+                                       library(treestructure); library(cod) })
       writeLines(c(paste0("phyloAMR\\t${params.phyloamr_version}\\t", packageVersion("phyloAMR")),
                    paste0("corHMM\\tCRAN\\t", packageVersion("corHMM")),
                    paste0("BactDating\\t${params.bactdating_version}\\t", packageVersion("BactDating")),
-                   paste0("mlesky\\t${params.mlesky_version}\\t", packageVersion("mlesky"))),
+                   paste0("mlesky\\t${params.mlesky_version}\\t", packageVersion("mlesky")),
+                   paste0("treestructure\\tCRAN\\t", packageVersion("treestructure")),
+                   paste0("cod\\t${params.cod_version}\\t", packageVersion("cod"))),
                  file.path(lib, "provenance.tsv"))'
     """
 
@@ -352,6 +365,47 @@ process SKYGRID {
     """
     printf 'cluster\\ttime\\tne\\tlower\\tupper\\ttau\\tres\\tn_tips\\tboot\\n${meta.id}\\t2020\\t10\\t5\\t20\\t1\\t5\\t20\\t0\\n' > ${meta.id}.ne.tsv
     echo stub > ${meta.id}.ne.log
+    """
+}
+
+process TREE_STRUCTURE {
+    tag "${meta.id}"
+    label 'process_single'
+    cpus   { Math.min(4, params.max_cpus as int) }
+    memory { 4.GB * task.attempt }
+    time   { task.attempt * 2.h }
+    errorStrategy { task.attempt <= 2 ? 'retry' : 'ignore' }   // one failing lineage must not stop the run
+    maxRetries 2
+    publishDir path: { "${params.outdir}/phylo/${meta.id}" }, mode: params.publish_mode
+
+    input:
+    tuple val(meta), path(tree)
+    path lib
+
+    output:
+    path "${meta.id}.structure.tsv",         emit: structure, optional: true
+    path "${meta.id}.structure_summary.tsv", emit: summary,   optional: true
+    path "${meta.id}.structure.log",         emit: log
+
+    script:
+    def seed = params.dating_seed ?: params.sample_seed
+    """
+    R_LIBS_SITE="\$PWD/${lib}"
+    export R_LIBS_SITE
+    tree_structure.R --tree ${tree} --cluster ${meta.id} --stem ${meta.id} \\
+        --methods ${params.structure_methods} --fdr ${params.structure_fdr} \\
+        --min-clade ${params.structure_min_clade} --min-tips ${params.structure_min_tips} \\
+        --cod-method ${params.structure_cod_method} --cod-threshold ${params.structure_cod_threshold} \\
+        --ncpu ${task.cpus} --seed ${seed} \\
+        2> ${meta.id}.structure.log || { cat ${meta.id}.structure.log >&2; exit 1; }
+    cat ${meta.id}.structure.log >&2
+    """
+
+    stub:
+    """
+    printf 'cluster\\tmethod\\tsample\\tstructure_cluster\\tpartition\\tpsi\\n${meta.id}\\ttreestructure\\ta\\t1\\t1\\t\\n' > ${meta.id}.structure.tsv
+    printf 'cluster\\tn_tips\\tmethods\\tts_clusters\\tts_global_p\\tts_fdr\\tts_min_clade\\tcod_clusters\\tcod_neff\\tcod_ch\\tcod_method\\tari\\n${meta.id}\\t2\\ttreestructure\\t1\\t1\\t0.05\\t5\\t\\t\\t\\t\\t\\n' > ${meta.id}.structure_summary.tsv
+    echo stub > ${meta.id}.structure.log
     """
 }
 

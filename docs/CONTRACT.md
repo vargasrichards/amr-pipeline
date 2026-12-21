@@ -463,6 +463,25 @@ tree with mlesky (`mlesky_version`, Didelot et al. 2023, Virus Evolution 9:vead0
 bootstrap replicates for the interval, lineages under `ne_min_tips` tips skipped.  Output per cluster:
 `<cluster>.ne.tsv` (`cluster, time, ne, lower, upper, tau, res, n_tips, boot`), collated into `phylo/ne.tsv`.
 
+With `run_structure` (default true, needs `run_dating`) TREE_STRUCTURE looks for population structure
+*within* each lineage, by two methods that answer different questions, with `bin/tree_structure.R`:
+treestructure (`treestructure_version`, Volz et al. 2020, Syst Biol 69:884) contrasts the ordering of node
+heights between clades against a Kingman coalescent null and splits only where the evidence clears a
+whole-tree false discovery rate (`structure_fdr`), with no cluster smaller than `structure_min_clade` tips;
+cod (`cod_version`, coalescent odds) fits a GMRF to the coalescent odds along the tree and cuts clusters
+where those odds change by more than `structure_cod_threshold` (0 = chosen by the CH index), so it always
+returns a partition and never a significance test. `structure_methods` selects either or both; lineages
+under `structure_min_tips` tips are skipped. Because both read coalescent rates off branch durations in
+years, their clusters are only as sound as the dating: a lineage with no temporal signal yields structure
+that reflects the dating error, so check `dating.tsv` before using them. Outputs per cluster:
+`<cluster>.structure.tsv` (`cluster, method, sample, structure_cluster, partition, psi`; `partition` is
+treestructure's coarser grouping and is empty for cod, `psi` is cod's coalescent log-odds at the tip and is
+empty for treestructure) and `<cluster>.structure_summary.tsv` (`cluster, n_tips, methods, ts_clusters,
+ts_global_p, ts_fdr, ts_min_clade, cod_clusters, cod_neff, cod_ch, cod_method, ari`; `ts_global_p` is the
+Bonferroni P-value for any structure at all, `cod_neff` the effective number of extant lineages, `ari` the
+adjusted Rand index between the two partitions, empty unless both methods ran), collated into
+`phylo/structure.tsv` and `phylo/structure_summary.tsv`.
+
 **Tables** (`outdir/phylo/`, with per-cluster copies in `outdir/phylo/<cluster>/`):
 
 | file | one row per | content |
@@ -475,6 +494,8 @@ bootstrap replicates for the interval, lineages under `ne_min_tips` tips skipped
 | node_dates.tsv, dating.tsv | cluster x tree node, cluster x parameter | BactDating node dates with 95 % credible intervals, and the clade support carried onto the dated tree; clock rate, root date and settings |
 | node_support.tsv | cluster x tree node | clade posterior support from the ClonalFrame2 MCMC |
 | ne.tsv | cluster x skygrid point | effective population size through time (mlesky) with its bootstrap interval |
+| structure.tsv | cluster x method x genome | within-lineage population structure: the cluster each genome falls in under treestructure and under cod |
+| structure_summary.tsv | cluster | number of clusters per method, treestructure's whole-tree test, cod's effective number of extant lineages and CH index, and the agreement between the two partitions |
 | phyloamr_traits.tsv, phyloamr_trait_summary.tsv | genome x antibiotic, antibiotic | the states analysed |
 
 A cluster whose ClonalFrame2 or phyloAMR task fails is ignored (`errorStrategy ignore`), so one cluster cannot stop

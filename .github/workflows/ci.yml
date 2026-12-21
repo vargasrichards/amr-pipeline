@@ -150,7 +150,8 @@ jobs:
             --run_poppunk true --run_phylo true --phylo_min_genomes 2 --gubbins_min_size 2
           python "$GITHUB_WORKSPACE/tests/annotation/check_contract.py" out
           for f in phylo_clusters.tsv phyloamr_transitions.tsv phyloamr_clusters.tsv \
-                   phyloamr_cluster_stats.tsv cf2_params.tsv phyloamr_traits.tsv; do
+                   phyloamr_cluster_stats.tsv cf2_params.tsv phyloamr_traits.tsv \
+                   structure.tsv structure_summary.tsv; do
             test -s "out/phylo/$f" || { echo "missing out/phylo/$f" >&2; exit 1; }
           done
       - name: Retrieval/QC track workflow (-stub)

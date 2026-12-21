@@ -9,211 +9,220 @@ flowchart TB
     p7(["COLLATE_NE"])
     p8(["COLLATE_NODE_DATES"])
     p9(["COLLATE_PHYLO_CLUSTERS"])
-    p10(["COLLATE_SUPPORT"])
-    p11(["COLLATE_TRANSITIONS"])
-    p12(["CUTTLEFISH"])
-    p13(["DISCOVER"])
-    p14(["FETCH_DOWNLOAD"])
-    p15(["FETCH_MERGE"])
-    p16(["FETCH_METADATA"])
-    p17(["FETCH_PREPARE"])
-    p18(["FETCH_RESOLVE"])
-    p19(["FUNCSCAN"])
-    p20(["GFA_PARSER"])
-    p21(["GUBBINS"])
-    p22(["MAKE_CLUSTERS"])
-    p23(["PANGWES_BUILD"])
-    p24(["PANGWES_PAIRS"])
-    p25(["PANGWES_PLOT"])
-    p26(["PANGWES_WEIGHTS"])
-    p27(["PHYLOAMR"])
-    p28(["PHYLOAMR_LIB"])
-    p29(["PHYLOAMR_TRAITS"])
-    p30(["PHYLO_ALIGN"])
-    p31(["PHYLO_SUBSAMPLE"])
-    p32(["POPPUNK_ASSIGN"])
-    p33(["POPPUNK_DB"])
-    p34(["POPPUNK_DENOVO"])
-    p35(["REPORT"])
-    p36(["SKA_ALIGN"])
-    p37(["SKYGRID"])
-    p38(["SPYDRPICK"])
-    p39(["UNITIG_DISTANCE"])
+    p10(["COLLATE_STRUCTURE"])
+    p11(["COLLATE_STRUCTURE_SUMMARY"])
+    p12(["COLLATE_SUPPORT"])
+    p13(["COLLATE_TRANSITIONS"])
+    p14(["CUTTLEFISH"])
+    p15(["DISCOVER"])
+    p16(["FETCH_DOWNLOAD"])
+    p17(["FETCH_MERGE"])
+    p18(["FETCH_METADATA"])
+    p19(["FETCH_PREPARE"])
+    p20(["FETCH_RESOLVE"])
+    p21(["FUNCSCAN"])
+    p22(["GFA_PARSER"])
+    p23(["GUBBINS"])
+    p24(["MAKE_CLUSTERS"])
+    p25(["PANGWES_BUILD"])
+    p26(["PANGWES_PAIRS"])
+    p27(["PANGWES_PLOT"])
+    p28(["PANGWES_WEIGHTS"])
+    p29(["PHYLOAMR"])
+    p30(["PHYLOAMR_LIB"])
+    p31(["PHYLOAMR_TRAITS"])
+    p32(["PHYLO_ALIGN"])
+    p33(["PHYLO_SUBSAMPLE"])
+    p34(["POPPUNK_ASSIGN"])
+    p35(["POPPUNK_DB"])
+    p36(["POPPUNK_DENOVO"])
+    p37(["REPORT"])
+    p38(["SKA_ALIGN"])
+    p39(["SKYGRID"])
+    p40(["SPYDRPICK"])
+    p41(["TREE_STRUCTURE"])
+    p42(["UNITIG_DISTANCE"])
     subgraph ANNOTATION
-    p40(["AMRFINDER_ORGANISM"])
-    p41(["AMRFINDER_UPDATE"])
-    p42(["AMRRULES"])
-    p43(["AMRRULES_DB"])
-    p44(["AMR_LOCATIONS"])
-    p45(["CARD_DOWNLOAD"])
-    p46(["COLLATE_AMRFINDER"])
-    p47(["COLLATE_GENOMAD"])
-    p48(["COLLATE_RGI"])
-    p49(["COLLATE_SPN_PBP"])
-    p50(["COMPARE_TOOLS"])
-    p51(["GENOMAD"])
-    p52(["GENOMAD_DB"])
-    p53(["MGE_CLUSTER_SUMMARY"])
-    p54(["MGE_SEQUENCES"])
-    p55(["RGI_DB"])
-    p56(["RGI_MAIN"])
-    p57(["SPN_PBP"])
-    p58(["SPN_PBP_DB"])
-    p59(["VCLUST"])
+    p43(["AMRFINDER_ORGANISM"])
+    p44(["AMRFINDER_UPDATE"])
+    p45(["AMRRULES"])
+    p46(["AMRRULES_DB"])
+    p47(["AMR_LOCATIONS"])
+    p48(["CARD_DOWNLOAD"])
+    p49(["COLLATE_AMRFINDER"])
+    p50(["COLLATE_GENOMAD"])
+    p51(["COLLATE_RGI"])
+    p52(["COLLATE_SPN_PBP"])
+    p53(["COMPARE_TOOLS"])
+    p54(["GENOMAD"])
+    p55(["GENOMAD_DB"])
+    p56(["MGE_CLUSTER_SUMMARY"])
+    p57(["MGE_SEQUENCES"])
+    p58(["RGI_DB"])
+    p59(["RGI_MAIN"])
+    p60(["SPN_PBP"])
+    p61(["SPN_PBP_DB"])
+    p62(["VCLUST"])
     end
     subgraph GENOME_QC
-    p60(["CHECKM2_DATABASE"])
-    p61(["CHECKM2_PREDICT"])
-    p62(["QC_CHECKM2_TODO"])
-    p63(["QC_SUMMARY"])
-    p64(["SEQKIT_STATS"])
-    p65(["SKANI_DIST"])
+    p63(["CHECKM2_DATABASE"])
+    p64(["CHECKM2_PREDICT"])
+    p65(["QC_CHECKM2_TODO"])
+    p66(["QC_SUMMARY"])
+    p67(["SEQKIT_STATS"])
+    p68(["SKANI_DIST"])
     end
-    p0 --> p35
     p0 --> p37
+    p0 --> p39
+    p0 --> p41
     p0 --> p6
     p0 --> p8
     p1 --> p3
-    p10 --> p35
-    p11 --> p35
-    p12 --> p20
-    p13 --> p18
-    p13 --> p31
-    p13 --> p35
-    p13 --> p62
-    p13 --> p63
-    p14 --> p15
-    p15 --> p12
-    p15 --> p19
-    p15 --> p30
-    p15 --> p32
+    p10 --> p37
+    p11 --> p37
+    p12 --> p37
+    p13 --> p37
+    p14 --> p22
+    p15 --> p20
     p15 --> p33
-    p15 --> p34
-    p15 --> p36
-    p15 --> p40
-    p15 --> p51
-    p15 --> p56
-    p15 --> p57
-    p15 --> p58
-    p15 --> p61
-    p15 --> p62
-    p15 --> p63
-    p15 --> p64
+    p15 --> p37
     p15 --> p65
-    p16 --> p0
-    p16 --> p29
-    p16 --> p35
-    p16 --> p62
-    p16 --> p63
+    p15 --> p66
+    p16 --> p17
     p17 --> p14
-    p17 --> p15
-    p18 --> p15
-    p18 --> p16
-    p18 --> p17
+    p17 --> p21
+    p17 --> p32
+    p17 --> p34
+    p17 --> p35
+    p17 --> p36
+    p17 --> p38
+    p17 --> p43
+    p17 --> p54
+    p17 --> p59
+    p17 --> p60
+    p17 --> p61
+    p17 --> p64
+    p17 --> p65
+    p17 --> p66
+    p17 --> p67
+    p17 --> p68
+    p18 --> p0
+    p18 --> p31
+    p18 --> p37
+    p18 --> p65
+    p18 --> p66
+    p19 --> p16
+    p19 --> p17
     p2 --> p0
-    p2 --> p10
-    p2 --> p27
-    p2 --> p35
+    p2 --> p12
+    p2 --> p29
+    p2 --> p37
     p2 --> p4
-    p20 --> p24
-    p20 --> p26
-    p20 --> p38
-    p20 --> p39
-    p21 --> p35
+    p20 --> p17
+    p20 --> p18
+    p20 --> p19
     p22 --> p26
-    p22 --> p31
-    p22 --> p35
-    p22 --> p36
-    p23 --> p20
-    p23 --> p25
-    p23 --> p39
-    p26 --> p38
-    p27 --> p11
-    p27 --> p5
-    p27 --> p9
-    p28 --> p0
-    p28 --> p27
-    p28 --> p37
-    p29 --> p27
-    p29 --> p35
+    p22 --> p28
+    p22 --> p40
+    p22 --> p42
+    p23 --> p37
+    p24 --> p28
+    p24 --> p33
+    p24 --> p37
+    p24 --> p38
+    p25 --> p22
+    p25 --> p27
+    p25 --> p42
+    p28 --> p40
+    p29 --> p13
+    p29 --> p5
+    p29 --> p9
     p3 --> p2
     p30 --> p0
-    p30 --> p3
-    p31 --> p30
-    p32 --> p22
+    p30 --> p29
+    p30 --> p39
+    p30 --> p41
+    p31 --> p29
+    p31 --> p37
+    p32 --> p0
+    p32 --> p3
     p33 --> p32
-    p34 --> p22
-    p36 --> p21
-    p37 --> p7
-    p38 --> p39
-    p39 --> p24
-    p39 --> p25
-    p4 --> p35
+    p34 --> p24
+    p35 --> p34
+    p36 --> p24
+    p38 --> p23
+    p39 --> p7
+    p4 --> p37
     p40 --> p42
-    p40 --> p46
-    p41 --> p40
-    p41 --> p43
-    p42 --> p29
-    p42 --> p35
-    p42 --> p46
-    p43 --> p42
-    p44 --> p35
-    p44 --> p53
-    p45 --> p55
-    p46 --> p29
-    p46 --> p35
-    p46 --> p44
-    p46 --> p50
-    p47 --> p35
-    p47 --> p44
-    p47 --> p53
-    p47 --> p54
-    p48 --> p29
-    p48 --> p35
-    p48 --> p44
-    p48 --> p50
-    p49 --> p29
-    p49 --> p35
-    p5 --> p35
-    p50 --> p35
+    p41 --> p10
+    p41 --> p11
+    p42 --> p26
+    p42 --> p27
+    p43 --> p45
+    p43 --> p49
+    p44 --> p43
+    p44 --> p46
+    p45 --> p31
+    p45 --> p37
+    p45 --> p49
+    p46 --> p45
+    p47 --> p37
+    p47 --> p56
+    p48 --> p58
+    p49 --> p31
+    p49 --> p37
+    p49 --> p47
+    p49 --> p53
+    p5 --> p37
+    p50 --> p37
+    p50 --> p47
+    p50 --> p56
+    p50 --> p57
+    p51 --> p31
+    p51 --> p37
     p51 --> p47
-    p51 --> p54
-    p52 --> p51
-    p53 --> p35
-    p54 --> p53
-    p54 --> p59
-    p55 --> p48
-    p55 --> p56
-    p56 --> p48
-    p57 --> p49
-    p58 --> p49
-    p58 --> p57
-    p59 --> p53
-    p6 --> p35
-    p60 --> p61
-    p61 --> p63
-    p62 --> p60
-    p62 --> p61
-    p63 --> p12
-    p63 --> p19
-    p63 --> p22
-    p63 --> p29
-    p63 --> p30
-    p63 --> p32
-    p63 --> p33
-    p63 --> p34
-    p63 --> p35
-    p63 --> p36
-    p63 --> p40
-    p63 --> p46
-    p63 --> p47
-    p63 --> p48
-    p63 --> p51
-    p63 --> p56
-    p63 --> p57
-    p63 --> p58
-    p64 --> p63
+    p51 --> p53
+    p52 --> p31
+    p52 --> p37
+    p53 --> p37
+    p54 --> p50
+    p54 --> p57
+    p55 --> p54
+    p56 --> p37
+    p57 --> p56
+    p57 --> p62
+    p58 --> p51
+    p58 --> p59
+    p59 --> p51
+    p6 --> p37
+    p60 --> p52
+    p61 --> p52
+    p61 --> p60
+    p62 --> p56
+    p63 --> p64
+    p64 --> p66
     p65 --> p63
-    p7 --> p35
-    p8 --> p35
-    p9 --> p35
+    p65 --> p64
+    p66 --> p14
+    p66 --> p21
+    p66 --> p24
+    p66 --> p31
+    p66 --> p32
+    p66 --> p34
+    p66 --> p35
+    p66 --> p36
+    p66 --> p37
+    p66 --> p38
+    p66 --> p43
+    p66 --> p49
+    p66 --> p50
+    p66 --> p51
+    p66 --> p54
+    p66 --> p59
+    p66 --> p60
+    p66 --> p61
+    p67 --> p66
+    p68 --> p66
+    p7 --> p37
+    p8 --> p37
+    p9 --> p37

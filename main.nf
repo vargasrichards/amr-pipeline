@@ -32,7 +32,9 @@ include { PHYLO_SUBSAMPLE; CF2_BUILD; CLONALFRAME2; CF2_SUMMARY; PHYLOAMR_LIB; P
           COLLATE_PHYLO as COLLATE_TRANSITIONS; COLLATE_PHYLO as COLLATE_PHYLO_CLUSTERS
           COLLATE_PHYLO as COLLATE_CLUSTER_STATS; COLLATE_PHYLO as COLLATE_CF2_PARAMS
           BACTDATE; COLLATE_PHYLO as COLLATE_NODE_DATES; COLLATE_PHYLO as COLLATE_DATING
-          COLLATE_PHYLO as COLLATE_SUPPORT; SKYGRID; COLLATE_PHYLO as COLLATE_NE }         from './modules/phylo'
+          COLLATE_PHYLO as COLLATE_SUPPORT; SKYGRID; COLLATE_PHYLO as COLLATE_NE
+          TREE_STRUCTURE; COLLATE_PHYLO as COLLATE_STRUCTURE
+          COLLATE_PHYLO as COLLATE_STRUCTURE_SUMMARY }                                  from './modules/phylo'
 include { PANGWES_BUILD; CUTTLEFISH; GFA_PARSER; PANGWES_WEIGHTS; SPYDRPICK; UNITIG_DISTANCE; PANGWES_PLOT; PANGWES_PAIRS } from './modules/pangwes'
 
 // must match species_key() in bin/qc_summary.py
@@ -286,6 +288,15 @@ workflow {
                     SKYGRID(BACTDATE.out.tree.join(BACTDATE.out.nodes), PHYLOAMR_LIB.out.lib)
                     COLLATE_NE(SKYGRID.out.ne.collect(sort: true), 'ne.tsv')
                     ch_dated = ch_dated.mix(COLLATE_NE.out.table)
+                }
+                // treestructure + cod: population structure within each lineage, off the same dated tree
+                if (params.run_structure) {
+                    TREE_STRUCTURE(BACTDATE.out.tree, PHYLOAMR_LIB.out.lib)
+                    COLLATE_STRUCTURE(TREE_STRUCTURE.out.structure.collect(sort: true), 'structure.tsv')
+                    COLLATE_STRUCTURE_SUMMARY(TREE_STRUCTURE.out.summary.collect(sort: true),
+                                              'structure_summary.tsv')
+                    ch_dated = ch_dated.mix(COLLATE_STRUCTURE.out.table,
+                                            COLLATE_STRUCTURE_SUMMARY.out.table)
                 }
             }
             // the medoid trees travel to the report too (lineage_dynamics tree panel, assets/amrplots/R/tree.R)
