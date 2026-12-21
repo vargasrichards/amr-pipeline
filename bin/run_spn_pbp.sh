@@ -38,5 +38,5 @@ for g in "$@"; do
         echo "[spn-pbp-amr] ${s} failed: ${msg}" >&2
         rm -f "${s}.pbp.json.tmp"
     fi
-    rm -rf "w_${s}" "${s}.input.fna"
+    rm -rf "w_${s}" "${s}.input.fna" "${s}.pbp.log"
 done

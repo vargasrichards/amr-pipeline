@@ -13,6 +13,7 @@ genome_store: /home/lsh2503120/amr_run/genome_store     # shared across species;
 
 # ---- selection (docs/CONTRACT.md quality tiers)
 min_tier: medium_high
+assembly_levels: complete,chromosome
 include_unassessed: false
 max_genomes: 200                 # pilot; 0 = every selected assembly
 

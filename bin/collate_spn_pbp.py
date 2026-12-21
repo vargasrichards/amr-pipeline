@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Collate CDC PBP predictor (spn-pbp-amr) results into tables (docs/CONTRACT.md spn_pbp/).
 
-Inputs : --json DIR (<sample>.pbp.json, the predictor's own JSON), --status FILE(s) (spn_pbp_status.tsv),
+Inputs : --json DIR (<sample>.pbp.json, the predictor's own JSON, as files or inside the SPN_PBP batch archives
+         DIR/*.tar), --status FILE(s) (spn_pbp_status.tsv),
          --provenance provenance.tsv of the provisioned predictor, --samples qc_pass.tsv (optional universe).
 Outputs (--outdir):
   spn_pbp_predictions.tsv  one row per genome: sample, status, then every predictor field verbatim
@@ -21,6 +22,9 @@ import glob
 import json
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import amrlib as L  # noqa: E402  (bin/amrlib.py: batch archives)
 
 DRUGS = {"pen": "penicillin", "amx": "amoxicillin", "mem": "meropenem", "ctx": "cefotaxime",
          "cro": "ceftriaxone", "cxm": "cefuroxime"}
@@ -53,9 +57,9 @@ def main(argv=None):
     os.makedirs(a.outdir, exist_ok=True)
     status = read_status(a.status)
     res = {}
-    for f in sorted(glob.glob(os.path.join(a.json, "*.pbp.json"))):
-        s = os.path.basename(f)[: -len(".pbp.json")]
-        with open(f) as fh:
+    for f in L.list_files(a.json, (".pbp.json",)):
+        s = L.sample_from_path(f, (".pbp.json",))
+        with L.open_text(f) as fh:
             res[s] = json.load(fh)
     samples = sorted(set(res) | set(status))
     extra = sorted({k for r in res.values() for k in r} - set(FIELDS))

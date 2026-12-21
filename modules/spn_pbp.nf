@@ -40,22 +40,27 @@ process SPN_PBP {
     label 'process_single'
     time { 1.h * task.attempt + 1.min * 30 * [genomes].flatten().size() }
     publishDir "${params.outdir}/spn_pbp", mode: params.publish_mode,
-        saveAs: { fn -> fn.endsWith('.pbp.json') ? "per_genome/${fn}" : null }
+        saveAs: { fn -> fn.endsWith('.tar') && params.publish_raw ? "raw/${fn}" : null }
 
     input:
     tuple val(meta), path(genomes, stageAs: 'genomes/*')
     path db
 
     output:
-    path '*.pbp.json',          emit: json, optional: true
+    path 'spn_pbp_*.tar',       emit: json
     path 'spn_pbp_status.tsv',  emit: status
 
     script:
+    def arc = "spn_pbp_${meta.skey ?: 'all'}_b${String.format('%05d', meta.batch as Integer)}.tar"
     """
     run_spn_pbp.sh ${db} genomes/*
+    # one archive per batch instead of one file per genome (empty batch: a valid empty tar; busybox-safe)
+    shopt -s nullglob; set -- *.pbp.json; shopt -u nullglob
+    if [ \$# -gt 0 ]; then tar -cf ${arc} "\$@" && rm -f "\$@"; else head -c 10240 /dev/zero > ${arc}; fi
     """
 
     stub:
+    def arc = "spn_pbp_${meta.skey ?: 'all'}_b${String.format('%05d', meta.batch as Integer)}.tar"
     """
     printf 'sample\\tstatus\\tmessage\\n' > spn_pbp_status.tsv
     for f in genomes/*; do
@@ -63,6 +68,9 @@ process SPN_PBP {
         printf '{"pbp1a":"0","pbp2b":"0","pbp2x":"0","penMic":"<= 0.03","penMeningitis":"S","penNonMeningitis":"S","amxMic":"<= 0.03","amx":"S","memMic":"<= 0.06","mem":"S","ctxMic":"<= 0.03","ctxMeningitis":"S","ctxNonMeningitis":"S","croMic":"<= 0.03","croMeningitis":"S","croNonMeningitis":"S","cxmMic":"<= 0.5","cxm":"S"}' > "\$s.pbp.json"
         printf '%s\\tok\\t\\n' "\$s" >> spn_pbp_status.tsv
     done
+    # one archive per batch instead of one file per genome (empty batch: a valid empty tar; busybox-safe)
+    shopt -s nullglob; set -- *.pbp.json; shopt -u nullglob
+    if [ \$# -gt 0 ]; then tar -cf ${arc} "\$@" && rm -f "\$@"; else head -c 10240 /dev/zero > ${arc}; fi
     """
 }
 

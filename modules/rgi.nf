@@ -5,8 +5,9 @@
 //                  databases (first `rgi main` would otherwise write them into localDB from every task);
 //                  emits card_db/ = {localDB/, card.json, card_version.txt}, staged read-only into RGI_MAIN
 //   RGI_MAIN       batched (params.annot_batch_size genomes/task): `rgi main -t contig -a DIAMOND --local --clean`
-//                  [+ --low_quality, --include_loose, --include_nudge from params]; one gzipped
-//                  <sample>.rgi.txt.gz per genome; a failing genome is recorded in rgi_status.tsv and never
+//                  [+ --low_quality, --include_loose, --include_nudge from params]; one batch archive
+//                  rgi_<species_key>_b<NNNNN>.tar holding a gzipped <sample>.rgi.txt.gz per genome (published in
+//                  raw/ with params.publish_raw); a failing genome is recorded in rgi_status.tsv and never
 //                  fails the batch.
 // Filtering (Loose, identity/coverage, variant-model genus, intrinsic genes) happens in bin/collate_rgi.py.
 // ---------------------------------------------------------------------------------------------
@@ -76,14 +77,14 @@ process RGI_MAIN {
     tag "${meta.species ?: 'all'} batch ${meta.batch}"
     label 'process_low'
     publishDir "${params.outdir}/rgi", mode: params.publish_mode,
-        saveAs: { fn -> fn.endsWith('.rgi.txt.gz') ? "per_genome/${fn}" : null }
+        saveAs: { fn -> fn.endsWith('.tar') && params.publish_raw ? "raw/${fn}" : null }
 
     input:
     tuple val(meta), path(genomes, stageAs: 'genomes/*')
     path db
 
     output:
-    path '*.rgi.txt.gz',     emit: txt,     optional: true
+    path 'rgi_*.tar',        emit: txt
     path 'rgi_status.tsv',   emit: status
     path 'rgi_version.txt',  emit: version
 
@@ -91,6 +92,7 @@ process RGI_MAIN {
     def opts = [params.rgi_low_quality ? '--low_quality' : '',
                 params.rgi_include_loose ? '--include_loose' : '',
                 params.rgi_include_nudge ? '--include_nudge' : ''].findAll { o -> o }.join(' ')
+    def arc = "rgi_${meta.skey ?: 'all'}_b${String.format('%05d', meta.batch as Integer)}.tar"
     """
     ln -s ${db}/localDB localDB
     { echo "rgi \$(rgi main --version 2>/dev/null | tail -1)"; echo "card \$(cat ${db}/card_version.txt)"; echo "options -t contig -a DIAMOND --local --clean ${opts}"; } > rgi_version.txt
@@ -109,9 +111,13 @@ process RGI_MAIN {
         fi
         rm -f "\$s.fna" "\$s.txt" "\$s.json" "\$s.log"
     done
+    # one archive per batch instead of one file per genome (empty batch: a valid empty tar; busybox-safe)
+    shopt -s nullglob; set -- *.rgi.txt.gz; shopt -u nullglob
+    if [ \$# -gt 0 ]; then tar -cf ${arc} "\$@" && rm -f "\$@"; else head -c 10240 /dev/zero > ${arc}; fi
     """
 
     stub:
+    def arc = "rgi_${meta.skey ?: 'all'}_b${String.format('%05d', meta.batch as Integer)}.tar"
     """
     printf 'rgi stub\\ncard stub\\n' > rgi_version.txt
     printf 'sample\\tstatus\\tmessage\\n' > rgi_status.tsv
@@ -120,5 +126,8 @@ process RGI_MAIN {
         printf 'ORF_ID\\tContig\\tStart\\tStop\\tOrientation\\tCut_Off\\tPass_Bitscore\\tBest_Hit_Bitscore\\tBest_Hit_ARO\\tBest_Identities\\tARO\\tModel_type\\tSNPs_in_Best_Hit_ARO\\tOther_SNPs\\tDrug Class\\tResistance Mechanism\\tAMR Gene Family\\tPredicted_DNA\\tPredicted_Protein\\tCARD_Protein_Sequence\\tPercentage Length of Reference Sequence\\tID\\tModel_ID\\tNudged\\tNote\\tHit_Start\\tHit_End\\tAntibiotic\\tAST_Source\\n' | gzip -c > "\$s.rgi.txt.gz"
         printf '%s\\tok\\t\\n' "\$s" >> rgi_status.tsv
     done
+    # one archive per batch instead of one file per genome (empty batch: a valid empty tar; busybox-safe)
+    shopt -s nullglob; set -- *.rgi.txt.gz; shopt -u nullglob
+    if [ \$# -gt 0 ]; then tar -cf ${arc} "\$@" && rm -f "\$@"; else head -c 10240 /dev/zero > ${arc}; fi
     """
 }

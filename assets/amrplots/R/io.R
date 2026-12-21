@@ -43,13 +43,13 @@ CONTRACT_TABLES <- c(
 #' Find the CONTRACT tables below a directory
 #'
 #' The canonical path (CONTRACT layout) wins; otherwise the first file with the same basename found
-#' anywhere below `outdir` (outside report/, per_genome/ and work/) is used, so a flat directory of staged
+#' anywhere below `outdir` (outside report/, per_genome/, raw/ and work/) is used, so a flat directory of staged
 #' tables (Nextflow REPORT process) works too.
 #' @param outdir pipeline output directory or directory of staged tables
 #' @return named list of paths; NA for absent tables
 locate_tables <- function(outdir) {
   all <- list.files(outdir, pattern = "\\.tsv$", recursive = TRUE, full.names = FALSE)
-  all <- all[!grepl("(^|/)(report|per_genome|work)/", all)]
+  all <- all[!grepl("(^|/)(report|per_genome|raw|work)/", all)]
   out <- lapply(names(CONTRACT_TABLES), function(nm) {
     canon <- file.path(outdir, CONTRACT_TABLES[[nm]])
     if (file.exists(canon)) return(canon)

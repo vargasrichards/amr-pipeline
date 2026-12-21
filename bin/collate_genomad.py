@@ -2,7 +2,8 @@
 """Collate per-genome geNomad summaries into genomad_elements.tsv and genomad_genome_summary.tsv (CONTRACT genomad/).
 
 Inputs
-  --per-genome DIR  one sub-directory per sample: DIR/<sample>/<sample>_summary/ with
+  --per-genome DIR  one sub-directory per sample, or batch archives (DIR/*.tar) holding them:
+                    DIR/<sample>/<sample>_summary/ with
                     <sample>_plasmid_summary.tsv, <sample>_virus_summary.tsv and (written by the GENOMAD process)
                     <sample>_contigs.tsv (contig, length, description).  Without the contigs table, plasmid and
                     virus lengths come from the summaries and `replicon` stays empty.
@@ -47,28 +48,27 @@ def parse_args(argv=None):
 
 
 def find_summaries(directory):
-    """{sample: summary_dir} for DIR/<sample>/<prefix>_summary (prefix normally == sample)."""
-    out = {}
-    if not os.path.isdir(directory):
-        return out
-    for entry in sorted(os.listdir(directory)):
-        d = os.path.join(directory, entry)
-        if not os.path.isdir(d):
+    """{sample: {file name: readable path}} for DIR/<sample>/<prefix>_summary/ (prefix normally == sample) or
+    DIR/<sample>_summary/, in folders or in batch archives (amrlib.list_tree).  The first summary folder of a
+    sample (sorted) is used."""
+    found = {}
+    for rel, path in L.list_tree(directory):
+        parts = rel.split("/")
+        if len(parts) == 3 and parts[1].endswith("_summary"):
+            sample, sdir = parts[0], parts[1]
+        elif len(parts) == 2 and parts[0].endswith("_summary"):
+            sample, sdir = parts[0][: -len("_summary")], parts[0]
+        else:
             continue
-        if entry.endswith("_summary"):
-            out[entry[: -len("_summary")]] = d
-            continue
-        subs = [x for x in sorted(os.listdir(d)) if x.endswith("_summary") and os.path.isdir(os.path.join(d, x))]
-        if subs:
-            out[entry] = os.path.join(d, subs[0])
-    return out
+        found.setdefault(sample, {}).setdefault(sdir, {})[parts[-1]] = path
+    return {s: d[sorted(d)[0]] for s, d in found.items()}
 
 
 def summary_file(sdir, kind):
-    """Path of <prefix>_<kind>.tsv inside a summary directory (None if absent)."""
-    for f in sorted(os.listdir(sdir)):
+    """Path of <prefix>_<kind>.tsv in a summary folder listing ({file name: path}; None if absent)."""
+    for f in sorted(sdir):
         if f.endswith(f"_{kind}.tsv") or f.endswith(f"_{kind}.tsv.gz"):
-            return os.path.join(sdir, f)
+            return sdir[f]
     return None
 
 
@@ -100,7 +100,7 @@ def is_conjugative(conj_genes):
 
 
 def elements_for(sample, sdir):
-    """Element rows for one sample's summary directory."""
+    """Element rows for one sample's summary folder ({file name: path}, find_summaries)."""
     contigs = {}
     cf = summary_file(sdir, "contigs")
     if cf:

@@ -28,19 +28,30 @@ discover/   candidates.tsv  discover_summary.txt  ncbi_reports.tsv  bvbrc_genome
 fetch/      resolution.tsv  genome_manifest.tsv  fetch_summary.txt  download_failures.tsv
 metadata/   metadata.tsv  bvbrc_amr_phenotypes.tsv  phenotypes_collapsed.tsv  biosample_attributes.tsv
 qc/         qc_summary.tsv  qc_pass.tsv  qc_report.txt  species_summary.tsv
-amrfinder/  per_genome/<sample>.amrfinder.tsv  amrfinder_hits.tsv  amrfinder_presence.tsv
+amrfinder/  raw/amrfinder_<species_key>_b<NNNNN>.tar  amrfinder_hits.tsv  amrfinder_presence.tsv
             amrfinder_class_presence.tsv  amrfinder_genome_summary.tsv  organism_used.tsv  amrfinder_version.txt
-rgi/        per_genome/<sample>.rgi.txt.gz  rgi_hits.tsv  rgi_presence.tsv  rgi_class_presence.tsv
+rgi/        raw/rgi_<species_key>_b<NNNNN>.tar  rgi_hits.tsv  rgi_presence.tsv  rgi_class_presence.tsv
             rgi_genome_summary.tsv  rgi_filter_report.txt  rgi_version.txt
-genomad/    per_genome/<sample>/<sample>_summary/…  genomad_elements.tsv  genomad_genome_summary.tsv  genomad_version.txt
+genomad/    raw/genomad_<species_key>_b<NNNNN>.tar  genomad_elements.tsv  genomad_genome_summary.tsv  genomad_version.txt
 mge_amr/    amr_locations.tsv
 compare/    gene_concordance.tsv  class_concordance.tsv  discordant_calls.tsv
 amrrules/   amrrules_interpreted.tsv  amrrules_genome_summary.tsv  amrrules_markers.tsv  amrrules_coverage.tsv
             card_drugs.tsv  amrrules_version.txt
-spn_pbp/    per_genome/<sample>.pbp.json  spn_pbp_predictions.tsv  spn_pbp_calls.tsv  spn_pbp_version.txt
+spn_pbp/    raw/spn_pbp_<species_key>_b<NNNNN>.tar  spn_pbp_predictions.tsv  spn_pbp_calls.tsv  spn_pbp_version.txt
 report/     figures/*.png + *.pdf  tables/*.tsv  report_index.md
 pipeline_info/
 ```
+**Raw per-genome outputs are batch archives.** Each annotation task (`annot_batch_size` genomes) writes one
+uncompressed tar instead of one file, or one folder of files, per genome: `<tool>_<species_key>_b<NNNNN>.tar`
+(`NNNNN` = 0-based batch number within the species). The members keep the old per-genome names and layout:
+`<sample>.amrfinder.tsv` (header only = no hits), `<sample>.rgi.txt.gz`, `<sample>.pbp.json` and
+`<sample>/<sample>_summary/…` for geNomad (`.fna`/`.faa` gzipped, plus `<sample>_contigs.tsv`). A batch in which no
+genome produced a result is an empty tar. The collation scripts read the members in place (`bin/amrlib.py`), so no
+per-genome file is ever unpacked, in `work/` or in `outdir`. Read one with e.g.
+`tar -xOf amrfinder/raw/amrfinder_Streptococcus_pneumoniae_b00003.tar GCA_000006885.1.amrfinder.tsv`, list one with
+`tar -tf`. `publish_raw: false` publishes only the collated tables. For N genomes the annotation outputs are about
+4 × N / `annot_batch_size` files, instead of about 13 × N (geNomad alone wrote 10 files and 2 folders per genome).
+
 (funcscan/, poppunk/, lineages/ and gubbins/ keep their current layout; they are optional. REPORT reads
 `lineages/sample_lineages.tsv` (`sample, species, poppunk_cluster, external_scheme, external_cluster, mode, cluster`),
 `lineages/cluster_summary.tsv` and, per Gubbins cluster, `gubbins/<cluster>/<cluster>.per_branch_statistics.csv`
@@ -59,16 +70,16 @@ format: `unitig1 unitig2 mean_distance aracne mi count sample_variance min_dista
 ### discover/candidates.tsv: one row per unique assembly (GCA/GCF pair collapsed)
 | column | meaning |
 |---|---|
-| accession | Preferred accession: GCF if a live paired GCF exists, otherwise GCA. This becomes `sample`. |
+| accession | Preferred accession: GCF if a live paired GCF exists, otherwise GCA; for an AllTheBacteria assembly its BioSample (`SAMN…`, `SAMEA…`, `SAMD…`). This becomes `sample`. |
 | paired_accession | The other member of the GCA/GCF pair, or empty. |
-| sources | Where the assembly was found: `ncbi`, `bvbrc` or `ncbi;bvbrc`. |
+| sources | Where the assembly was found: `ncbi`, `bvbrc`, `ncbi;bvbrc`, or `atb` (AllTheBacteria, `sources` with atb). |
 | organism | NCBI organism name (BV-BRC genome_name if the assembly is BV-BRC only). |
 | species | Binomial name derived from `organism`. |
 | taxid | NCBI taxon id. |
 | strain | Strain name. |
 | biosample | NCBI BioSample (BV-BRC `biosample_accession` as fallback); the isolate key used for deduplication. |
 | assembly_level | `Complete Genome`, `Chromosome`, `Scaffold` or `Contig`. |
-| assembly_status | NCBI status (`current` or `suppressed`). |
+| assembly_status | NCBI status (`current` or `suppressed`); empty for an AllTheBacteria assembly. |
 | release_date | Release date as YYYY-MM-DD. |
 | collection_year | Year the isolate was collected (BioSample collection_date, else BV-BRC), '' when unknown. Drives the `oldest_frac` reservation. |
 | n_contigs | Number of contigs. |
@@ -77,7 +88,7 @@ format: `unitig1 unitig2 mean_distance aracne mi count sample_variance min_dista
 | gc_percent | GC content (%). |
 | checkm_completeness | Reported CheckM completeness (%): NCBI value, else BV-BRC value. |
 | checkm_contamination | Reported CheckM contamination (%), same order of preference. |
-| checkm_source | `ncbi`, `bvbrc` or empty. |
+| checkm_source | `ncbi`, `bvbrc`, `atb` (AllTheBacteria CheckM2) or empty. |
 | ani_status | NCBI ANI taxonomy check: `OK`, `Inconclusive`, `Failed` or empty. |
 | atypical | `true` if NCBI flags the assembly as atypical (with the warnings joined by `;` in `atypical_reasons`). |
 | atypical_reasons | NCBI atypical warnings, `;`-separated. |
@@ -86,7 +97,7 @@ format: `unitig1 unitig2 mean_distance aracne mi count sample_variance min_dista
 | bvbrc_genome_quality | BV-BRC genome_quality (`Good` or `Poor`). |
 | tier | `high`, `medium_high`, `low`, `excluded` or `unassessed` (rules below). |
 | tier_reason | `;`-separated rule labels explaining the tier. |
-| selected | `true` if the assembly goes to download, given `min_tier`, `include_unassessed` and `max_genomes`. |
+| selected | `true` if the assembly goes to download, given `assembly_levels`, `min_tier`, `include_unassessed` and `max_genomes`. |
 | duplicate_of | Empty for the one assembly kept per BioSample; otherwise the accession that was kept. Duplicates are never selected and carry `duplicate_biosample` in `tier_reason`. |
 | bioproject | BioProject of the assembly record (NCBI `assembly_info.bioproject_accession`, else BV-BRC). PRJNA514245 for every NCBI Pathogen Detection re-assembly. |
 | sample_project | BioProject of the study that collected the isolate (rules in "Sample projects"); `owner:<BioSample owner>` when only the owner is known; empty when nothing is known. |
@@ -96,6 +107,8 @@ format: `unitig1 unitig2 mean_distance aracne mi count sample_variance min_dista
 ### fetch/: unchanged
 `resolution.tsv` and `genome_manifest.tsv` keep the columns written by `bin/fetch_genomes.py` and
 `merge_fetch.py`. The manifest's `fna_path` points to `<genome_store>/<requested>.fna.gz`.
+With AllTheBacteria, `atb_manifest.tsv` (same columns; `resolution` and `source` = `atb`) and
+`atb_download_summary.txt` are written next to them; QC and annotation read the two manifests together.
 
 ### metadata/
 - **metadata.tsv**: `META_COLS` of `fetch_genomes.py` (keyed on `requested`; this equals `sample`).
@@ -246,9 +259,10 @@ but are counted in the length bins. Length bins come from `mge_length_bins` (bre
 ## Quality tiers (applied in discover/ from reported metrics, re-checked in qc/ after download)
 1. `excluded` when any of these holds: `atypical == true` (unless `allow_atypical`), `is_mag == true`,
    `ani_status == Failed`, or species ≠ target species.
-2. `high` when not excluded and either `assembly_level` ∈ {Complete Genome, Chromosome}, or
-   (completeness ≥ `high_min_completeness` (95), contamination ≤ `high_max_contamination` (2) and
-   contigs ≤ `high_max_contigs` (200)).
+2. `high` when not excluded and either `assembly_level` ∈ {Complete Genome, Chromosome} (unless a reported
+   CheckM has completeness < `min_completeness` or contamination > `max_contamination`: then `low`, reasons
+   `complete_level;completeness|contamination`), or (completeness ≥ `high_min_completeness` (95), contamination ≤
+   `high_max_contamination` (2) and contigs ≤ `high_max_contigs` (200)).
 3. `medium_high` when completeness ≥ `min_completeness` (90), contamination ≤ `max_contamination` (5),
    contigs ≤ `max_contigs` (500) and N50 ≥ `min_n50` (20000).
 4. `unassessed` when no CheckM values are reported and the assembly is not excluded. These are downloaded only
@@ -256,6 +270,12 @@ but are counted in the length bins. Length bins come from `mge_length_bins` (bre
 5. `low` otherwise.
 
 `min_tier` (`high` | `medium_high`, default `medium_high`) selects for download.
+`assembly_levels` (default `complete,chromosome`) restricts the download to whole, closed genomes: assemblies at
+another level (`scaffold`, `contig`, or no reported level) stay in `candidates.tsv` with their tier but are not
+selected (`discover_summary.txt`, "not selected": `level_scaffold`, `level_contig`, `level_unknown`). Use
+`complete` for Complete Genome only, add `scaffold`/`contig` for drafts, or `all` for the previous behaviour. Within
+a BioSample, an assembly at an allowed level is always chosen as the representative over a draft that would be
+filtered out.
 `max_genomes` (default 0 = no cap) takes a seeded random sample (`sample_seed`) stratified by tier, so test runs
 stay reproducible.
 
@@ -263,7 +283,9 @@ stay reproducible.
 ```
 species              = null      // e.g. 'Streptococcus pneumoniae' (or taxon = NCBI taxid); replaces accessions
 taxon                = null
-sources              = 'ncbi,bvbrc'
+sources              = 'ncbi,bvbrc'   // + atb: AllTheBacteria (section "AllTheBacteria")
+assembly_levels      = 'complete,chromosome'   // v1.6: whole, closed genomes by default
+publish_raw          = true      // v1.6: per-batch archives of raw tool outputs (<tool>/raw/*.tar)
 min_tier             = 'medium_high'
 include_unassessed   = true
 allow_atypical       = false
@@ -338,7 +360,8 @@ Different assemblies of one isolate share a BioSample but not a GCA/GCF pair. A 
 Detection's SKESA re-assembly (PRJNA514245) of reads that another submitter had already assembled. GCA/GCF pair
 collapsing does not remove these, so discovery keeps exactly one assembly per BioSample.
 
-**Representative**, chosen by `representative_key()` in `bin/discover_assemblies.py`, in this order:
+**Representative**, chosen by `representative_key()` in `bin/discover_assemblies.py`, in this order (an assembly
+at a level in `assembly_levels` always comes first):
 1. best tier;
 2. current at NCBI;
 3. RefSeq (GCF);
@@ -612,3 +635,49 @@ text rather than data and no axis expansion clears them on a tree of every size.
 `report_tree_drugs` (''), `report_tree_max_drugs` (8), `report_tree_classes` (true), `report_tree_origin`
 (true), `report_tree_origin_drug` (''), `report_origin_top_classes` (14). No new software: `r-ggnewscale` was
 already in the REPORT environment, and the origin tables need only `amr_locations.tsv`, already staged there.
+
+## v1.6: whole genomes by default, batch archives, AllTheBacteria
+
+### Whole, closed genomes by default
+`assembly_levels` (default `complete,chromosome`) selects only NCBI Complete Genome and Chromosome assemblies
+("Quality tiers" above). A closed genome is `high` unless its own reported CheckM fails `min_completeness` /
+`max_contamination`. Drafts stay in `candidates.tsv`, tiered as before, with `level_scaffold` / `level_contig` /
+`level_unknown` among the "not selected" reasons of `discover_summary.txt`, which also counts assemblies per level.
+`assembly_levels: all` restores the earlier selection. A `--accessions` list or a `--resolution` table is used as
+given (no level filter).
+
+### Fewer files
+Per-genome raw outputs are batch archives (Directory layout): for N genomes and batch size B the annotation writes
+about 4 × N / B files instead of about 13 × N, and nothing is unpacked to collate them.
+
+### AllTheBacteria
+With `atb` in `sources` (species mode), `ATB_QUERY` (`modules/atb.nf`) runs atb-cli: `atb fetch` puts the ATB
+metadata tables and their index in `atb_data_dir` once (default `<launchDir>/databases/atb`, reused), then
+`atb query --species <species> --has-assembly [--hq-only] --columns <atb_columns>`. `bin/atb_genomes.py normalise`
+writes `discover/atb_genomes.tsv`:
+
+`sample, run_accession, assembly_accession, species, sylph_species, scientific_name, hq_filter, dataset, url,
+genome_length, n_contigs, contig_n50, checkm_completeness, checkm_contamination, gc_percent, mlst_scheme, mlst_st,
+country, collection_date`
+
+(`species` = sylph's GTDB r214 name without alphabetic clade suffixes, `Enterococcus_B faecium` →
+`Enterococcus faecium`; `gc_percent` = CheckM2 GC fraction × 100.) DISCOVER adds one candidate per ATB sample
+(`sources` = `atb`, accession = BioSample, `assembly_level` = `Contig`, CheckM2 as `checkm_source` = `atb`,
+`collection_year` from the ENA collection date) and tiers it with the same rules; `atb_not_hq` is added to
+`tier_reason` when ATB's own `hq_filter` is not PASS (only seen with `atb_hq_only: false`). BioSample
+deduplication keeps the NCBI assembly when an isolate is in both (`representative_key`: NCBI before ATB right after
+tier and status), so ATB adds isolates that have reads but no NCBI assembly. Selected ATB assemblies are listed in
+`discover/selected_atb.tsv` (`sample, url`) instead of `selected_accessions.txt`; `ATB_DOWNLOAD` saves them as
+`<genome_store>/genomes/<BioSample>.fna.gz` (resumed, gzip-checked, kept across runs) and writes
+`fetch/atb_manifest.tsv` and an `atb_metadata.tsv` with the `metadata.tsv` columns (`species`, `collection_year`,
+`country`, `mlst` = `MLST.<scheme>.<ST>`, `metadata_sources` = `atb`), merged into the metadata that QC and the
+report read. FETCH_METADATA, BioSample attributes and BV-BRC AST are NCBI/BV-BRC lookups and do not cover ATB-only
+isolates.
+
+Because ATB assemblies are short-read Shovill drafts, none is selected under the default `assembly_levels`; use e.g.
+`assembly_levels: complete,chromosome,contig` (closed genomes plus ATB and NCBI drafts) or
+`sources: atb` with `assembly_levels: contig` (ATB only, uniformly assembled).
+
+Params: `atb_bin` (`atb`), `atb_data_dir` (`<launchDir>/databases/atb`), `atb_hq_only` (true), `atb_tables` (the core tables without
+AMRFinderPlus, plus `ena_20250506.parquet` for country and collection date), `atb_columns`,
+`atb_download_threads` (4).

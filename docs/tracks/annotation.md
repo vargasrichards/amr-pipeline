@@ -45,12 +45,12 @@ Resources are label-based (conf/base.config). The test column gives what was obs
 | Process | Label | input: | output: (emit) | Params read | Observed (test) |
 |---|---|---|---|---|---|
 | `AMRFINDER_UPDATE` | internet, process_single | none | `path 'amrfinder_db'` (**db**) | none | 31 s download (run outside Nextflow) |
-| `AMRFINDER_ORGANISM` | process_low | `tuple val(meta), path(genomes, stageAs: 'genomes/*')`; `path db` | `path '*.amrfinder.tsv'` (**tsv**, optional); `path 'organism_used.tsv'` (**organism**); `path 'amrfinder_status.tsv'` (**status**); `path 'amrfinder_version.txt'` (**version**) | amrfinder_plus | 11 s for 2 pneumococci; 2 min 16 s for 1 K. pneumoniae (4 cpus) |
+| `AMRFINDER_ORGANISM` | process_low | `tuple val(meta), path(genomes, stageAs: 'genomes/*')`; `path db` | `path 'amrfinder_*.tar'` (**tsv**: batch archive of `<sample>.amrfinder.tsv`); `path 'organism_used.tsv'` (**organism**); `path 'amrfinder_status.tsv'` (**status**); `path 'amrfinder_version.txt'` (**version**) | amrfinder_plus | 11 s for 2 pneumococci; 2 min 16 s for 1 K. pneumoniae (4 cpus) |
 | `CARD_DOWNLOAD` | internet, process_single | none | `path "card-data-${card_version}.tar.bz2"` (**card**) | card_version | stub only; the same URL was fetched with curl for v4.0.2 |
 | `RGI_DB` | process_low | `path card, stageAs: 'card_input/*'` (card.json or CARD tarball) | `path 'card_db'` (**db**: localDB/, card.json, card_version.txt); `path 'card_db/card_version.txt'` (**version**) | card_version (log only) | 17.7 s; localDB 44 MB |
-| `RGI_MAIN` | process_low | `tuple val(meta), path(genomes, stageAs: 'genomes/*')`; `path db` | `path '*.rgi.txt.gz'` (**txt**, optional); `path 'rgi_status.tsv'` (**status**); `path 'rgi_version.txt'` (**version**) | rgi_low_quality, rgi_include_loose, rgi_include_nudge | 36.6 s for 2 pneumococci; 47.7 s for K. pneumoniae (4 cpus) |
+| `RGI_MAIN` | process_low | `tuple val(meta), path(genomes, stageAs: 'genomes/*')`; `path db` | `path 'rgi_*.tar'` (**txt**: batch archive of `<sample>.rgi.txt.gz`); `path 'rgi_status.tsv'` (**status**); `path 'rgi_version.txt'` (**version**) | rgi_low_quality, rgi_include_loose, rgi_include_nudge | 36.6 s for 2 pneumococci; 47.7 s for K. pneumoniae (4 cpus) |
 | `GENOMAD_DB` | internet, process_single | none | `path 'genomad_db'` (**db**) | none | stub only (the existing v1.9 DB was used) |
-| `GENOMAD` | process_medium | `tuple val(meta), path(genomes, stageAs: 'genomes/*')`; `path db` | `path 'per_genome/*'` (**results**, optional; `<sample>/<sample>_summary/`); `path 'genomad_status.tsv'` (**status**); `path 'genomad_version.txt'` (**version**) | genomad_splits, genomad_mode | 3 min 11 s for 2 pneumococci; 3 min 19 s for K. pneumoniae (8 cpus). Earlier HPC test: 3.6 GB peak RSS, 8 threads, `--splits 8` |
+| `GENOMAD` | process_medium | `tuple val(meta), path(genomes, stageAs: 'genomes/*')`; `path db` | `path 'genomad_*.tar'` (**results**: batch archive of `<sample>/<sample>_summary/`); `path 'genomad_status.tsv'` (**status**); `path 'genomad_version.txt'` (**version**) | genomad_splits, genomad_mode | 3 min 11 s for 2 pneumococci; 3 min 19 s for K. pneumoniae (8 cpus). Earlier HPC test: 3.6 GB peak RSS, 8 threads, `--splits 8` |
 | `COLLATE_AMRFINDER` | process_single | `path tsvs, stageAs: 'per_genome/*'`; `path organism, stageAs: 'organism/org*.tsv'`; `path versions, stageAs: 'versions/v*.txt'`; `path samples`; `path class_map`; `path aliases`; `path intrinsic` | **hits**, **presence**, **class_presence**, **summary**, **organism**, **version** | none | 0.3 s for 3 genomes; about 2 s for 8,355 genomes (CLI) |
 | `COLLATE_RGI` | process_single | `path txts, stageAs: 'per_genome/*'`; `path versions, stageAs: 'versions/v*.txt'`; `path samples`; `path db`; class_map, aliases, intrinsic | **hits**, **presence**, **class_presence**, **summary**, **report**, **version** | species, rgi_min_identity, rgi_min_coverage, rgi_variant_genus | 0.5 s for 3 genomes; 2.8 s for 8,355 genomes (CLI) |
 | `COLLATE_GENOMAD` | process_single | `path results, stageAs: 'per_genome/*'`; `path status, stageAs: 'status/s*.tsv'`; `path versions`; `path samples` | **elements**, **summary**, **version** | none | 0.2 s |
@@ -58,12 +58,17 @@ Resources are label-based (conf/base.config). The test column gives what was obs
 | `COMPARE_TOOLS` | process_single | `path amrfinder_hits`; `path rgi_hits`; `path amrfinder_presence`; `path rgi_presence` | **gene**, **class_concordance**, **discordant** | none | <0.1 s |
 
 All tool processes write `<tool>_status.tsv` (`sample, status (ok|failed), message`). A genome that fails is recorded there and the batch continues (tested; see below).
-`publishDir` follows the CONTRACT layout:
-- `amrfinder/per_genome/<sample>.amrfinder.tsv`
-- `rgi/per_genome/<sample>.rgi.txt.gz`
-- `genomad/per_genome/<sample>/<sample>_summary/` (`.fna`/`.faa` gzipped)
+`publishDir` follows the CONTRACT layout (one archive per batch, not one file per genome; `publish_raw: false`
+skips them):
+- `amrfinder/raw/amrfinder_<species_key>_b<NNNNN>.tar` (members `<sample>.amrfinder.tsv`)
+- `rgi/raw/rgi_<species_key>_b<NNNNN>.tar` (members `<sample>.rgi.txt.gz`)
+- `genomad/raw/genomad_<species_key>_b<NNNNN>.tar` (members `<sample>/<sample>_summary/…`, `.fna`/`.faa` gzipped)
 - `databases/` for the built databases
 - collated tables in `amrfinder/`, `rgi/`, `genomad/`, `mge_amr/` and `compare/`
+
+The collation processes stage the archives as `per_genome/*.tar`; `bin/amrlib.py` (`list_files`, `list_tree`,
+`open_text`) reads their members in place, and gives the same tables as loose per-genome files
+(`tests/retrieval/test_batch_archives.py`).
 
 `GENOMAD` additionally writes `<sample>_contigs.tsv` (`contig, length, description`) inside the summary directory. It carries the FASTA headers used for `replicon` and the contig lengths used for whole-contig `end`.
 

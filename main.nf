@@ -4,7 +4,8 @@
  *
  *   --species 'Genus species' (or --taxon <taxid>)    --accessions <list>   (either)
  *        |                                                  |
- *   DISCOVER (NCBI Datasets + BV-BRC, quality tiers)        |
+ *   DISCOVER (NCBI Datasets + BV-BRC [+ AllTheBacteria],    |
+ *             quality tiers, whole genomes by default)      |
  *        +----------------------> selected accessions <-----+
  *   FETCH_RESOLVE -> FETCH_PREPARE -> FETCH_DOWNLOAD x shards -> FETCH_MERGE        FETCH_METADATA (+ lab AST)
  *   GENOME_QC    : seqkit stats, species-relative length/GC, optional skani species check,
@@ -20,6 +21,7 @@
  */
 
 include { DISCOVER }                                                                   from './modules/discover'
+include { ATB_QUERY; ATB_DOWNLOAD }                                                    from './modules/atb'
 include { FETCH_RESOLVE; FETCH_PREPARE; FETCH_DOWNLOAD; FETCH_MERGE; FETCH_METADATA } from './modules/fetch'
 include { GENOME_QC; skaniReference }                                                  from './modules/qc'
 include { ANNOTATION }                                                                 from './modules/collate'
@@ -84,6 +86,10 @@ workflow {
     if (!(params.pangwes_weights in ['auto', 'poppunk', 'spydrpick', 'none'])) {
         error "--pangwes_weights must be auto, poppunk, spydrpick or none (got '${params.pangwes_weights}')"
     }
+    def use_atb = params.sources.toString().tokenize(',')*.trim().contains('atb')
+    if (use_atb && !params.species) {
+        error "--sources with atb needs --species (atb-cli queries AllTheBacteria by species name)"
+    }
     if (params.run_phylo && !params.run_poppunk) {
         error "--run_phylo true needs --run_poppunk true (the phylogenies are built per PopPUNK lineage cluster)"
     }
@@ -109,7 +115,14 @@ workflow {
         ch_cand = channel.value([])
     } else {
         if (params.species || params.taxon) {
-            DISCOVER(params.species ?: params.taxon.toString())
+            // AllTheBacteria (optional): atb-cli metadata query; ATB assemblies are tiered with the NCBI ones
+            if (use_atb) {
+                ATB_QUERY(params.species)
+                ch_atb = ATB_QUERY.out.table
+            } else {
+                ch_atb = channel.value([])
+            }
+            DISCOVER(params.species ?: params.taxon.toString(), ch_atb)
             ch_acc  = DISCOVER.out.accessions
             ch_cand = DISCOVER.out.candidates
         } else {
@@ -128,9 +141,23 @@ workflow {
     FETCH_DOWNLOAD(ch_shards)
     FETCH_MERGE(ch_res, FETCH_PREPARE.out.seeded, store, FETCH_DOWNLOAD.out.log.collect())
 
+    ch_manifest = FETCH_MERGE.out.manifest
+    ch_meta_atb = channel.empty()
+    if (use_atb && !params.resolution) {
+        // selected AllTheBacteria assemblies -> the same genome store; their rows join the NCBI manifest/metadata
+        ATB_DOWNLOAD(DISCOVER.out.atb_selected, ch_atb, store)
+        ch_manifest = FETCH_MERGE.out.manifest.mix(ATB_DOWNLOAD.out.manifest)
+            .collectFile(name: 'genome_manifest.tsv', keepHeader: true, sort: { f -> f.name })
+            .first()
+        ch_meta_atb = ATB_DOWNLOAD.out.metadata
+    }
+
     if (params.run_metadata) {
         FETCH_METADATA(ch_res)                                   // runs alongside the downloads
-        ch_meta  = FETCH_METADATA.out.metadata
+        ch_meta  = use_atb && !params.resolution
+            ? FETCH_METADATA.out.metadata.mix(ch_meta_atb)
+                .collectFile(name: 'metadata.tsv', keepHeader: true, sort: { f -> f.name }).first()
+            : FETCH_METADATA.out.metadata
         ch_pheno = FETCH_METADATA.out.phenotypes_collapsed
         ch_ast   = FETCH_METADATA.out.phenotypes            // record-level BV-BRC AST incl. lab MICs
     } else {
@@ -139,13 +166,13 @@ workflow {
         ch_ast   = channel.empty()
     }
 
-    ch_genomes = FETCH_MERGE.out.manifest
+    ch_genomes = ch_manifest
         .splitCsv(header: true, sep: '\t')
         .filter { r -> r.fna_path }
         .map { r -> tuple(r.requested, file(r.fna_path, checkIfExists: true)) }
 
     // ---------------------------------------------------------------- 3. fast QC
-    GENOME_QC(ch_genomes, FETCH_MERGE.out.manifest, ch_cand, ch_meta)
+    GENOME_QC(ch_genomes, ch_manifest, ch_cand, ch_meta)
 
     ch_pass = GENOME_QC.out.pass
         .splitCsv(header: true, sep: '\t')

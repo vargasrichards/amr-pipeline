@@ -10,6 +10,7 @@ seed_genome_dirs: /home/lsh2503120/streptococcus/bv_brc/NCBI-data-analysis/bv-br
 
 # ---- selection (quality tiers, docs/CONTRACT.md)
 min_tier: medium_high            # high | medium_high
+assembly_levels: complete,chromosome   # whole, closed genomes; add scaffold,contig (or all) for drafts
 include_unassessed: false        # true adds assemblies without reported CheckM (S. pneumoniae: ~68k) -> CheckM2 on each
 max_genomes: 0                   # >0 for a pilot run, e.g. 200
 

@@ -26,6 +26,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import amrlib as L  # noqa: E402  (bin/amrlib.py: batch archives)
+
 csv.field_size_limit(sys.maxsize)
 NO_RULESET_VARIATION = "placeholder: no AMRrules ruleset for this organism (never matches)"
 
@@ -67,12 +70,13 @@ def amrrules_organism(species, key):
 
 
 def concat_inputs(per_genome, out):
-    """Concatenate per-genome AMRFinderPlus tables (header once); return the samples with a file."""
-    files = sorted(glob.glob(os.path.join(per_genome, "*.amrfinder.tsv")))
+    """Concatenate per-genome AMRFinderPlus tables (header once); return the samples with a file.
+    The tables are files in `per_genome` or members of the AMRFINDER_ORGANISM batch archives there (amrlib)."""
+    files = L.list_files(per_genome, (".amrfinder.tsv",))
     header, samples = None, []
     with open(out, "w") as w:
         for f in files:
-            with open(f) as fh:
+            with L.open_text(f) as fh:
                 h = fh.readline()
                 if not h:
                     continue
@@ -86,7 +90,7 @@ def concat_inputs(per_genome, out):
                 elif h != header:
                     sys.exit(f"[run_amrrules] {f}: header differs from the first file (mixed AMRFinderPlus versions?)")
                 w.writelines(fh)
-            samples.append(os.path.basename(f)[: -len(".amrfinder.tsv")])
+            samples.append(L.sample_from_path(f, (".amrfinder.tsv",)))
     return header, samples
 
 
